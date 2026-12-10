@@ -15,19 +15,27 @@ import java.util.HexFormat;
 import java.util.UUID;
 
 /**
- * A station's Ed25519 key, with the station and the Station key semantic that publishes it.
+ * A station's keys, with the station and the Station key semantic that publishes them: an
+ * Ed25519 key that signs its commits and an X25519 key that content keys are granted to.
  *
- * <p>Ed25519 is in the JDK, so the contract adds no cryptography library. A public key travels
- * as its 32 raw bytes and a signature as its 64 bytes, both as RFC 8032 defines them.
+ * <p>Both algorithms are in the JDK, so the contract adds no cryptography library. A public key
+ * travels as its 32 raw bytes and a signature as its 64 bytes, as RFC 8032 and RFC 7748 define
+ * them.
  *
- * @param station     the station concept's UUID
- * @param keySemantic the UUID of the Station key semantic that publishes the public key
- * @param publicKey   the 32 raw bytes of the public key
- * @param privateKey  the private key, or {@code null} for a key that only verifies
+ * @param station              the station concept's UUID
+ * @param keySemantic          the UUID of the Station key semantic that publishes the public keys
+ * @param publicKey            the 32 raw bytes of the Ed25519 public key
+ * @param privateKey           the Ed25519 private key, or {@code null} for a key that only
+ *                             verifies
+ * @param encryptionPublicKey  the 32 raw bytes of the X25519 public key
+ * @param encryptionPrivateKey the X25519 private key, or {@code null} for a key that cannot open
+ *                             a grant
  */
-public record StationKey(UUID station, UUID keySemantic, byte[] publicKey, PrivateKey privateKey) {
+public record StationKey(UUID station, UUID keySemantic, byte[] publicKey, PrivateKey privateKey,
+                         byte[] encryptionPublicKey, PrivateKey encryptionPrivateKey) {
 
-    private static final byte[] X509_PREFIX = HexFormat.of().parseHex("302a300506032b6570032100");
+    private static final byte[] ED25519_PREFIX = HexFormat.of().parseHex("302a300506032b6570032100");
+    private static final byte[] X25519_PREFIX = HexFormat.of().parseHex("302a300506032b656e032100");
 
     /**
      * The UUID of a station's key semantic, by the key's number: derived from the station's
@@ -42,55 +50,116 @@ public record StationKey(UUID station, UUID keySemantic, byte[] publicKey, Priva
     }
 
     /**
-     * Generates a new key for a station from the system's random source.
+     * Generates new keys for a station from the system's random source.
      *
      * @param station the station concept's UUID
      * @param number  the key's number, from one
-     * @return the key, with its private half
+     * @return the keys, with their private halves
      */
     public static StationKey generate(UUID station, int number) {
         return generate(station, number, new SecureRandom());
     }
 
     /**
-     * Derives a key from a seed text, the same key every time. This is for golden test files
+     * Derives keys from a seed text, the same keys every time. This is for golden test files
      * only: a key whose seed is written down protects nothing.
      *
      * @param station the station concept's UUID
      * @param number  the key's number, from one
      * @param seed    the seed text
-     * @return the key, with its private half
+     * @return the keys, with their private halves
      */
     public static StationKey testKeyFromSeed(UUID station, int number, String seed) {
-        byte[] bytes = Ids.digest("SHA-256").digest(seed.getBytes(StandardCharsets.UTF_8));
-        return generate(station, number, new FixedBytes(bytes));
+        return generate(station, number, testRandom(seed));
     }
 
     /**
-     * Wraps a published public key for verification.
+     * A random source that returns the same bytes every time for the same seed text. This is
+     * for golden test files only.
      *
-     * @param station     the station concept's UUID
-     * @param keySemantic the UUID of the Station key semantic
-     * @param publicKey   the 32 raw bytes of the public key
-     * @return a key that verifies and cannot sign
+     * @param seed the seed text
+     * @return the reproducible random source
      */
-    public static StationKey verifier(UUID station, UUID keySemantic, byte[] publicKey) {
-        if (publicKey.length != 32) {
-            throw new KourierException("An Ed25519 public key is 32 bytes.");
+    public static SecureRandom testRandom(String seed) {
+        return new SeededRandom(seed.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Wraps published public keys for verifying and for granting.
+     *
+     * @param station             the station concept's UUID
+     * @param keySemantic         the UUID of the Station key semantic
+     * @param publicKey           the 32 raw bytes of the Ed25519 public key
+     * @param encryptionPublicKey the 32 raw bytes of the X25519 public key
+     * @return keys that verify and can be granted to, and cannot sign or open
+     */
+    public static StationKey published(UUID station, UUID keySemantic, byte[] publicKey,
+                                       byte[] encryptionPublicKey) {
+        if (publicKey.length != 32 || encryptionPublicKey.length != 32) {
+            throw new KourierException("An Ed25519 or X25519 public key is 32 bytes.");
         }
-        return new StationKey(station, keySemantic, publicKey.clone(), null);
+        return new StationKey(station, keySemantic, publicKey.clone(), null, encryptionPublicKey.clone(), null);
     }
 
     private static StationKey generate(UUID station, int number, SecureRandom random) {
         try {
-            KeyPairGenerator generator = KeyPairGenerator.getInstance("Ed25519");
-            generator.initialize(255, random);
-            KeyPair pair = generator.generateKeyPair();
-            byte[] encoded = pair.getPublic().getEncoded();
-            byte[] raw = Arrays.copyOfRange(encoded, encoded.length - 32, encoded.length);
-            return new StationKey(station, keySemanticId(station, number), raw, pair.getPrivate());
+            KeyPairGenerator signing = KeyPairGenerator.getInstance("Ed25519");
+            signing.initialize(255, random);
+            KeyPair signingPair = signing.generateKeyPair();
+            KeyPair encryptionPair = x25519Pair(random);
+            return new StationKey(station, keySemanticId(station, number),
+                    raw(signingPair.getPublic()), signingPair.getPrivate(),
+                    raw(encryptionPair.getPublic()), encryptionPair.getPrivate());
         } catch (GeneralSecurityException e) {
-            throw new KourierException("Ed25519 key generation failed.", e);
+            throw new KourierException("Key generation failed.", e);
+        }
+    }
+
+    /**
+     * Generates an X25519 key pair.
+     *
+     * @param random the random source
+     * @return the key pair
+     */
+    static KeyPair x25519Pair(SecureRandom random) {
+        try {
+            KeyPairGenerator generator = KeyPairGenerator.getInstance("X25519");
+            generator.initialize(255, random);
+            return generator.generateKeyPair();
+        } catch (GeneralSecurityException e) {
+            throw new KourierException("Key generation failed.", e);
+        }
+    }
+
+    /**
+     * The 32 raw bytes of an Ed25519 or X25519 public key.
+     *
+     * @param key the public key
+     * @return its raw bytes
+     */
+    static byte[] raw(PublicKey key) {
+        byte[] encoded = key.getEncoded();
+        return Arrays.copyOfRange(encoded, encoded.length - 32, encoded.length);
+    }
+
+    /**
+     * Rebuilds an X25519 public key from its raw bytes.
+     *
+     * @param rawKey the 32 raw bytes
+     * @return the public key
+     */
+    static PublicKey x25519(byte[] rawKey) {
+        return publicKey("X25519", X25519_PREFIX, rawKey);
+    }
+
+    private static PublicKey publicKey(String algorithm, byte[] prefix, byte[] rawKey) {
+        try {
+            byte[] encoded = new byte[prefix.length + 32];
+            System.arraycopy(prefix, 0, encoded, 0, prefix.length);
+            System.arraycopy(rawKey, 0, encoded, prefix.length, 32);
+            return KeyFactory.getInstance(algorithm).generatePublic(new X509EncodedKeySpec(encoded));
+        } catch (GeneralSecurityException e) {
+            throw new KourierException("Not a valid " + algorithm + " public key.", e);
         }
     }
 
@@ -99,7 +168,7 @@ public record StationKey(UUID station, UUID keySemantic, byte[] publicKey, Priva
      *
      * @param commitHash the commit hash
      * @return the 64 byte signature
-     * @throws KourierException if this key has no private half
+     * @throws KourierException if these keys have no signing private key
      */
     public byte[] sign(byte[] commitHash) {
         if (privateKey == null) {
@@ -124,32 +193,36 @@ public record StationKey(UUID station, UUID keySemantic, byte[] publicKey, Priva
      */
     public boolean verify(byte[] commitHash, byte[] signatureBytes) {
         try {
-            byte[] encoded = new byte[X509_PREFIX.length + 32];
-            System.arraycopy(X509_PREFIX, 0, encoded, 0, X509_PREFIX.length);
-            System.arraycopy(publicKey, 0, encoded, X509_PREFIX.length, 32);
-            PublicKey key = KeyFactory.getInstance("Ed25519").generatePublic(new X509EncodedKeySpec(encoded));
             Signature signature = Signature.getInstance("Ed25519");
-            signature.initVerify(key);
+            signature.initVerify(publicKey("Ed25519", ED25519_PREFIX, publicKey));
             signature.update(Canonical.signedMessage(commitHash));
             return signature.verify(signatureBytes);
-        } catch (GeneralSecurityException e) {
+        } catch (GeneralSecurityException | KourierException e) {
             return false;
         }
     }
 
-    /** A random source that returns fixed bytes, for reproducible test keys. */
-    private static final class FixedBytes extends SecureRandom {
+    /** A random source whose bytes follow from a seed: SHA-256 of the seed and a counter. */
+    private static final class SeededRandom extends SecureRandom {
         private static final long serialVersionUID = 1L;
-        private final byte[] bytes;
+        private final byte[] seed;
+        private long counter;
 
-        FixedBytes(byte[] bytes) {
-            this.bytes = bytes;
+        SeededRandom(byte[] seed) {
+            this.seed = seed;
         }
 
         @Override
         public void nextBytes(byte[] target) {
-            for (int i = 0; i < target.length; i++) {
-                target[i] = bytes[i % bytes.length];
+            int filled = 0;
+            while (filled < target.length) {
+                java.security.MessageDigest digest = Ids.digest("SHA-256");
+                digest.update(seed);
+                digest.update(Long.toString(counter++).getBytes(StandardCharsets.US_ASCII));
+                byte[] block = digest.digest();
+                int count = Math.min(block.length, target.length - filled);
+                System.arraycopy(block, 0, target, filled, count);
+                filled += count;
             }
         }
     }

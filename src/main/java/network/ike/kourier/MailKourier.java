@@ -10,6 +10,9 @@ import network.ike.kourier.api.MailAdapter.MailFact;
 import network.ike.kourier.api.MailAdapter.MailLocation;
 
 import java.util.List;
+import java.security.SecureRandom;
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.Set;
 import java.util.UUID;
 
@@ -112,22 +115,40 @@ public final class MailKourier {
     }
 
     /**
-     * Builds the launch commit of a mail triage kourier: its envelope, the mail message record, its store location and reply state, and one outstanding request to
-     * triage the message. The commit's time is the message's received time.
+     * The UUID of the grant of a semantic's content key to one station key.
+     *
+     * @param content    the UUID of the semantic that holds the encrypted content
+     * @param grantedKey the UUID of the Station key semantic the grant is made to
+     * @return the Content grant semantic's UUID
+     */
+    public static UUID grantId(UUID content, UUID grantedKey) {
+        return Ids.t5(content, "content-grant|" + grantedKey);
+    }
+
+    /**
+     * Builds the launch commit of a mail triage kourier: its envelope, the mail message record
+     * with its content encrypted, a grant of the content key to each reader, the store location
+     * and reply state, and one outstanding request to triage the message. The commit's time is
+     * the message's received time.
      *
      * @param fact      the message, as the mail adapter reports it
      * @param policy    the UUID of the turn policy's rule source
      * @param hopBudget the number of further commits the kourier may receive
      * @param key       the mail adapter station's key
+     * @param readers   the published keys of the stations that may read the message content
+     * @param random    the random source for the content key, the nonce and the one-time keys
      * @return the signed launch commit
      */
-    public static Commit launch(MailFact fact, UUID policy, long hopBudget, StationKey key) {
+    public static Commit launch(MailFact fact, UUID policy, long hopBudget, StationKey key,
+                                List<StationKey> readers, SecureRandom random) {
         UUID kourier = kourierId(fact.messageIdentifier());
         UUID message = singleton(kourier, "mail-message");
         UUID topic = KourierTerm.MAIL_TRIAGE.id();
         UUID request = requestId(kourier, topic);
         MailLocation location = fact.location();
-        return new CommitBuilder(kourier, key.station(), KourierTerm.KOURIER_MODULE.id(),
+        byte[] contentKey = ContentCrypto.newContentKey(random);
+        byte[] encrypted = ContentCrypto.encrypt(contentKey, kourier, fact.messageContent(), random);
+        CommitBuilder builder = new CommitBuilder(kourier, key.station(), KourierTerm.KOURIER_MODULE.id(),
                 fact.receivedTime().toEpochMilli(), List.of())
                 .semantic(kourier, KourierPattern.KOURIER_ENVELOPE, KourierTerm.MAIL_TRIAGE_KOURIER.id(),
                         message, Set.of(topic), policy, hopBudget)
@@ -135,15 +156,80 @@ public final class MailKourier {
                         fact.messageIdentifier(), fact.subjectLine(), fact.sender(), fact.recipients(),
                         fact.copiedRecipients(), fact.sentTime(), fact.receivedTime(), fact.listIdentifier(),
                         fact.authenticationResults(), fact.inReplyTo(), fact.threadReferences(),
-                        fact.otherHeaders(), fact.messageSize(), fact.messageDigest(), fact.messageContent())
+                        fact.otherHeaders(), fact.messageSize(), fact.messageDigest(),
+                        KourierTerm.AES_256_GCM_CIPHER.id(), encrypted)
                 .semantic(singleton(kourier, "mail-store-location"), KourierPattern.MAIL_STORE_LOCATION, message,
                         location.account(), location.storeKind(), location.folder(), location.folderValidity(),
                         location.messageNumber(), location.immutableIdentifier())
                 .semantic(singleton(kourier, "mail-reply-state"), KourierPattern.MAIL_REPLY_STATE, message,
                         fact.ownerReplied(), fact.replyMessageIdentifiers())
                 .semantic(request, KourierPattern.KOURIER_REQUEST, kourier,
-                        topic, requestTree(request, topic), KourierTerm.REQUEST_OUTSTANDING.id(), "")
-                .seal(key);
+                        topic, requestTree(request, topic), KourierTerm.REQUEST_OUTSTANDING.id(), "");
+        for (StationKey reader : readers) {
+            grant(builder, kourier, message, contentKey, reader, random);
+        }
+        return builder.seal(key);
+    }
+
+    /**
+     * Adds to a commit a grant of a content key to one station key. A station that can open
+     * the content uses this to let another station read it.
+     *
+     * @param builder    the commit being built
+     * @param kourier    the kourier's UUID
+     * @param content    the UUID of the semantic that holds the encrypted content
+     * @param contentKey the 32 byte content key
+     * @param reader     the published keys of the station the grant is made to
+     * @param random     the random source for the one-time key
+     */
+    public static void grant(CommitBuilder builder, UUID kourier, UUID content, byte[] contentKey,
+                             StationKey reader, SecureRandom random) {
+        ContentCrypto.Grant grant = ContentCrypto.grant(contentKey, kourier, reader, random);
+        builder.semantic(grantId(content, reader.keySemantic()), KourierPattern.CONTENT_GRANT, content,
+                reader.keySemantic(), KourierTerm.X25519_KEY_AGREEMENT.id(), grant.ephemeralPublicKey(),
+                grant.wrappedContentKey());
+    }
+
+    /**
+     * Opens the content key of a mail triage kourier with a station's keys.
+     *
+     * @param commits the kourier's commits
+     * @param reader  the station's keys, with the encryption private key
+     * @return the 32 byte content key
+     * @throws KourierException if the kourier has no grant to the station's key
+     */
+    public static byte[] contentKey(Collection<Commit> commits, StationKey reader) {
+        KourierPattern p = KourierPattern.CONTENT_GRANT;
+        for (KourierView.Entry entry : KourierView.of(commits).latest(p)) {
+            if (reader.keySemantic().equals(Ids.uuid(entry.field(p, "Granted station key").getPublicId()))) {
+                return ContentCrypto.open(new ContentCrypto.Grant(
+                        entry.field(p, "One-time public key").getBytesValue().toByteArray(),
+                        entry.field(p, "Wrapped content key").getBytesValue().toByteArray()),
+                        commits.iterator().next().kourier(), reader);
+            }
+        }
+        throw new KourierException("The kourier has no content grant to this station key.");
+    }
+
+    /**
+     * Reads the whole mail message of a mail triage kourier with a station's keys.
+     *
+     * @param commits the kourier's commits
+     * @param reader  the station's keys, with the encryption private key
+     * @return the message as the store returned it
+     * @throws KourierException if the kourier has no grant to the station's key, or the content
+     *                          does not match its digest
+     */
+    public static byte[] messageContent(Collection<Commit> commits, StationKey reader) {
+        KourierPattern p = KourierPattern.MAIL_MESSAGE;
+        KourierView.Entry message = KourierView.of(commits).latest(p).getFirst();
+        byte[] content = ContentCrypto.decrypt(contentKey(commits, reader),
+                commits.iterator().next().kourier(), message.field(p, "Message content").getBytesValue().toByteArray());
+        if (!Arrays.equals(Ids.digest("SHA-256").digest(content),
+                message.field(p, "Message digest").getBytesValue().toByteArray())) {
+            throw new KourierException("The message content does not match its digest.");
+        }
+        return content;
     }
 
     /**

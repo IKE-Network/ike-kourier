@@ -197,7 +197,9 @@ public final class GoldenKouriers {
         UUID reply = KourierTerm.REPLY_NEEDED.id();
         long t0 = RECEIVED.toEpochMilli();
 
-        Commit launch = MailKourier.launch(message(), POLICY, 16L, key("Golden mail adapter"));
+        Commit launch = MailKourier.launch(message(), POLICY, 16L, key("Golden mail adapter"),
+                List.of(key("Golden language station"), key("Golden curator")),
+                StationKey.testRandom("golden kourier content|" + message().messageIdentifier()));
         UUID kourier = launch.kourier();
 
         UUID archiveRec = MailKourier.recommendationId(kourier, scoring, kourier, assertMove, choose, archive);
@@ -283,7 +285,8 @@ public final class GoldenKouriers {
                     .addConceptVersions(ConceptVersion.newBuilder()
                             .setStampChronologyPublicId(Ids.pb(stampId)))).build());
             messages.add(semantic(stampId, key.keySemantic(), KourierPattern.STATION_KEY, station,
-                    KourierTerm.ED25519_SIGNATURE.id(), key.publicKey(), List.of()));
+                    KourierTerm.ED25519_SIGNATURE.id(), key.publicKey(),
+                    KourierTerm.X25519_KEY_AGREEMENT.id(), key.encryptionPublicKey(), List.of()));
             Set<UUID> moves = switch (STATIONS.get(name)) {
                 case SCORING_STATION, LANGUAGE_STATION -> assertOnly;
                 case CURATOR_STATION -> curatorMoves;

@@ -6,7 +6,7 @@ It is a draft for review: local only, on branch `kourier-contract-v0`, not pushe
 [cols="2,5"]
 |===
 | `contract/kourier-contract-v0.adoc` | The contract: serialization with the existing Tinkar protobuf, the hash link and signature, delivery semantics, the golden kouriers, the workstream interfaces and the open issues.
-| `contract/proposed-patterns.adoc` | The 14 patterns and their concepts proposed for the starter set. Generated; do not edit.
+| `contract/proposed-patterns.adoc` | The 15 patterns and their concepts proposed for the starter set. Generated; do not edit.
 | `contract/workstream-briefs.adoc` | One ready-to-start brief for each parallel workstream.
 | `golden/` | One mail kourier at three points of its life, the station registry, and a readable dump of each.
 | `src/main/java/network/ike/kourier` | The contract in code: identities, canonical hash, signature, kourier file, proposed terms.

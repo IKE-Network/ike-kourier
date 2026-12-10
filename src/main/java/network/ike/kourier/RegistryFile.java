@@ -68,7 +68,9 @@ public final class RegistryFile implements CapabilityRegistry {
             UUID id = Ids.uuid(semantic.getPublicId());
             byte[] publicKey = fields.get(KourierPattern.STATION_KEY.indexOf("Public key")).getBytesValue()
                     .toByteArray();
-            keys.put(id, StationKey.verifier(station, id, publicKey));
+            byte[] encryptionKey = fields.get(KourierPattern.STATION_KEY.indexOf("Encryption public key"))
+                    .getBytesValue().toByteArray();
+            keys.put(id, StationKey.published(station, id, publicKey, encryptionKey));
         } else if (pattern.equals(KourierPattern.STATION_CAPABILITY.id())) {
             KourierPattern p = KourierPattern.STATION_CAPABILITY;
             Set<UUID> moves = new HashSet<>();

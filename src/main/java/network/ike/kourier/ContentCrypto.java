@@ -1,0 +1,176 @@
+package network.ike.kourier;
+
+import javax.crypto.Cipher;
+import javax.crypto.KeyAgreement;
+import javax.crypto.Mac;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.KeyPair;
+import java.security.SecureRandom;
+import java.util.Arrays;
+import java.util.UUID;
+
+/**
+ * Keeps a field's content confidential at rest: the content is encrypted once with a content
+ * key, and the content key is granted to each station that may read it.
+ *
+ * <p>The content is encrypted with AES-256 in GCM mode. A grant wraps the content key for one
+ * station: an X25519 agreement between a one-time key and the station's encryption key, HKDF
+ * with SHA-256 over the shared secret, and AES-256-GCM over the content key. All of it is in the
+ * JDK.
+ */
+public final class ContentCrypto {
+
+    /** The text bound into every grant's key derivation. */
+    public static final String GRANT_DOMAIN = "IKE-KOURIER-GRANT-V0\0";
+
+    private static final int NONCE_BYTES = 12;
+    private static final int TAG_BITS = 128;
+
+    private ContentCrypto() {
+    }
+
+    /**
+     * A content key wrapped for one station.
+     *
+     * @param ephemeralPublicKey the 32 raw bytes of the one-time X25519 public key
+     * @param wrappedContentKey  the content key, encrypted for the station
+     */
+    public record Grant(byte[] ephemeralPublicKey, byte[] wrappedContentKey) {
+    }
+
+    /**
+     * Makes a new content key.
+     *
+     * @param random the random source
+     * @return 32 random bytes
+     */
+    public static byte[] newContentKey(SecureRandom random) {
+        byte[] key = new byte[32];
+        random.nextBytes(key);
+        return key;
+    }
+
+    /**
+     * Encrypts content. The result is a 12 byte nonce, then the ciphertext with its 16 byte tag.
+     * The kourier's UUID is bound in, so the result opens on no other kourier.
+     *
+     * @param contentKey the 32 byte content key
+     * @param kourier    the kourier's UUID
+     * @param content    the content
+     * @param random     the random source for the nonce
+     * @return the encrypted content
+     */
+    public static byte[] encrypt(byte[] contentKey, UUID kourier, byte[] content, SecureRandom random) {
+        byte[] nonce = new byte[NONCE_BYTES];
+        random.nextBytes(nonce);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        out.writeBytes(nonce);
+        out.writeBytes(gcm(Cipher.ENCRYPT_MODE, contentKey, nonce, Ids.raw(kourier), content));
+        return out.toByteArray();
+    }
+
+    /**
+     * Decrypts content that {@link #encrypt} wrote.
+     *
+     * @param contentKey the 32 byte content key
+     * @param kourier    the kourier's UUID
+     * @param encrypted  the nonce and ciphertext
+     * @return the content
+     * @throws KourierException if the key is wrong or the bytes were changed
+     */
+    public static byte[] decrypt(byte[] contentKey, UUID kourier, byte[] encrypted) {
+        if (encrypted.length < NONCE_BYTES + TAG_BITS / 8) {
+            throw new KourierException("Encrypted content is at least a nonce and a tag.");
+        }
+        byte[] nonce = Arrays.copyOf(encrypted, NONCE_BYTES);
+        byte[] ciphertext = Arrays.copyOfRange(encrypted, NONCE_BYTES, encrypted.length);
+        return gcm(Cipher.DECRYPT_MODE, contentKey, nonce, Ids.raw(kourier), ciphertext);
+    }
+
+    /**
+     * Grants a content key to a station.
+     *
+     * @param contentKey the 32 byte content key
+     * @param kourier    the kourier's UUID
+     * @param reader     the station's published keys
+     * @param random     the random source for the one-time key
+     * @return the grant
+     */
+    public static Grant grant(byte[] contentKey, UUID kourier, StationKey reader, SecureRandom random) {
+        KeyPair oneTime = StationKey.x25519Pair(random);
+        byte[] ephemeral = StationKey.raw(oneTime.getPublic());
+        byte[] wrapKey = wrapKey(agree(oneTime.getPrivate(), reader.encryptionPublicKey()), ephemeral, kourier,
+                reader);
+        return new Grant(ephemeral, gcm(Cipher.ENCRYPT_MODE, wrapKey, new byte[NONCE_BYTES], null, contentKey));
+    }
+
+    /**
+     * Opens a grant with the station's encryption private key.
+     *
+     * @param grant   the grant
+     * @param kourier the kourier's UUID
+     * @param reader  the station's keys, with the encryption private key
+     * @return the 32 byte content key
+     * @throws KourierException if the grant is not for this station and kourier
+     */
+    public static byte[] open(Grant grant, UUID kourier, StationKey reader) {
+        if (reader.encryptionPrivateKey() == null) {
+            throw new KourierException("This station key cannot open a grant.");
+        }
+        byte[] wrapKey = wrapKey(agree(reader.encryptionPrivateKey(), grant.ephemeralPublicKey()),
+                grant.ephemeralPublicKey(), kourier, reader);
+        return gcm(Cipher.DECRYPT_MODE, wrapKey, new byte[NONCE_BYTES], null, grant.wrappedContentKey());
+    }
+
+    private static byte[] agree(java.security.PrivateKey mine, byte[] theirRawPublicKey) {
+        try {
+            KeyAgreement agreement = KeyAgreement.getInstance("X25519");
+            agreement.init(mine);
+            agreement.doPhase(StationKey.x25519(theirRawPublicKey), true);
+            return agreement.generateSecret();
+        } catch (GeneralSecurityException e) {
+            throw new KourierException("Key agreement failed.", e);
+        }
+    }
+
+    /** HKDF with SHA-256, one output block: the salt is both public keys, the info names the grant. */
+    private static byte[] wrapKey(byte[] sharedSecret, byte[] ephemeral, UUID kourier, StationKey reader) {
+        ByteArrayOutputStream salt = new ByteArrayOutputStream();
+        salt.writeBytes(ephemeral);
+        salt.writeBytes(reader.encryptionPublicKey());
+        ByteArrayOutputStream info = new ByteArrayOutputStream();
+        info.writeBytes(GRANT_DOMAIN.getBytes(StandardCharsets.US_ASCII));
+        info.writeBytes(Ids.raw(kourier));
+        info.writeBytes(Ids.raw(reader.station()));
+        info.write(1);
+        return hmac(hmac(salt.toByteArray(), sharedSecret), info.toByteArray());
+    }
+
+    private static byte[] hmac(byte[] key, byte[] message) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(key, "HmacSHA256"));
+            return mac.doFinal(message);
+        } catch (GeneralSecurityException e) {
+            throw new KourierException("HMAC failed.", e);
+        }
+    }
+
+    private static byte[] gcm(int mode, byte[] key, byte[] nonce, byte[] associated, byte[] input) {
+        try {
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(mode, new SecretKeySpec(key, "AES"), new GCMParameterSpec(TAG_BITS, nonce));
+            if (associated != null) {
+                cipher.updateAAD(associated);
+            }
+            return cipher.doFinal(input);
+        } catch (GeneralSecurityException e) {
+            throw new KourierException("The content could not be " + (mode == Cipher.ENCRYPT_MODE
+                    ? "encrypted." : "opened: the key is wrong or the bytes were changed."), e);
+        }
+    }
+}

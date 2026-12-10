@@ -177,7 +177,7 @@ Identifier:: `655a95cb-2c42-5bf4-9e87-e15cc0de8782`
 
 === Station key pattern
 
-On a station: the algorithm of its signatures, its public key and the keys this one replaces.
+On a station: the algorithm of its signatures and its public key, the algorithm of its key agreement and its encryption public key, and the keys these replace.
 
 [horizontal]
 Referenced component:: the station concept
@@ -190,7 +190,28 @@ Identifier:: `64b76143-4f87-549c-b1eb-8f85bc34422c`
 | # | Field meaning | Data type | Protobuf member
 | 0 | Signature algorithm | Concept | `public_id`
 | 1 | Public key | Byte array | `bytes_value`
-| 2 | Prior station keys | Component id list | `public_ids`
+| 2 | Key agreement algorithm | Concept | `public_id`
+| 3 | Encryption public key | Byte array | `bytes_value`
+| 4 | Prior station keys | Component id list | `public_ids`
+|===
+
+=== Content grant pattern
+
+On a semantic with encrypted content: the station key the content key is wrapped for, the key agreement used, the one-time public key and the wrapped content key.
+
+[horizontal]
+Referenced component:: the semantic that holds the encrypted content
+Meaning:: Content grant
+Purpose, of the pattern and of every field:: Content confidentiality
+Identifier:: `09603779-8ebf-58e6-ac20-6b48ac236c30`
+
+[cols="1,4,3,3",options="header"]
+|===
+| # | Field meaning | Data type | Protobuf member
+| 0 | Granted station key | Component | `public_id`
+| 1 | Key agreement algorithm | Concept | `public_id`
+| 2 | One-time public key | Byte array | `bytes_value`
+| 3 | Wrapped content key | Byte array | `bytes_value`
 |===
 
 === Commit seal pattern
@@ -219,7 +240,7 @@ Identifier:: `db865950-58ce-588e-8569-5a2c444c0eae`
 
 === Mail message pattern
 
-On a mail triage kourier: the message as its headers give it, with its size, its digest and its whole content.
+On a mail triage kourier: the message as its headers give it, with its size, its digest and its whole content, encrypted.
 
 [horizontal]
 Referenced component:: the kourier's envelope
@@ -244,7 +265,8 @@ Identifier:: `dcd0e6d3-be67-5fb0-91a1-beef4033d37a`
 | 11 | Other headers | String | `string_value`
 | 12 | Message size | Long | `long`
 | 13 | Message digest | Byte array | `bytes_value`
-| 14 | Message content | Byte array | `bytes_value`
+| 14 | Content cipher | Concept | `public_id`
+| 15 | Message content | Byte array | `bytes_value`
 |===
 
 === Mail store location pattern
@@ -384,11 +406,21 @@ Identifier:: `ce5e1853-5309-564e-b848-aa0132c5cc01`
 | Match priority | Kourier model | The order in which stations that handle the same topic are preferred. The lower number is preferred.
 | Delivery locator | Kourier model | Where a kourier for a station is delivered, such as a folder on a host.
 | Coordinate signature | Kourier model | The view a station computes with, written down so that a replay uses the same.
-| Station key | Kourier model | The public key a station's signatures are checked with. This is the meaning of the Station key pattern.
+| Station key | Kourier model | The public keys of a station: the key its signatures are checked with and the key content is granted to. This is the meaning of the Station key pattern.
 | Station authentication | Kourier model | The purpose of checking that a commit was written by the station named as its author. This is the purpose of the Station key pattern and of its fields.
 | Signature algorithm | Kourier model | The method a signature was made with.
 | Ed25519 signature | Signature algorithm | A signature algorithm: Ed25519 as RFC 8032 defines it, with a 32 byte public key and a 64 byte signature.
 | Public key | Kourier model | The bytes of a public key in the plain form of its algorithm.
+| Key agreement algorithm | Kourier model | The method two keys are combined with to reach a shared secret.
+| X25519 key agreement | Key agreement algorithm | A key agreement algorithm: X25519 as RFC 7748 defines it, with a 32 byte public key.
+| Encryption public key | Kourier model | The bytes of the public key that content keys are granted to, in the plain form of its key agreement algorithm.
+| Content grant | Kourier model | A content key wrapped for one station key, so that its station can read encrypted content. This is the meaning of the Content grant pattern.
+| Content confidentiality | Kourier model | The purpose of keeping content unreadable except by the stations it is granted to. This is the purpose of the Content grant pattern and of its fields.
+| Granted station key | Kourier model | The station key a content grant is made to.
+| One-time public key | Kourier model | The bytes of a public key made for one grant and used for nothing else.
+| Wrapped content key | Kourier model | A content key encrypted for one station key.
+| Content cipher | Kourier model | The method content was encrypted with.
+| AES-256-GCM cipher | Content cipher | A content cipher: AES with a 256 bit key in Galois/Counter Mode, written as a 12 byte nonce followed by the ciphertext and its 16 byte tag.
 | Prior station keys | Kourier model | The station keys this key replaces. It is empty for a station's first key.
 | Commit seal | Kourier model | The link and signature of one commit on a kourier: the commits before it, the hash of what it wrote and the author station's signature. This is the meaning of the Commit seal pattern.
 | Chain integrity | Kourier model | The purpose of detecting any change to a kourier's history. This is the purpose of the Commit seal pattern and of its fields.
@@ -418,8 +450,8 @@ Identifier:: `ce5e1853-5309-564e-b848-aa0132c5cc01`
 | Thread references | Mail model | The value of the References header: the message identifiers of the thread so far, separated by spaces.
 | Other headers | Mail model | Further headers that triage reads, one per line as the message has them, such as List-Unsubscribe, Reply-To and Auto-Submitted.
 | Message size | Mail model | The size of the whole message in bytes.
-| Message digest | Mail model | The SHA-256 hash of the message content.
-| Message content | Mail model | The whole message as the store returns it, headers, body and attachments, byte for byte.
+| Message digest | Mail model | The SHA-256 hash of the message content before it was encrypted.
+| Message content | Mail model | The whole message as the store returns it, headers, body and attachments, byte for byte, encrypted with the content cipher.
 | Mail store location | Mail model | Where one store keeps a message now. A new version is written when the message is moved. This is the meaning of the Mail store location pattern.
 | Mail retrieval | Mail model | The purpose of finding a message in its store again. This is the purpose of the Mail store location pattern and of its fields.
 | Mail account | Mail model | The name the owner's configuration gives the account, never a password or a token.

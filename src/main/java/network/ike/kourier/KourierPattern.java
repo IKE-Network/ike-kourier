@@ -101,13 +101,24 @@ public enum KourierPattern {
             f("Match priority", LONG), f("Delivery locator", STRING),
             f("Coordinate signature", STRING)),
 
-    /** On a station: its public key. */
+    /** On a station: its public keys. */
     STATION_KEY("Station key pattern", "Station key", "Station authentication",
             "the station concept",
-            "On a station: the algorithm of its signatures, its public key and the keys this one"
-                    + " replaces.",
+            "On a station: the algorithm of its signatures and its public key, the algorithm of"
+                    + " its key agreement and its encryption public key, and the keys these"
+                    + " replace.",
             f("Signature algorithm", CONCEPT), f("Public key", BYTE_ARRAY),
+            f("Key agreement algorithm", CONCEPT), f("Encryption public key", BYTE_ARRAY),
             f("Prior station keys", ID_LIST)),
+
+    /** On a semantic with encrypted content: the content key, wrapped for one station key. */
+    CONTENT_GRANT("Content grant pattern", "Content grant", "Content confidentiality",
+            "the semantic that holds the encrypted content",
+            "On a semantic with encrypted content: the station key the content key is wrapped"
+                    + " for, the key agreement used, the one-time public key and the wrapped"
+                    + " content key.",
+            f("Granted station key", COMPONENT), f("Key agreement algorithm", CONCEPT),
+            f("One-time public key", BYTE_ARRAY), f("Wrapped content key", BYTE_ARRAY)),
 
     /** On a kourier: the link and signature of one commit. */
     COMMIT_SEAL("Commit seal pattern", "Commit seal", "Chain integrity",
@@ -125,14 +136,14 @@ public enum KourierPattern {
     MAIL_MESSAGE("Mail message pattern", "Mail message", "Mail message record",
             "the kourier's envelope",
             "On a mail triage kourier: the message as its headers give it, with its size, its"
-                    + " digest and its whole content.",
+                    + " digest and its whole content, encrypted.",
             f("Message identifier", STRING), f("Subject line", STRING), f("Sender", STRING),
             f("Recipients", STRING), f("Copied recipients", STRING), f("Sent time", INSTANT),
             f("Received time", INSTANT), f("List identifier", STRING),
             f("Authentication results", STRING), f("In reply to", STRING),
             f("Thread references", STRING), f("Other headers", STRING),
             f("Message size", LONG), f("Message digest", BYTE_ARRAY),
-            f("Message content", BYTE_ARRAY)),
+            f("Content cipher", CONCEPT), f("Message content", BYTE_ARRAY)),
 
     /** On a mail message: where a store keeps it. */
     MAIL_STORE_LOCATION("Mail store location pattern", "Mail store location", "Mail retrieval",

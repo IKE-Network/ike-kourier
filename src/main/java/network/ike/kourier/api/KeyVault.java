@@ -13,21 +13,22 @@ import java.util.UUID;
 public interface KeyVault {
 
     /**
-     * The current signing key of a station that runs on this node.
+     * The current keys of a station that runs on this node: the key it signs with and the key
+     * it opens content grants with.
      *
      * @param station the station concept's UUID
-     * @return the key, with its private half
+     * @return the keys, with their private halves
      * @throws network.ike.kourier.KourierException if the station has no key on this node
      */
-    StationKey signingKey(UUID station);
+    StationKey stationKey(UUID station);
 
     /**
-     * Replaces a station's key with a new one. The caller publishes the new Station key
+     * Replaces a station's keys with new ones. The caller publishes the new Station key
      * semantic, whose Prior station keys field names the old one, in a commit signed with the
      * old key.
      *
      * @param station the station concept's UUID
-     * @return the new key, with its private half
+     * @return the new keys, with their private halves
      */
     StationKey rotate(UUID station);
 }

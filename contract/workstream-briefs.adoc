@@ -19,7 +19,7 @@ Hand one to a person or a session together with link:kourier-contract-v0.adoc[th
 
 *Goal.* A tool area that lists mail triage kouriers waiting for the owner, shows each one's message facts and the recommendations with their grounds and scores, and lets the owner ratify one, direct another round or close unsettled.
 
-*Codes against.* `KourierNode` for the list and for change notices. `KourierView` for a kourier's state. `CommitBuilder` and `KeyVault` to write the curator's commit, which is a Recommendation with the Concede move on the chosen recommendation. Contribute the view as a `KlToolArea`, as `AnfArea` does in `komet-claude-plugin`.
+*Codes against.* `KourierNode` for the list and for change notices. `KourierView` for a kourier's state. `MailKourier.messageContent` to show the message, opened with the curator's keys. `CommitBuilder` and `KeyVault` to write the curator's commit, which is a Recommendation with the Concede move on the chosen recommendation. Contribute the view as a `KlToolArea`, as `AnfArea` does in `komet-claude-plugin`.
 
 *Starts from.* `mail-mid-round` and `mail-settled`. The curator's commit in `mail-settled` is the shape to produce.
 
@@ -43,7 +43,7 @@ Hand one to a person or a session together with link:kourier-contract-v0.adoc[th
 
 *Goal.* A `KourierNode` that keeps kouriers as files in a folder.
 
-*Codes against.* `KourierNode`. `KourierFile.read`, `merge`, `verify` and `bytes`. Rules D3, D4, D6, D8 and D9. A kourier holds a whole mail message, so the node's folder must be one the owner allows mail text in.
+*Codes against.* `KourierNode`. `KourierFile.read`, `merge`, `verify` and `bytes`. Rules D3, D4, D6, D8 and D9. The node stores and verifies kouriers without reading them: the message content is encrypted and a node needs no encryption key.
 
 *Starts from.* All three golden kouriers.
 
@@ -67,11 +67,11 @@ Hand one to a person or a session together with link:kourier-contract-v0.adoc[th
 
 *Goal.* Read a mail store and launch one kourier for each new message. One adapter for IMAP, one for Microsoft Graph.
 
-*Codes against.* `MailAdapter` for reading. `Station` for the launching side, with `MailKourier.launch` building the commit.
+*Codes against.* `MailAdapter` for reading. `Station` for the launching side, with `MailKourier.launch` building the commit, which encrypts the message and grants its content key to the readers it is given.
 
 *Starts from.* `mail-fresh` is the shape of a launch. `GoldenKouriers.message()` is the `MailFact` that produces it.
 
-*Done when.* The launch commit holds the whole message as the store returns it, and its digest is the SHA-256 of those bytes. Scanning the same mailbox twice launches each kourier once, because the kourier's UUID follows from the Message-ID. A header a message lacks is an empty string. A message with no Message-ID gets the identifier `digest:` and the message digest in hex. Moving a message in the store produces a new version of its Mail store location and no new kourier. The adapter reports, for a sample of real mail, how often Message-ID, List-Id and Authentication-Results are absent or repeated, so the Mail message pattern can be settled on evidence.
+*Done when.* A granted station opens the launch commit's content to the whole message as the store returns it, and the digest is the SHA-256 of those bytes. The message text appears nowhere in the kourier file in the clear outside the header fields. A second scan does not launch again: each launch has a new content key, so a second launch commit has the same STAMP and different content, and a node keeps the first. Scanning the same mailbox twice launches each kourier once, because the kourier's UUID follows from the Message-ID. A header a message lacks is an empty string. A message with no Message-ID gets the identifier `digest:` and the message digest in hex. Moving a message in the store produces a new version of its Mail store location and no new kourier. The adapter reports, for a sample of real mail, how often Message-ID, List-Id and Authentication-Results are absent or repeated, so the Mail message pattern can be settled on evidence.
 
 *Not in scope.* Changing anything in the store, which is the effector's. Credentials in any file under `~/ike-dev`.
 
@@ -103,7 +103,7 @@ Hand one to a person or a session together with link:kourier-contract-v0.adoc[th
 
 *Goal.* A station that reads a message's text and proposes a disposition with grounds a person can read.
 
-*Codes against.* `Station`. The text is the Message content field of the Mail message semantic in the launch commit.
+*Codes against.* `Station`. `MailKourier.messageContent` opens the message with the station's keys from `KeyVault`.
 
 *Starts from.* `mail-fresh` as input. Commit 3 of `mail-mid-round` is the shape of the output.
 
@@ -139,7 +139,7 @@ Hand one to a person or a session together with link:kourier-contract-v0.adoc[th
 
 *Goal.* Generate, keep and rotate each station's Ed25519 key on the node where the station runs, and publish the public half.
 
-*Codes against.* `KeyVault` and `StationKeys`. `StationKey` does the signing and verifying.
+*Codes against.* `KeyVault` and `StationKeys`. `StationKey` does the signing and verifying and holds the X25519 key that content grants are made to. `ContentCrypto` does the encryption.
 
 *Starts from.* `stations.registry.pb` for the published side.
 

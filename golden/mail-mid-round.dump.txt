@@ -1,10 +1,17 @@
 kourier 2dc39aaa-be84-59a9-ab89-0f4f5fb66e99
 commits 3
-head    048bca88-2795-54b1-b0df-188562403538  commit hash eb839f25e4a58fcac5b492013e9446227e85b3af0971defbbda3e616d9152eff
-head    f3e98b6a-f863-5855-96ae-6ff7f730b2d2  commit hash 8fa7beaf0faf27d9812bd18cd850195fedb60c2342111a5fa846e7d76e1a41c2
+head    048bca88-2795-54b1-b0df-188562403538  commit hash 6777bfa87154f1c35225624a807cd9235e15cd60cbe1352c808a54602903b004
+head    f3e98b6a-f863-5855-96ae-6ff7f730b2d2  commit hash 7f0ca76311c8abfd057f4a7882c3a88370d627da041130767e248164457f93c7
 
 == commit 1: 3a33479c-c10a-5cb7-8890-a985995701ae
   status Active state <09f12001> | time 2026-12-07T15:32:14Z | author Golden mail adapter <6f8a7929> | module Kourier module <90f83144> | path Development path <1f200ca6>
+  semantic 0e5da89d-6ca4-591f-a1eb-bc95d1f57b8d
+    pattern Content grant pattern <09603779>
+    on      e434ef65-c37c-5a3e-8314-0e481f30d965
+    - Granted station key: Golden language station key 1 <9e3408c3>
+    - Key agreement algorithm: X25519 key agreement <5786097a>
+    - One-time public key: 32 bytes 292554f891c14ddd843c5c58df94d9141a79f87587a168ceda092d1202672872
+    - Wrapped content key: 48 bytes 1b207047c224988177d697c1c7654fb0f3057bb36b560ec4ef3864c91cd945994b6530e2eecc5f449aa3d941c9a90b7e
   semantic 2106b982-9687-5361-9dd3-b9f0e7b7371b
     pattern Kourier request pattern <92a86796>
     on      2dc39aaa-be84-59a9-ab89-0f4f5fb66e99
@@ -37,6 +44,13 @@ head    f3e98b6a-f863-5855-96ae-6ff7f730b2d2  commit hash 8fa7beaf0faf27d9812bd1
     on      e434ef65-c37c-5a3e-8314-0e481f30d965
     - Owner replied: false
     - Reply message identifiers: ""
+  semantic c237e187-7527-51d8-b76d-0659029d50b1
+    pattern Content grant pattern <09603779>
+    on      e434ef65-c37c-5a3e-8314-0e481f30d965
+    - Granted station key: Golden curator key 1 <3361c2f4>
+    - Key agreement algorithm: X25519 key agreement <5786097a>
+    - One-time public key: 32 bytes eae1a1e0ec45b95d93f338073701ff0312ea41aefe1f0ad4db5c18439fa5dc53
+    - Wrapped content key: 48 bytes ddf6b215da04685f71b0fbbceef578aa3a2f1e5251f966c5f64c48fc39c95f8a952ac0e32898dea0479dc7b73410f8ef
   semantic e434ef65-c37c-5a3e-8314-0e481f30d965
     pattern Mail message pattern <dcd0e6d3>
     on      2dc39aaa-be84-59a9-ab89-0f4f5fb66e99
@@ -54,7 +68,8 @@ head    f3e98b6a-f863-5855-96ae-6ff7f730b2d2  commit hash 8fa7beaf0faf27d9812bd1
     - Other headers: "Reply-To: dana@example.org"
     - Message size: 700
     - Message digest: 32 bytes 9be30a8001ed1c73b63d084d31509dab4aa433cd0be6256f8ad273b2537d5894
-    - Message content: 700 bytes with SHA-256 9be30a8001ed1c73b63d084d31509dab4aa433cd0be6256f8ad273b2537d5894
+    - Content cipher: AES-256-GCM cipher <916c80e8>
+    - Message content: 728 bytes with SHA-256 4c0d0dda9543f4ed7a88d534b348155fd804f88f2f8db6114c68c33c40cbb0fb
   seal
     pattern Commit seal pattern <db865950>
     on      2dc39aaa-be84-59a9-ab89-0f4f5fb66e99
@@ -62,11 +77,11 @@ head    f3e98b6a-f863-5855-96ae-6ff7f730b2d2  commit hash 8fa7beaf0faf27d9812bd1
     - Prior commits: []
     - Prior commit hashes: 0 bytes 
     - Hash algorithm: SHA-256 hash <75b5a27d>
-    - Content hash: 32 bytes 1a48d950165af61da23a9ac05a79f2bfa0748924ff128b6587169fe38221d2ba
-    - Commit hash: 32 bytes da273cab04b1cfb4d127e155aa3fc19e1bbe880f3108c31d38b3a69d8a846976
+    - Content hash: 32 bytes 4f0175aa1c1a504ab1c710810b28423e2eaa122bd882a7659b5e795567c80dcb
+    - Commit hash: 32 bytes 547a2a872a7043ef8eb5dcc4e2f1814d0765ee894ed29f500fbd897cbfefec40
     - Signature algorithm: Ed25519 signature <7e8d51ce>
     - Signing key: Golden mail adapter key 1 <3ae5b730>
-    - Signature: 64 bytes ec271243f17790fdd8ee7b416b7060982ab6bd2e1bb42ad8e166998d7a25022fda2e95dde68c273d456fed45310b202c60d344a152cc9093c6cfcaf9ba043f00
+    - Signature: 64 bytes f002ccb7f2ac8a3d1aa324c048f2babac7eeb8a1943301d5bebfd5ef2a907a2a054e81bc406af1df66b027ed67fda38c4b49cfbfc8ffb6931fc02de5281e0f0a
 
 == commit 2: 048bca88-2795-54b1-b0df-188562403538
   status Active state <09f12001> | time 2026-12-07T15:32:14.001Z | author Golden scoring station <8d082b77> | module Kourier module <90f83144> | path Development path <1f200ca6>
@@ -92,13 +107,13 @@ head    f3e98b6a-f863-5855-96ae-6ff7f730b2d2  commit hash 8fa7beaf0faf27d9812bd1
     on      2dc39aaa-be84-59a9-ab89-0f4f5fb66e99
     - Sealed commit: 048bca88-2795-54b1-b0df-188562403538
     - Prior commits: [3a33479c-c10a-5cb7-8890-a985995701ae]
-    - Prior commit hashes: 32 bytes da273cab04b1cfb4d127e155aa3fc19e1bbe880f3108c31d38b3a69d8a846976
+    - Prior commit hashes: 32 bytes 547a2a872a7043ef8eb5dcc4e2f1814d0765ee894ed29f500fbd897cbfefec40
     - Hash algorithm: SHA-256 hash <75b5a27d>
     - Content hash: 32 bytes 920c02a608cd192f41d109c761c5d952224d4ac4d13cd393bcc643fd4b105241
-    - Commit hash: 32 bytes eb839f25e4a58fcac5b492013e9446227e85b3af0971defbbda3e616d9152eff
+    - Commit hash: 32 bytes 6777bfa87154f1c35225624a807cd9235e15cd60cbe1352c808a54602903b004
     - Signature algorithm: Ed25519 signature <7e8d51ce>
     - Signing key: Golden scoring station key 1 <dfedcdda>
-    - Signature: 64 bytes f33ae24ad595b99996454ddae99e343dd12815577172a03bf29f202a1ed413ac51153db0dd81a73279058dce85aac8f3be35067fc9913a6c052a39ddd0cbee07
+    - Signature: 64 bytes 7d8925ec6ce6ae516f64ce925925e9fdf67a1917cd241369c1ada642e3656d412ef21c1f72c87007d13747147f90075e72d7c24d1658a678898fa3b23b1d6700
 
 == commit 3: f3e98b6a-f863-5855-96ae-6ff7f730b2d2
   status Active state <09f12001> | time 2026-12-07T15:32:14.001Z | author Golden language station <545c46c5> | module Kourier module <90f83144> | path Development path <1f200ca6>
@@ -118,10 +133,10 @@ head    f3e98b6a-f863-5855-96ae-6ff7f730b2d2  commit hash 8fa7beaf0faf27d9812bd1
     on      2dc39aaa-be84-59a9-ab89-0f4f5fb66e99
     - Sealed commit: f3e98b6a-f863-5855-96ae-6ff7f730b2d2
     - Prior commits: [3a33479c-c10a-5cb7-8890-a985995701ae]
-    - Prior commit hashes: 32 bytes da273cab04b1cfb4d127e155aa3fc19e1bbe880f3108c31d38b3a69d8a846976
+    - Prior commit hashes: 32 bytes 547a2a872a7043ef8eb5dcc4e2f1814d0765ee894ed29f500fbd897cbfefec40
     - Hash algorithm: SHA-256 hash <75b5a27d>
     - Content hash: 32 bytes 8fc6ffe7cf3827905199729c6f315ce40e12e1f3caecd03e65e7c8f07ee554d9
-    - Commit hash: 32 bytes 8fa7beaf0faf27d9812bd18cd850195fedb60c2342111a5fa846e7d76e1a41c2
+    - Commit hash: 32 bytes 7f0ca76311c8abfd057f4a7882c3a88370d627da041130767e248164457f93c7
     - Signature algorithm: Ed25519 signature <7e8d51ce>
     - Signing key: Golden language station key 1 <9e3408c3>
-    - Signature: 64 bytes 93144ccd601e35a2263e86ce9f11f4f5a4e4c659eacc0256d8da0c128aecbfe303bb53375e3d09532a5078024c9ac6afb36f7d2858ce0f64ebd9bd3c3b6b2c08
+    - Signature: 64 bytes 53244599be07dc47a98bbe36974500dfa876673c72d5441e080c4d0249be958011584b386a269e71487df59faa702d51f39c6d1e1132bf155adabc98c7f16006

@@ -276,8 +276,8 @@ public enum KourierTerm {
             "The view a station computes with, written down so that a replay uses the same."),
 
     STATION_KEY("Station key", "Kourier model",
-            "The public key a station's signatures are checked with. This is the meaning of the"
-                    + " Station key pattern."),
+            "The public keys of a station: the key its signatures are checked with and the key"
+                    + " content is granted to. This is the meaning of the Station key pattern."),
     STATION_AUTHENTICATION("Station authentication", "Kourier model",
             "The purpose of checking that a commit was written by the station named as its"
                     + " author. This is the purpose of the Station key pattern and of its fields."),
@@ -288,6 +288,31 @@ public enum KourierTerm {
                     + " and a 64 byte signature."),
     PUBLIC_KEY("Public key", "Kourier model",
             "The bytes of a public key in the plain form of its algorithm."),
+    KEY_AGREEMENT_ALGORITHM("Key agreement algorithm", "Kourier model",
+            "The method two keys are combined with to reach a shared secret."),
+    X25519_KEY_AGREEMENT("X25519 key agreement", "Key agreement algorithm",
+            "A key agreement algorithm: X25519 as RFC 7748 defines it, with a 32 byte public"
+                    + " key."),
+    ENCRYPTION_PUBLIC_KEY("Encryption public key", "Kourier model",
+            "The bytes of the public key that content keys are granted to, in the plain form of"
+                    + " its key agreement algorithm."),
+    CONTENT_GRANT("Content grant", "Kourier model",
+            "A content key wrapped for one station key, so that its station can read encrypted"
+                    + " content. This is the meaning of the Content grant pattern."),
+    CONTENT_CONFIDENTIALITY("Content confidentiality", "Kourier model",
+            "The purpose of keeping content unreadable except by the stations it is granted to."
+                    + " This is the purpose of the Content grant pattern and of its fields."),
+    GRANTED_STATION_KEY("Granted station key", "Kourier model",
+            "The station key a content grant is made to."),
+    ONE_TIME_PUBLIC_KEY("One-time public key", "Kourier model",
+            "The bytes of a public key made for one grant and used for nothing else."),
+    WRAPPED_CONTENT_KEY("Wrapped content key", "Kourier model",
+            "A content key encrypted for one station key."),
+    CONTENT_CIPHER("Content cipher", "Kourier model",
+            "The method content was encrypted with."),
+    AES_256_GCM_CIPHER("AES-256-GCM cipher", "Content cipher",
+            "A content cipher: AES with a 256 bit key in Galois/Counter Mode, written as a 12"
+                    + " byte nonce followed by the ciphertext and its 16 byte tag."),
     PRIOR_STATION_KEYS("Prior station keys", "Kourier model",
             "The station keys this key replaces. It is empty for a station's first key."),
 
@@ -368,10 +393,10 @@ public enum KourierTerm {
     MESSAGE_SIZE("Message size", "Mail model",
             "The size of the whole message in bytes."),
     MESSAGE_DIGEST("Message digest", "Mail model",
-            "The SHA-256 hash of the message content."),
+            "The SHA-256 hash of the message content before it was encrypted."),
     MESSAGE_CONTENT("Message content", "Mail model",
             "The whole message as the store returns it, headers, body and attachments, byte for"
-                    + " byte."),
+                    + " byte, encrypted with the content cipher."),
 
     MAIL_STORE_LOCATION("Mail store location", "Mail model",
             "Where one store keeps a message now. A new version is written when the message is"

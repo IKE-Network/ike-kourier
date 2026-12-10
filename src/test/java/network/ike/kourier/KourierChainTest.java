@@ -170,6 +170,55 @@ class KourierChainTest {
     }
 
     @Test
+    void aGrantedStationReadsTheWholeMessage() {
+        List<Commit> fresh = GoldenKouriers.fresh();
+        byte[] content = GoldenKouriers.message().messageContent();
+        assertArrayEquals(content, MailKourier.messageContent(fresh, GoldenKouriers.key("Golden language station")));
+        assertArrayEquals(content, MailKourier.messageContent(fresh, GoldenKouriers.key("Golden curator")));
+    }
+
+    @Test
+    void aStationWithoutAGrantCannotReadTheMessage() {
+        List<Commit> fresh = GoldenKouriers.fresh();
+        assertThrows(KourierException.class,
+                () -> MailKourier.messageContent(fresh, GoldenKouriers.key("Golden scoring station")));
+        String file = new String(KourierFile.bytes(fresh), java.nio.charset.StandardCharsets.ISO_8859_1);
+        assertTrue(file.contains("Draft agenda for Thursday"), "the subject line is a header field, in the clear");
+        assertTrue(!file.contains("Open items from last week"), "the body is not in the file in the clear");
+    }
+
+    @Test
+    void aGrantOpensOnlyForItsStationAndKourier() {
+        StationKey language = GoldenKouriers.key("Golden language station");
+        StationKey scoring = GoldenKouriers.key("Golden scoring station");
+        UUID kourier = GoldenKouriers.fresh().getFirst().kourier();
+        java.security.SecureRandom random = StationKey.testRandom("grant test");
+        byte[] contentKey = ContentCrypto.newContentKey(random);
+        ContentCrypto.Grant grant = ContentCrypto.grant(contentKey, kourier, language, random);
+        assertArrayEquals(contentKey, ContentCrypto.open(grant, kourier, language));
+        assertThrows(KourierException.class, () -> ContentCrypto.open(grant, kourier, scoring));
+        assertThrows(KourierException.class, () -> ContentCrypto.open(grant, UUID.randomUUID(), language));
+        byte[] encrypted = ContentCrypto.encrypt(contentKey, kourier, new byte[] {1, 2, 3}, random);
+        assertThrows(KourierException.class, () -> ContentCrypto.decrypt(contentKey, UUID.randomUUID(), encrypted));
+    }
+
+    @Test
+    void aStationThatReadsCanGrantAnotherStation() {
+        List<Commit> fresh = GoldenKouriers.fresh();
+        StationKey curator = GoldenKouriers.key("Golden curator");
+        StationKey scoring = GoldenKouriers.key("Golden scoring station");
+        UUID kourier = fresh.getFirst().kourier();
+        UUID message = MailKourier.singleton(kourier, "mail-message");
+        CommitBuilder builder = new CommitBuilder(kourier, curator.station(), KourierTerm.KOURIER_MODULE.id(),
+                fresh.getFirst().time() + 5, fresh);
+        MailKourier.grant(builder, kourier, message, MailKourier.contentKey(fresh, curator),
+                REGISTRY.key(scoring.keySemantic()).orElseThrow(), StationKey.testRandom("regrant"));
+        List<Commit> granted = KourierFile.order(List.of(fresh.getFirst(), builder.seal(curator)));
+        KourierFile.verify(granted, REGISTRY);
+        assertArrayEquals(GoldenKouriers.message().messageContent(), MailKourier.messageContent(granted, scoring));
+    }
+
+    @Test
     void aStationCannotSignAnotherStationsCommit() {
         Commit launch = GoldenKouriers.fresh().getFirst();
         CommitBuilder builder = new CommitBuilder(launch.kourier(), GoldenKouriers.station("Golden kernel"),
