@@ -54,6 +54,34 @@
         <ike.publishToCentral>false</ike.publishToCentral>
     </properties>
 
+    <!-- The Tinkar protobuf messages the core uses are a snapshot of tinkar-schema, published to
+         the public IKE repository, as are the IKE build plugins. Naming it here lets anyone build
+         this project, a CI agent included, without settings of their own. -->
+    <repositories>
+        <repository>
+            <id>ike-public</id>
+            <url>https://nexus.tinkar.org/repository/ike-public/</url>
+            <releases>
+                <enabled>true</enabled>
+            </releases>
+            <snapshots>
+                <enabled>true</enabled>
+            </snapshots>
+        </repository>
+    </repositories>
+    <pluginRepositories>
+        <pluginRepository>
+            <id>ike-public</id>
+            <url>https://nexus.tinkar.org/repository/ike-public/</url>
+            <releases>
+                <enabled>true</enabled>
+            </releases>
+            <snapshots>
+                <enabled>false</enabled>
+            </snapshots>
+        </pluginRepository>
+    </pluginRepositories>
+
     <subprojects>
         <subproject>ike-kourier-core</subproject>
         <subproject>ike-kourier-dashboard</subproject>
