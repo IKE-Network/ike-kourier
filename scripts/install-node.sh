@@ -23,8 +23,13 @@ if [ ! -x "$JAVA_HOME/bin/java" ]; then
 fi
 export JAVA_HOME
 
-# A shell started over SSH has a short PATH, so Maven is looked for where the fleet keeps it.
+# The project's own Maven wrapper builds it with the Maven version the project names. Only
+# without it is Maven looked for where the fleet keeps it, since a shell started over SSH has
+# a short PATH.
 MVN=${IKE_KOURIER_MVN:-}
+if [ -z "$MVN" ] && [ -f "$SOURCE/mvnw" ]; then
+  MVN="$NODE_HOME/build/mvnw"
+fi
 if [ -z "$MVN" ]; then
   MVN=$(command -v mvn || true)
 fi
