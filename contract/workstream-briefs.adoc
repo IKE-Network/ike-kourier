@@ -1,0 +1,172 @@
+= Kourier v0 Workstream Briefs
+:toc: left
+:sectnums:
+
+Each brief stands alone.
+Hand one to a person or a session together with link:kourier-contract-v0.adoc[the contract].
+
+== Common ground for every workstream
+
+* Depend on `network.ike.kourier:ike-kourier:1-SNAPSHOT`. Build it once with `mvn install` in `~/ike-dev/ike-kourier`.
+* Code against the interfaces in `network.ike.kourier.api` and the core classes `Commit`, `CommitBuilder`, `KourierFile`, `KourierView`, `MailKourier`, `RegistryFile`, `StationKey`. Depend on no other workstream.
+* Refer to a concept or a pattern through `KourierTerm` and `KourierPattern`, never by a UUID typed into code.
+* Test against the files in `golden/`. Verify them with `KourierFile.verify` and the registry from `golden/stations.registry.pb`.
+* A change to the contract, to `tinkar-schema` or to the starter set is a proposal for review, not part of a workstream.
+* Java 27, no `var`, a module descriptor, complete javadoc on public methods, real implementations in tests and no mocks.
+* Work that lands in the Komet workspace goes in a sibling working set made with `mvn ws:feature-start-sibling-publish`. Work that does not need Komet can be a module beside `ike-kourier`.
+
+== JavaFX/Komet inbox
+
+*Goal.* A tool area that lists mail triage kouriers waiting for the owner, shows each one's message facts and the recommendations with their grounds and scores, and lets the owner ratify one, direct another round or close unsettled.
+
+*Codes against.* `KourierNode` for the list and for change notices. `KourierView` for a kourier's state. `CommitBuilder` and `KeyVault` to write the curator's commit, which is a Recommendation with the Concede move on the chosen recommendation. Contribute the view as a `KlToolArea`, as `AnfArea` does in `komet-claude-plugin`.
+
+*Starts from.* `mail-mid-round` and `mail-settled`. The curator's commit in `mail-settled` is the shape to produce.
+
+*Done when.* Loading the first four commits of `mail-settled` shows one waiting kourier with two recommendations. Ratifying the language station's recommendation as the Golden curator produces a commit whose content hash equals that of commit 5 of `mail-settled`. The inbox never writes anything but a curator commit.
+
+*Not in scope.* Reading the message body, sending mail, casting or settling. The kernel settles.
+
+== scp transport and failsafe
+
+*Goal.* Deliver a kourier file to a station's delivery locator over scp or to a local folder, and resend a station's last signed head when nothing answers.
+
+*Codes against.* `KourierTransport` and `Failsafe`. Rules D2, D5, D7 and D8 of the contract.
+
+*Starts from.* Any golden file as the payload.
+
+*Done when.* A delivery interrupted at any byte leaves no file at a final name. A reader polling the folder during a delivery never reads a partial file. Delivering the same file twice leaves one file. With a fake clock, a head that gets no descendant is due after five minutes, then ten, then twenty, up to an hour, and is no longer due once a later commit by another station names it as a prior commit or the kourier has no outstanding request. A resend is byte for byte the file first sent.
+
+*Not in scope.* Verification, which is the node's. Authentication beyond the fleet's existing SSH keys. Never write into a Syncthing-synced folder over scp.
+
+== File-based node
+
+*Goal.* A `KourierNode` that keeps kouriers as files in a folder.
+
+*Codes against.* `KourierNode`. `KourierFile.read`, `merge`, `verify` and `bytes`. Rules D3, D4, D6, D8 and D9.
+
+*Starts from.* All three golden kouriers.
+
+*Done when.* Delivering the three golden files in each of the six orders ends with the bytes of `mail-settled`. Delivering any of them again returns `DUPLICATE` and changes no file. A file with one changed byte goes to `dead-letter/` with the reason, and the kept kourier is unchanged. Killing the process at any point during `accept` leaves either the old kourier or the new one. A listener is told once for each delivery that adds a commit.
+
+*Not in scope.* Routing a kourier onward. Running stations.
+
+== Postgres node
+
+*Goal.* A `KourierNode` that keeps kouriers in Postgres, the store `tab-vsg-strata` gives instance modules.
+
+*Codes against.* `KourierNode`, with the same rules and the same tests as the file-based node. Share that test suite rather than writing a second one.
+
+*Starts from.* All three golden kouriers.
+
+*Done when.* It passes the file node's acceptance tests. One delivery is one transaction. A commit is one row keyed by kourier UUID and STAMP UUID, with its bytes as written, so that reading a kourier back gives the same file. The outstanding requests of every kourier can be listed by request topic with one query.
+
+*Not in scope.* A Tinkar `PrimitiveDataService` over Postgres. This is a store for kourier files, not an entity store.
+
+== Mail adapters
+
+*Goal.* Read a mail store and launch one kourier for each new message. One adapter for IMAP, one for Microsoft Graph.
+
+*Codes against.* `MailAdapter` for reading. `Station` for the launching side, with `MailKourier.launch` building the commit.
+
+*Starts from.* `mail-fresh` is the shape of a launch. `GoldenKouriers.message()` is the `MailFact` that produces it.
+
+*Done when.* Scanning the same mailbox twice launches each kourier once, because the kourier's UUID follows from the Message-ID. A header a message lacks is an empty string. A message with no Message-ID gets the identifier `digest:` and the message digest in hex. Moving a message in the store produces a new version of its Mail store location and no new kourier. The adapter reports, for a sample of real mail, how often Message-ID, List-Id and Authentication-Results are absent or repeated, so the Mail message pattern can be settled on evidence.
+
+*Not in scope.* Copying a body into a kourier. Changing anything in the store, which is the effector's. Credentials in any file under `~/ike-dev`.
+
+== Evrete turn policy
+
+*Goal.* The rule pack that, at the close of a round, orders the round's recommendations and chooses between another round, surfacing to the curator and settling.
+
+*Codes against.* `TurnPolicy`. Package the rules as a `RuleProvider`, on the template of `komet-example-rules-plugin`.
+
+*Starts from.* `mail-mid-round`. The first commit is the `commits` argument and the two bundles are the `bundles` argument. The expected routing is Surface to curator, as commit 4 of `mail-settled` records.
+
+*Done when.* Two disagreeing assertions route to the curator. One unchallenged assertion also routes to the curator: in v0 the owner ratifies every disposition. A round whose only bundle is the curator's concession routes to Settle thread. A round with no bundles routes to the curator. The same inputs always give the same routing. The policy writes nothing.
+
+*Not in scope.* Legality of a bundle and the Round close commit, both the kernel's.
+
+== Scoring
+
+*Goal.* A station that scores each open recommendation and may assert the likeliest disposition.
+
+*Codes against.* `Station`. Writes Recommendation score semantics, and a Recommendation when it asserts.
+
+*Starts from.* `mail-fresh` as input. Commit 2 of `mail-mid-round` is the shape of the output.
+
+*Done when.* Given `mail-fresh` it returns one commit whose prior commit is the launch commit. Given the same commits again it returns a commit with the same content hash. A score with no history behind it has evidence count zero. The station reads only the kourier and its own declared caches.
+
+*Not in scope.* Choosing what happens next, which is the turn policy's.
+
+== Language station
+
+*Goal.* A station that reads a message's text and proposes a disposition with grounds a person can read.
+
+*Codes against.* `Station`, and `MailAdapter.open` to read the body from the store.
+
+*Starts from.* `mail-fresh` as input. Commit 3 of `mail-mid-round` is the shape of the output.
+
+*Done when.* Its bundle is one Recommendation with the Assert move, a Mail disposition as value and the reason in Grounds text. Text inside a message never becomes anything but evidence for a recommendation about that message: an instruction in a message body changes no move's standing, as `tab-open-questions` requires. The model, its version and its prompt are recorded in the station's coordinate signature so a replay can name them.
+
+*Not in scope.* Sending the body anywhere the owner has not approved. The deployment's data scope is the owner's decision.
+
+== Effectors
+
+*Goal.* Carry out a settled disposition in the mail store and record what was done.
+
+*Codes against.* `Effector` for the action, `Station` for the commit that writes the Effect record.
+
+*Starts from.* `mail-settled`, whose disposition is Reply needed.
+
+*Done when.* An effector acts only on a Kourier disposition whose thread outcome is Thread settled. Each action is one Effect record on the disposition with the outcome Action completed, Action refused or Action failed. Given a kourier that already has the Effect record, it does nothing. No effector sends mail or deletes a message in v0: the effect kinds are move to folder, set flag and create a draft.
+
+*Not in scope.* Undoing an effect. That needs a person's confirmation and is not designed.
+
+== Capability registry
+
+*Goal.* The stations a node knows, read from Station capability and Station key semantics, with matching by topic.
+
+*Codes against.* `CapabilityRegistry`. `RegistryFile` is a first implementation that reads one file and matches by a `Subsumption` the caller supplies.
+
+*Starts from.* `stations.registry.pb`.
+
+*Done when.* A request topic matches every station whose handled topic is the same concept or a broader one, in order of match priority. Subsumption is answered by the knowledge base's reasoner once the proposed concepts are in the starter set, and by equality until then. A station added to the registry file is matched without a restart.
+
+*Not in scope.* Gossip between nodes, and a signed registry. Both are open in the Kourier topics.
+
+== Station keys
+
+*Goal.* Generate, keep and rotate each station's Ed25519 key on the node where the station runs, and publish the public half.
+
+*Codes against.* `KeyVault` and `StationKeys`. `StationKey` does the signing and verifying.
+
+*Starts from.* `stations.registry.pb` for the published side.
+
+*Done when.* A private key is generated on its node and is readable only by the station's user. No private key is ever under `~/ike-dev`, in a kourier or in a registry file. A commit signed with a vault key verifies against the published Station key semantic. Rotation writes a new Station key semantic whose Prior station keys field names the old one, and commits signed with the old key before the rotation still verify.
+
+*Not in scope.* The golden test keys, which stay as they are. A hardware key store.
+
+== Replay harness
+
+*Goal.* Run a recorded kourier again from its launch commit and report every commit that comes out differently.
+
+*Codes against.* `ReplayHarness`, `Station`, `KourierView`.
+
+*Starts from.* `mail-settled`.
+
+*Done when.* Replaying `mail-settled` against stations that reproduce the golden bundles reports no difference. Replaying it against a station that changes one field reports that commit and no other. Each station is shown exactly the commits its recorded commit names as prior commits, and their ancestors. Content hashes are compared, not signatures, so a replay needs no private key.
+
+*Not in scope.* Replaying effects. The harness never calls an effector.
+
+== Chain viewer
+
+*Goal.* Show a kourier's commits as the graph they are: each commit with its station, time and records, the links between commits, the heads, and whether each commit verifies.
+
+*Codes against.* `KourierNode`, `KourierFile.order`, `heads` and `verify`, `Commit`. `KourierDump` is the text form of the same view. Contribute it as a `KlToolArea`.
+
+*Starts from.* `mail-settled`, which has a fork at commits 2 and 3 and a join at commit 4.
+
+*Done when.* `mail-settled` shows six commits, the fork and the join, and one head. `mail-mid-round` shows two heads. A file with one changed byte shows which commit fails and why, in the words of the exception. Selecting a commit shows its records with names, as the dump does.
+
+*Not in scope.* Editing. The viewer writes nothing.

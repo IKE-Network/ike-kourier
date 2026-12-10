@@ -1,0 +1,192 @@
+package network.ike.kourier;
+
+import com.google.protobuf.ByteString;
+import dev.ikm.tinkar.schema.Field;
+import dev.ikm.tinkar.schema.PublicId;
+import dev.ikm.tinkar.schema.SemanticChronology;
+import dev.ikm.tinkar.schema.SemanticVersion;
+import dev.ikm.tinkar.schema.TinkarMsg;
+import network.ike.kourier.api.CapabilityRegistry;
+import network.ike.kourier.api.StationKeys;
+import network.ike.kourier.golden.GoldenKouriers;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Exercises the chain on the golden kouriers: verification, the two-headed round, merging, and
+ * the refusals a node must make.
+ */
+class KourierChainTest {
+
+    private static final RegistryFile REGISTRY = RegistryFile.read(GoldenKouriers.registry(), UUID::equals);
+
+    private static KourierException refused(List<Commit> commits, StationKeys keys) {
+        return assertThrows(KourierException.class, () -> KourierFile.verify(commits, keys));
+    }
+
+    /** Rebuilds a commit with one record's first text field changed, leaving the seal as it was. */
+    private static Commit withChangedText(Commit commit) {
+        List<TinkarMsg> records = new ArrayList<>();
+        boolean changed = false;
+        for (TinkarMsg record : commit.records()) {
+            if (!changed && record.hasSemanticChronology()) {
+                SemanticChronology semantic = record.getSemanticChronology();
+                SemanticVersion.Builder version = semantic.getSemanticVersions(0).toBuilder();
+                for (int i = 0; i < version.getFieldsCount() && !changed; i++) {
+                    if (version.getFields(i).hasStringValue()) {
+                        version.setFields(i, Field.newBuilder().setStringValue("changed"));
+                        changed = true;
+                    }
+                }
+                record = TinkarMsg.newBuilder()
+                        .setSemanticChronology(semantic.toBuilder().setSemanticVersions(0, version)).build();
+            }
+            records.add(record);
+        }
+        assertTrue(changed);
+        return new Commit(commit.stamp(), records, commit.seal());
+    }
+
+    @Test
+    void everyGoldenKourierVerifies() {
+        UUID kourier = MailKourier.kourierId(GoldenKouriers.message().messageIdentifier());
+        assertEquals(kourier, KourierFile.verify(GoldenKouriers.fresh(), REGISTRY));
+        assertEquals(kourier, KourierFile.verify(GoldenKouriers.midRound(), REGISTRY));
+        assertEquals(kourier, KourierFile.verify(GoldenKouriers.settled(), REGISTRY));
+    }
+
+    @Test
+    void aKourierReadBackFromItsBytesIsTheSameKourier() {
+        byte[] bytes = KourierFile.bytes(GoldenKouriers.settled());
+        List<Commit> read = KourierFile.read(bytes);
+        assertEquals(6, read.size());
+        KourierFile.verify(read, REGISTRY);
+        assertArrayEquals(bytes, KourierFile.bytes(read));
+    }
+
+    @Test
+    void theMiddleOfARoundHasTwoHeadsAndTheCloseJoinsThem() {
+        assertEquals(1, KourierFile.heads(GoldenKouriers.fresh()).size());
+        List<Commit> heads = KourierFile.heads(GoldenKouriers.midRound());
+        assertEquals(2, heads.size());
+        Commit launch = GoldenKouriers.fresh().getFirst();
+        for (Commit head : heads) {
+            assertEquals(List.of(launch.id()), head.priors());
+        }
+        List<Commit> settled = GoldenKouriers.settled();
+        assertEquals(1, KourierFile.heads(settled).size());
+        assertEquals(List.of(heads.get(0).id(), heads.get(1).id()), settled.get(3).priors());
+    }
+
+    @Test
+    void anEarlierKourierFileIsTheStartOfALaterOne() {
+        byte[] fresh = KourierFile.bytes(GoldenKouriers.fresh());
+        byte[] mid = KourierFile.bytes(GoldenKouriers.midRound());
+        byte[] settled = KourierFile.bytes(GoldenKouriers.settled());
+        assertArrayEquals(fresh, Arrays.copyOf(mid, fresh.length));
+        assertArrayEquals(mid, Arrays.copyOf(settled, mid.length));
+    }
+
+    @Test
+    void mergingIsAUnionAndReceivingTwiceChangesNothing() {
+        List<Commit> settled = GoldenKouriers.settled();
+        List<Commit> onlyScoring = List.of(settled.get(0), settled.get(1));
+        List<Commit> onlyLanguage = List.of(settled.get(0), settled.get(2));
+        List<Commit> merged = KourierFile.merge(onlyLanguage, onlyScoring);
+        assertArrayEquals(KourierFile.bytes(GoldenKouriers.midRound()), KourierFile.bytes(merged));
+        assertArrayEquals(KourierFile.bytes(merged), KourierFile.bytes(KourierFile.merge(merged, onlyScoring)));
+        assertArrayEquals(KourierFile.bytes(settled), KourierFile.bytes(KourierFile.merge(settled, merged)));
+    }
+
+    @Test
+    void theRequestIsOutstandingUntilThePerformanceIsAttached() {
+        assertEquals(1, KourierView.of(GoldenKouriers.fresh()).outstandingRequests().size());
+        assertEquals(1, KourierView.of(GoldenKouriers.midRound()).outstandingRequests().size());
+        KourierView settled = KourierView.of(GoldenKouriers.settled());
+        assertEquals(0, settled.outstandingRequests().size());
+        assertEquals(1, settled.latest(KourierPattern.KOURIER_PERFORMANCE).size());
+        assertEquals(1, settled.latest(KourierPattern.KOURIER_DISPOSITION).size());
+        assertEquals(3, settled.latest(KourierPattern.RECOMMENDATION).size());
+    }
+
+    @Test
+    void changedContentIsRefused() {
+        List<Commit> commits = new ArrayList<>(GoldenKouriers.settled());
+        commits.set(2, withChangedText(commits.get(2)));
+        assertTrue(refused(commits, REGISTRY).getMessage().contains("content hash"));
+    }
+
+    @Test
+    void aMissingPriorCommitIsRefused() {
+        List<Commit> commits = new ArrayList<>(GoldenKouriers.settled());
+        commits.remove(1);
+        assertTrue(refused(commits, REGISTRY).getMessage().contains("prior commit is missing"));
+    }
+
+    @Test
+    void aChangedSignatureIsRefused() {
+        List<Commit> commits = new ArrayList<>(GoldenKouriers.fresh());
+        Commit launch = commits.getFirst();
+        int index = KourierPattern.COMMIT_SEAL.indexOf("Signature");
+        byte[] signature = launch.signature();
+        signature[0] ^= 1;
+        SemanticVersion.Builder version = launch.seal().getSemanticVersions(0).toBuilder()
+                .setFields(index, Field.newBuilder().setBytesValue(ByteString.copyFrom(signature)));
+        commits.set(0, new Commit(launch.stamp(), launch.records(),
+                launch.seal().toBuilder().setSemanticVersions(0, version).build()));
+        assertTrue(refused(commits, REGISTRY).getMessage().contains("signature does not verify"));
+    }
+
+    @Test
+    void anUntrustedKeyAndAnotherStationsKeyAreRefused() {
+        StationKeys none = keySemantic -> Optional.empty();
+        assertTrue(refused(GoldenKouriers.fresh(), none).getMessage().contains("not a trusted station key"));
+        StationKey kernel = GoldenKouriers.key("Golden kernel");
+        StationKeys wrong = keySemantic -> Optional.of(kernel);
+        assertTrue(refused(GoldenKouriers.fresh(), wrong).getMessage().contains("another station"));
+    }
+
+    @Test
+    void aStationCannotSignAnotherStationsCommit() {
+        Commit launch = GoldenKouriers.fresh().getFirst();
+        CommitBuilder builder = new CommitBuilder(launch.kourier(), GoldenKouriers.station("Golden kernel"),
+                KourierTerm.KOURIER_MODULE.id(), launch.time() + 5, List.of(launch));
+        assertThrows(KourierException.class, () -> builder.seal(GoldenKouriers.key("Golden curator")));
+    }
+
+    @Test
+    void theHashDoesNotDependOnHowAPublicIdIsWritten() {
+        TinkarMsg record = GoldenKouriers.fresh().getFirst().records().getFirst();
+        TinkarMsg asText;
+        if (record.hasConceptChronology()) {
+            asText = TinkarMsg.newBuilder().setConceptChronology(record.getConceptChronology().toBuilder()
+                    .setPublicId(text(record.getConceptChronology().getPublicId()))).build();
+        } else {
+            asText = TinkarMsg.newBuilder().setSemanticChronology(record.getSemanticChronology().toBuilder()
+                    .setPublicId(text(record.getSemanticChronology().getPublicId()))).build();
+        }
+        assertArrayEquals(Canonical.record(record), Canonical.record(asText));
+    }
+
+    @Test
+    void theRegistryMatchesStationsToTheTopicInOrderOfPreference() {
+        List<CapabilityRegistry.Capability> stations = REGISTRY.stationsFor(KourierTerm.MAIL_TRIAGE.id());
+        assertEquals(5, stations.size());
+        assertEquals(GoldenKouriers.station("Golden mail adapter"), stations.getFirst().station());
+        assertEquals(0, REGISTRY.stationsFor(KourierTerm.MAIL_DISPOSITION.id()).size());
+    }
+
+    private static PublicId text(PublicId id) {
+        return PublicId.newBuilder().addUuids(Ids.uuid(id).toString()).build();
+    }
+}

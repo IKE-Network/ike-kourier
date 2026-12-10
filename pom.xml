@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.1.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.1.0 https://maven.apache.org/xsd/maven-4.1.0.xsd">
+    <modelVersion>4.1.0</modelVersion>
+
+    <parent>
+        <groupId>network.ike.platform</groupId>
+        <artifactId>ike-parent</artifactId>
+        <version>237</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>network.ike.kourier</groupId>
+    <artifactId>ike-kourier</artifactId>
+    <version>1-SNAPSHOT</version>
+    <packaging>jar</packaging>
+
+    <name>IKE Kourier</name>
+    <description>
+        The v0 kourier contract: how a kourier is written with the existing Tinkar protobuf
+        messages, the canonical hash and signature of a commit, the proposed starter-set
+        patterns, the golden test kouriers, and the interfaces each workstream codes against.
+    </description>
+    <url>https://ike.network/ike-kourier/</url>
+    <inceptionYear>2026</inceptionYear>
+
+    <licenses>
+        <license>
+            <name>Apache License, Version 2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+            <distribution>repo</distribution>
+        </license>
+    </licenses>
+
+    <organization>
+        <name>IKE Network</name>
+        <url>https://ike.network</url>
+    </organization>
+
+    <!-- Required by ike-parent's enforcer for a project outside network.ike.platform. -->
+    <distributionManagement>
+        <site>
+            <id>ike-site</id>
+            <url>https://ike.network/ike-kourier/</url>
+        </site>
+    </distributionManagement>
+
+    <properties>
+        <java.version>27</java.version>
+        <tinkar-schema.version>1.43.5-SNAPSHOT</tinkar-schema.version>
+    </properties>
+
+    <dependencies>
+        <!-- The existing Tinkar protobuf messages. The contract adds none. -->
+        <dependency>
+            <groupId>dev.ikm.tinkar</groupId>
+            <artifactId>tinkar-schema</artifactId>
+            <version>${tinkar-schema.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

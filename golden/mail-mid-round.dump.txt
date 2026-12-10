@@ -1,0 +1,128 @@
+kourier 2dc39aaa-be84-59a9-ab89-0f4f5fb66e99
+commits 3
+head    048bca88-2795-54b1-b0df-188562403538  commit hash 75efe1ec01ea63114ea86f45f0eb030a29961ae477149e2787b54c4a4f158e35
+head    f3e98b6a-f863-5855-96ae-6ff7f730b2d2  commit hash 9ebf162587920a726df96f6f855e5773fbb876c40e0c01123a614655f924ce3b
+
+== commit 1: 3a33479c-c10a-5cb7-8890-a985995701ae
+  status Active state <09f12001> | time 2026-12-07T15:32:14Z | author Golden mail adapter <6f8a7929> | module Kourier module <90f83144> | path Development path <1f200ca6>
+  semantic 14f03344-df47-5f34-b80f-0ba92d498574
+    pattern Kourier envelope pattern <884edf68>
+    on      2dc39aaa-be84-59a9-ab89-0f4f5fb66e99
+    - Kourier kind: Mail triage kourier <42ab3bf7>
+    - Kourier subject: e434ef65-c37c-5a3e-8314-0e481f30d965
+    - Classification cache: {Mail triage <7fc53d33>}
+    - Governing policy: Golden turn policy rules <3466f062>
+    - Hop budget: 16
+  semantic 2106b982-9687-5361-9dd3-b9f0e7b7371b
+    pattern Kourier request pattern <92a86796>
+    on      2dc39aaa-be84-59a9-ab89-0f4f5fb66e99
+    - Request topic: Mail triage <7fc53d33>
+    - ANF statement tree: tree of 4 vertices
+        0 ANF statement <054407b4> [ANF statement kind <a0dccfe3> = Request circumstance <2f9582c4>]
+          1 ANF context <908ed705>
+            2 ANF topic <61b5506f> [Concept reference <e89148c7> = Mail triage <7fc53d33>]
+          3 Request circumstance <2f9582c4>
+    - Request state: Request outstanding <a533c1e6>
+    - Request state reason: ""
+  concept 2dc39aaa-be84-59a9-ab89-0f4f5fb66e99
+  semantic 9e0a3bc9-9625-597b-bc68-a2815467c210
+    pattern Mail store location pattern <ae6fc972>
+    on      e434ef65-c37c-5a3e-8314-0e481f30d965
+    - Mail account: "example-imap"
+    - Mail store kind: IMAP store <62a63f5e>
+    - Mail folder: "INBOX"
+    - Folder validity: 1700000001
+    - Message number in folder: 48213
+    - Immutable store identifier: ""
+  semantic b3db7ca5-5921-5ce3-9201-8ea11af08f35
+    pattern Mail reply state pattern <ce5e1853>
+    on      e434ef65-c37c-5a3e-8314-0e481f30d965
+    - Owner replied: false
+    - Reply message identifiers: ""
+  semantic e434ef65-c37c-5a3e-8314-0e481f30d965
+    pattern Mail message pattern <dcd0e6d3>
+    on      2dc39aaa-be84-59a9-ab89-0f4f5fb66e99
+    - Message identifier: "20261207153210.4f2a@mail.example.org"
+    - Subject line: "Draft agenda for Thursday, can you confirm?"
+    - Sender: "Dana Example <dana@example.org>"
+    - Recipients: "Owner Example <owner@example.net>"
+    - Copied recipients: ""
+    - Sent time: 2026-12-07T15:32:10Z
+    - Received time: 2026-12-07T15:32:14Z
+    - List identifier: ""
+    - Authentication results: "mx.example.net; dkim=pass header.d=example.org; spf=pass smtp.mailfrom=example.org; dmarc=pass header.from=example.org"
+    - In reply to: ""
+    - Thread references: ""
+    - Other headers: "Reply-To: dana@example.org"
+    - Message size: 4812
+    - Message digest: 32 bytes 9899dda22db22f63189d36fccef08f90ba0c4d71ea522eecab839abc9dc853c9
+  seal
+    pattern Commit seal pattern <db865950>
+    on      2dc39aaa-be84-59a9-ab89-0f4f5fb66e99
+    - Sealed commit: 3a33479c-c10a-5cb7-8890-a985995701ae
+    - Prior commits: []
+    - Prior commit hashes: 0 bytes 
+    - Hash algorithm: SHA-256 hash <75b5a27d>
+    - Content hash: 32 bytes 39d23b0b5cddde089a0bc25a20f3570313eb4e27b91b9f636415cc58475ba7fc
+    - Commit hash: 32 bytes b78676a99f535b90a162cb7ba6fbeb8402c0c6604e596f43efc98a087b0fb88c
+    - Signature algorithm: Ed25519 signature <7e8d51ce>
+    - Signing key: Golden mail adapter key 1 <3ae5b730>
+    - Signature: 64 bytes fee73951aaaaf6577581c3c7a48957475b1d06f00d3c458fde4632a953a89cd666cd3a0041cf1458e2b94d18415270e51f97fd4589b9ef385b8a283d19b55800
+
+== commit 2: 048bca88-2795-54b1-b0df-188562403538
+  status Active state <09f12001> | time 2026-12-07T15:32:14.001Z | author Golden scoring station <8d082b77> | module Kourier module <90f83144> | path Development path <1f200ca6>
+  semantic e495db40-fc0f-5ed6-b8e4-03439030bf13
+    pattern Recommendation pattern <3abb7f9e>
+    on      2dc39aaa-be84-59a9-ab89-0f4f5fb66e99
+    - Dialog move: Assert move <a51ccec9>
+    - Recommended operation: Choose disposition <1c7b18fb>
+    - Formal system: Concept selection <c38c5ba7>
+    - Recommended value: Archive mail <4841b986>
+    - Ground class: Ground not applicable <d5f000db>
+    - Grounds text: "No earlier message from this sender has a reply by the owner."
+    - Read binding: [3a33479c-c10a-5cb7-8890-a985995701ae]
+    - Superseded recommendations: []
+  semantic ed9d28a1-a491-582a-b0a0-61d8a151deb6
+    pattern Recommendation score pattern <7f6ef430>
+    on      e495db40-fc0f-5ed6-b8e4-03439030bf13
+    - Score kind: Calibrated probability <1b612f80>
+    - Score value: 0.41
+    - Score evidence count: 0
+  seal
+    pattern Commit seal pattern <db865950>
+    on      2dc39aaa-be84-59a9-ab89-0f4f5fb66e99
+    - Sealed commit: 048bca88-2795-54b1-b0df-188562403538
+    - Prior commits: [3a33479c-c10a-5cb7-8890-a985995701ae]
+    - Prior commit hashes: 32 bytes b78676a99f535b90a162cb7ba6fbeb8402c0c6604e596f43efc98a087b0fb88c
+    - Hash algorithm: SHA-256 hash <75b5a27d>
+    - Content hash: 32 bytes 920c02a608cd192f41d109c761c5d952224d4ac4d13cd393bcc643fd4b105241
+    - Commit hash: 32 bytes 75efe1ec01ea63114ea86f45f0eb030a29961ae477149e2787b54c4a4f158e35
+    - Signature algorithm: Ed25519 signature <7e8d51ce>
+    - Signing key: Golden scoring station key 1 <dfedcdda>
+    - Signature: 64 bytes 9c0772f1765fe85e46868bbc4f9c498a69a959462241cee0ba71d317a5e4dcf1d2c9cc2faf610fa52a0e5d28b3ba2dfc732a52c2bd31ed3465dd214864515e01
+
+== commit 3: f3e98b6a-f863-5855-96ae-6ff7f730b2d2
+  status Active state <09f12001> | time 2026-12-07T15:32:14.001Z | author Golden language station <545c46c5> | module Kourier module <90f83144> | path Development path <1f200ca6>
+  semantic 7117eeaf-089f-5eb4-818a-f4b09281ecff
+    pattern Recommendation pattern <3abb7f9e>
+    on      2dc39aaa-be84-59a9-ab89-0f4f5fb66e99
+    - Dialog move: Assert move <a51ccec9>
+    - Recommended operation: Choose disposition <1c7b18fb>
+    - Formal system: Concept selection <c38c5ba7>
+    - Recommended value: Reply needed <bf22c022>
+    - Ground class: Ground not applicable <d5f000db>
+    - Grounds text: "The message asks the owner to confirm an agenda before Thursday."
+    - Read binding: [3a33479c-c10a-5cb7-8890-a985995701ae]
+    - Superseded recommendations: []
+  seal
+    pattern Commit seal pattern <db865950>
+    on      2dc39aaa-be84-59a9-ab89-0f4f5fb66e99
+    - Sealed commit: f3e98b6a-f863-5855-96ae-6ff7f730b2d2
+    - Prior commits: [3a33479c-c10a-5cb7-8890-a985995701ae]
+    - Prior commit hashes: 32 bytes b78676a99f535b90a162cb7ba6fbeb8402c0c6604e596f43efc98a087b0fb88c
+    - Hash algorithm: SHA-256 hash <75b5a27d>
+    - Content hash: 32 bytes 8fc6ffe7cf3827905199729c6f315ce40e12e1f3caecd03e65e7c8f07ee554d9
+    - Commit hash: 32 bytes 9ebf162587920a726df96f6f855e5773fbb876c40e0c01123a614655f924ce3b
+    - Signature algorithm: Ed25519 signature <7e8d51ce>
+    - Signing key: Golden language station key 1 <9e3408c3>
+    - Signature: 64 bytes 813149eb689ca955570af4324d2e99b731301201d4a28300c69d99c584dbd5d407a96e700d4be551f30f6e6329fd4077820dc77737e92d72d8c04459c42dbf08
