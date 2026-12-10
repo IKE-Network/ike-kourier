@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.1.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.1.0 https://maven.apache.org/xsd/maven-4.1.0.xsd">
+         xsi:schemaLocation="http://maven.apache.org/POM/4.1.0 https://maven.apache.org/xsd/maven-4.1.0.xsd"
+         root="true">
     <modelVersion>4.1.0</modelVersion>
 
     <parent>
@@ -14,13 +15,13 @@
     <groupId>network.ike.kourier</groupId>
     <artifactId>ike-kourier</artifactId>
     <version>1-SNAPSHOT</version>
-    <packaging>jar</packaging>
+    <packaging>pom</packaging>
 
     <name>IKE Kourier</name>
     <description>
-        The v0 kourier contract: how a kourier is written with the existing Tinkar protobuf
-        messages, the canonical hash and signature of a commit, the proposed starter-set
-        patterns, the golden test kouriers, and the interfaces each workstream codes against.
+        The v0 kourier contract for mail triage and what runs on it: the library that writes,
+        checks, delivers and routes kouriers, the node that runs stations on one machine, and the
+        dashboard that starts, stops and examines the nodes of a fleet.
     </description>
     <url>https://ike.network/ike-kourier/</url>
     <inceptionYear>2026</inceptionYear>
@@ -38,9 +39,10 @@
         <url>https://ike.network</url>
     </organization>
 
-    <!-- Required by ike-parent's enforcer for a project outside network.ike.platform. -->
+    <!-- Required by ike-parent's enforcer for a project outside network.ike.platform. Each module
+         publishes under ike-kourier/<module>/. -->
     <distributionManagement>
-        <site>
+        <site child.site.url.inherit.append.path="true">
             <id>ike-site</id>
             <url>https://ike.network/ike-kourier/</url>
         </site>
@@ -48,50 +50,12 @@
 
     <properties>
         <java.version>27</java.version>
-        <tinkar-schema.version>1.43.5-SNAPSHOT</tinkar-schema.version>
+        <!-- Nothing here is released yet, and an application has no place on Maven Central. -->
+        <ike.publishToCentral>false</ike.publishToCentral>
     </properties>
 
-    <dependencies>
-        <!-- The existing Tinkar protobuf messages. The contract adds none. -->
-        <dependency>
-            <groupId>dev.ikm.tinkar</groupId>
-            <artifactId>tinkar-schema</artifactId>
-            <version>${tinkar-schema.version}</version>
-        </dependency>
-
-        <!-- The rule engine of the turn policy, the one Komet's rule plugins use. -->
-        <dependency>
-            <groupId>org.evrete</groupId>
-            <artifactId>evrete-core</artifactId>
-            <version>4.0.3</version>
-        </dependency>
-
-        <!-- IMAP for the mail adapter and the effector: Jakarta Mail, implemented by Angus Mail. -->
-        <dependency>
-            <groupId>org.eclipse.angus</groupId>
-            <artifactId>angus-mail</artifactId>
-            <version>2.0.3</version>
-        </dependency>
-
-        <!-- JSON for the language station's requests to the model's API. -->
-        <dependency>
-            <groupId>tools.jackson.core</groupId>
-            <artifactId>jackson-databind</artifactId>
-            <version>3.1.4</version>
-        </dependency>
-
-        <!-- An IMAP server that runs inside the tests, so no real mailbox is touched. -->
-        <dependency>
-            <groupId>com.icegreen</groupId>
-            <artifactId>greenmail</artifactId>
-            <version>2.1.3</version>
-            <scope>test</scope>
-        </dependency>
-
-        <dependency>
-            <groupId>org.junit.jupiter</groupId>
-            <artifactId>junit-jupiter</artifactId>
-            <scope>test</scope>
-        </dependency>
-    </dependencies>
+    <subprojects>
+        <subproject>ike-kourier-core</subproject>
+        <subproject>ike-kourier-dashboard</subproject>
+    </subprojects>
 </project>

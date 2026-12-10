@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.1.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.1.0 https://maven.apache.org/xsd/maven-4.1.0.xsd">
+    <modelVersion>4.1.0</modelVersion>
+
+    <parent>
+        <groupId>network.ike.kourier</groupId>
+        <artifactId>ike-kourier</artifactId>
+    </parent>
+
+    <artifactId>ike-kourier-core</artifactId>
+    <packaging>jar</packaging>
+
+    <name>IKE Kourier Core</name>
+    <description>
+        The v0 kourier contract in code: how a kourier is written with the existing Tinkar
+        protobuf messages, the canonical hash and signature of a commit, the proposed starter-set
+        patterns, the golden test kouriers, the stations, the file node, the transports, the
+        station runner and the node that runs them on one machine.
+    </description>
+
+    <properties>
+        <tinkar-schema.version>1.43.5-SNAPSHOT</tinkar-schema.version>
+    </properties>
+
+    <dependencies>
+        <!-- The existing Tinkar protobuf messages. The contract adds none. -->
+        <dependency>
+            <groupId>dev.ikm.tinkar</groupId>
+            <artifactId>tinkar-schema</artifactId>
+            <version>${tinkar-schema.version}</version>
+        </dependency>
+
+        <!-- The rule engine of the turn policy, the one Komet's rule plugins use. -->
+        <dependency>
+            <groupId>org.evrete</groupId>
+            <artifactId>evrete-core</artifactId>
+            <version>4.0.3</version>
+        </dependency>
+
+        <!-- IMAP for the mail adapter and the effector: Jakarta Mail, implemented by Angus Mail. -->
+        <dependency>
+            <groupId>org.eclipse.angus</groupId>
+            <artifactId>angus-mail</artifactId>
+            <version>2.0.3</version>
+        </dependency>
+
+        <!-- JSON for the language station's requests to the model's API. -->
+        <dependency>
+            <groupId>tools.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+            <version>3.1.4</version>
+        </dependency>
+
+        <!-- An IMAP server that runs inside the tests, so no real mailbox is touched. -->
+        <dependency>
+            <groupId>com.icegreen</groupId>
+            <artifactId>greenmail</artifactId>
+            <version>2.1.3</version>
+            <scope>test</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

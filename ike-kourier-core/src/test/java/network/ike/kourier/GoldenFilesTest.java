@@ -32,6 +32,6 @@ class GoldenFilesTest {
 
     @Test
     void theCommittedProposalTablesAreCurrent() throws IOException {
-        assertEquals(ProposalTables.asciidoc(), Files.readString(Path.of("contract", "proposed-patterns.adoc")));
+        assertEquals(ProposalTables.asciidoc(), Files.readString(Path.of("..", "contract", "proposed-patterns.adoc")));
     }
 }

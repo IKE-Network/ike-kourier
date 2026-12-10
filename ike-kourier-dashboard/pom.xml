@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.1.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.1.0 https://maven.apache.org/xsd/maven-4.1.0.xsd">
+    <modelVersion>4.1.0</modelVersion>
+
+    <parent>
+        <groupId>network.ike.kourier</groupId>
+        <artifactId>ike-kourier</artifactId>
+    </parent>
+
+    <artifactId>ike-kourier-dashboard</artifactId>
+    <packaging>jar</packaging>
+
+    <name>IKE Kourier Dashboard</name>
+    <description>
+        The Kourier Dashboard window: the machines of the fleet, whether a kourier node is
+        installed and running on each, the kouriers each node holds, and the chain of a chosen
+        kourier. It installs, starts and stops a node on a machine, over SSH for the other
+        machines. Also a headless command for the same.
+    </description>
+
+    <properties>
+        <!-- The JavaFX build the IKE Dashboard and Komet's working set are on. -->
+        <javafx.version>27.0.1.1</javafx.version>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.openjfx</groupId>
+            <artifactId>javafx-controls</artifactId>
+            <version>${javafx.version}</version>
+        </dependency>
+        <!-- JSON, to read what a node's command answers. -->
+        <dependency>
+            <groupId>tools.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+            <version>3.1.4</version>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.openjfx</groupId>
+                <artifactId>javafx-maven-plugin</artifactId>
+                <version>0.0.8</version>
+                <configuration>
+                    <mainClass>network.ike.kourier.dashboard/network.ike.kourier.dashboard.KourierDashboardApp</mainClass>
+                    <options>
+                        <option>--enable-preview</option>
+                        <option>--enable-native-access=javafx.graphics</option>
+                    </options>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>
