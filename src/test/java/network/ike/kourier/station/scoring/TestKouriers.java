@@ -32,7 +32,7 @@ final class TestKouriers {
 
     private static final UUID MODULE = KourierTerm.KOURIER_MODULE.id();
     private static final UUID TOPIC = KourierTerm.MAIL_TRIAGE.id();
-    private static final UUID POLICY = Ids.t5(GoldenKouriers.NAMESPACE, "Golden turn policy rules");
+    private static final UUID POLICY = GoldenKouriers.POLICY;
     private static final UUID ASSERT = KourierTerm.ASSERT_MOVE.id();
     private static final UUID CHOOSE = KourierTerm.CHOOSE_DISPOSITION.id();
     private static final UUID SELECTION = KourierTerm.CONCEPT_SELECTION.id();

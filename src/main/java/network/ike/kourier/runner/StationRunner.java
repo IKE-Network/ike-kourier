@@ -103,8 +103,12 @@ import java.util.function.Function;
  *
  * <p>A first delivery that fails is reported. The failsafe sender records it all the same, so
  * it is sent again on the failsafe's schedule, with the bytes of the first try, like a delivery
- * that was made and never answered. What the senders remember is lost at a restart,
- * so a delivery that was unanswered before a restart is not sent again after it.
+ * that was made and never answered.
+ *
+ * <p>What the senders remember is lost at a restart, so the first pass of a runner makes it
+ * again from the node: every kourier that has an outstanding request and a head written by a
+ * station of this node is delivered once more, as a first delivery, and its wait starts again
+ * from five minutes. A receiver that already holds the file takes it in as a duplicate.
  *
  * <h2>What the runner leaves alone</h2>
  *
@@ -277,6 +281,7 @@ public final class StationRunner {
     private final Map<UUID, FailsafeSender> senders = new LinkedHashMap<>();
     private final Map<UUID, Instant> lastChanged = new HashMap<>();
     private final Set<UUID> noticed = ConcurrentHashMap.newKeySet();
+    private boolean recovered;
 
     private StationRunner(Builder builder) {
         this.node = builder.node;
@@ -404,6 +409,10 @@ public final class StationRunner {
         gained.addAll(contributed);
         gained.addAll(closed);
         gained.addAll(effected);
+        if (!recovered) {
+            recovered = true;
+            gained.addAll(unanswered());
+        }
         changed.addAll(gained);
         for (UUID kourier : drainNoticed()) {
             // A commit accepted from outside the runner while the pass ran.
@@ -542,6 +551,27 @@ public final class StationRunner {
                 failures.add(new Failure(Stage.RESEND, Optional.empty(), Optional.empty(), message(e)));
             }
         }
+    }
+
+    /**
+     * The kouriers that wait for an answer from another node: those with an outstanding request
+     * and a head written by a station of this node.
+     */
+    private List<UUID> unanswered() {
+        List<UUID> result = new ArrayList<>();
+        for (UUID kourier : node.kouriers()) {
+            Optional<List<Commit>> held = node.commits(kourier);
+            if (held.isEmpty() || KourierView.of(held.get()).outstandingRequests().isEmpty()) {
+                continue;
+            }
+            for (Commit head : KourierFile.heads(held.get())) {
+                if (localStations.contains(head.author())) {
+                    result.add(kourier);
+                    break;
+                }
+            }
+        }
+        return result;
     }
 
     /**

@@ -177,10 +177,22 @@ final class ReplayStations {
 
         private final StationKey key = GoldenKouriers.key("Golden kernel");
 
+        private final long late;
+
         /**
          * Creates the kernel.
          */
         Kernel() {
+            this(0L);
+        }
+
+        /**
+         * Creates a kernel that writes the same records later than the golden kernel does.
+         *
+         * @param late the milliseconds added to each commit's STAMP time
+         */
+        Kernel(long late) {
+            this.late = late;
         }
 
         /**
@@ -208,7 +220,7 @@ final class ReplayStations {
             KourierView view = KourierView.of(commits);
             long round = view.latest(KourierPattern.ROUND_CLOSE).size() + 1L;
             List<UUID> bundles = ids(heads);
-            CommitBuilder builder = new CommitBuilder(kourier, station(), MODULE, after(heads), heads);
+            CommitBuilder builder = new CommitBuilder(kourier, station(), MODULE, after(heads) + late, heads);
             KourierView.Entry concession = null;
             for (KourierView.Entry entry : view.latest(RECOMMENDATION)) {
                 if (bundles.contains(entry.commit()) && CONCEDE.equals(concept(entry, "Dialog move"))) {

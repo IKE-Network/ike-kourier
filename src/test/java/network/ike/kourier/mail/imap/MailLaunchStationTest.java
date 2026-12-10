@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class MailLaunchStationTest {
 
     private static final Instant RECEIVED = Instant.parse("2026-12-07T15:32:14Z");
-    private static final UUID POLICY = Ids.t5(GoldenKouriers.NAMESPACE, "Golden turn policy rules");
+    private static final UUID POLICY = GoldenKouriers.POLICY;
     private static final String SUBJECT = "Quarterly figures for review";
     private static final String UNLISTED_HEADER = "X-Example-Tracking: campaign-7741-unlisted";
     private static final String BODY_ONE = "The numbers we discussed are in the usual place.";

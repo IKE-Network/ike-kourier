@@ -425,6 +425,46 @@ class StationRunnerTest {
     }
 
     /**
+     * A runner started again on a node sends once more, in its first pass, each kourier that
+     * waits for an answer from another node, because the failsafe's memory did not survive.
+     */
+    @Test
+    void aRestartedRunnerDeliversAgainWhatWaitsForAnAnswer() throws Exception {
+        bench = new TriageBench(folder, true, HOP_BUDGET);
+        FileKourierNode nodeA = FileKourierNode.open(bench.folderA, bench.registry);
+        FileKourierNode nodeB = FileKourierNode.open(bench.folderB, bench.registry);
+        Path inboxB = FileKourierTransport.folder(bench.locatorB);
+
+        PassReport sent = runnerA(nodeA).runOnce(T0);
+        assertEquals(1, sent.deliveries().size());
+        List<String> delivered = names(inboxB);
+        byte[] first = Files.readAllBytes(inboxB.resolve(delivered.getFirst()));
+        // The delivery is lost, and node A's runner stops before the failsafe resends it.
+        Files.delete(inboxB.resolve(delivered.getFirst()));
+
+        FileKourierNode reopened = FileKourierNode.open(bench.folderA, bench.registry);
+        StationRunner restarted = runnerA(reopened);
+        PassReport recovered = restarted.runOnce(T0.plusSeconds(30));
+        assertEquals(List.of(), recovered.failures());
+        assertEquals(List.of(), recovered.contributions());
+        assertEquals(1, recovered.deliveries().size());
+        assertEquals(1, recovered.deliveries().getFirst().attempt());
+        assertEquals(sent.deliveries().getFirst().head(), recovered.deliveries().getFirst().head());
+        assertEquals(delivered, names(inboxB));
+        assertArrayEquals(first, Files.readAllBytes(inboxB.resolve(delivered.getFirst())));
+
+        PassReport next = restarted.runOnce(T0.plusSeconds(40));
+        assertEquals(List.of(), next.deliveries(), "only the first pass delivers again");
+        assertEquals(List.of(), next.resends());
+
+        TwoNodes nodes = new TwoNodes(reopened, restarted, nodeB, runnerB(nodeB));
+        for (PassReport report : alternate(nodes, T0.plusSeconds(50), 12)) {
+            assertEquals(List.of(), report.failures());
+        }
+        assertBothNodesAgree(nodes);
+    }
+
+    /**
      * A first delivery that the transport cannot make, because node B's delivery folder does not
      * exist yet, is reported and sent again on the failsafe's schedule: not before five minutes,
      * and at five minutes as attempt 2.

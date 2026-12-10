@@ -51,8 +51,9 @@ import java.util.UUID;
  *
  * <p>The round's bundles are the bundles that no earlier Round close lists, cast or side-logged.
  * The kernel writes nothing when the kourier has no outstanding request, when the number of
- * commits after the launch commit has reached the envelope's hop budget (delivery rule D9), or
- * when there is no bundle to close over.
+ * commits after the launch commit has reached the envelope's hop budget (delivery rule D9),
+ * when the envelope's Governing policy is not the turn policy this kernel runs, or when there
+ * is no bundle to close over. A kernel never closes a round under rules it does not run.
  *
  * <h2>Legality</h2>
  *
@@ -147,7 +148,7 @@ public final class Kernel implements Station {
      *
      * @param commits the kourier's commits, in any order
      * @return the kernel's signed commit, or empty when the kourier has no outstanding request,
-     *         has used up its hop budget, or has no bundle to close over
+     *         has used up its hop budget, is governed by another turn policy, or has no bundle to close over
      * @throws KourierException if the policy returns a decision that is not a Routing decision,
      *                          or settles without a first recommendation that counts
      */
@@ -187,7 +188,7 @@ public final class Kernel implements Station {
      *
      * @param commits the kourier's commits, in any order
      * @return the round with its legal bundles and its side-logged bundles, or empty when the
-     *         kourier has no outstanding request, has used up its hop budget, or has no bundle
+     *         kourier has no outstanding request, has used up its hop budget, is governed by another turn policy, or has no bundle
      *         to close over
      * @throws KourierException if a prior commit is missing or the launch commit writes no
      *                          envelope
@@ -205,7 +206,7 @@ public final class Kernel implements Station {
         for (KourierView.Entry request : outstandingRequests(view, launch)) {
             topics.add(Ids.uuid(request.field(REQUEST, "Request topic").getPublicId()));
         }
-        if (topics.isEmpty() || ordered.size() - 1 >= hopBudget(view, launch)) {
+        if (topics.isEmpty() || KourierFile.hopBudgetReached(ordered) || !governs(view, launch)) {
             return Optional.empty();
         }
 
@@ -388,11 +389,13 @@ public final class Kernel implements Station {
         return result;
     }
 
-    private static long hopBudget(KourierView view, Commit launch) {
+    /** Whether the envelope the launch commit wrote names this kernel's turn policy. */
+    private boolean governs(KourierView view, Commit launch) {
         for (KourierView.Entry version : view.history(launch.kourier())) {
             if (version.commit().equals(launch.id())
                     && version.patternId().equals(KourierPattern.KOURIER_ENVELOPE.id())) {
-                return version.field(KourierPattern.KOURIER_ENVELOPE, "Hop budget").getLong().getValue();
+                return policy.policy().equals(Ids.uuid(
+                        version.field(KourierPattern.KOURIER_ENVELOPE, "Governing policy").getPublicId()));
             }
         }
         throw new KourierException("The launch commit writes the kourier's envelope.");

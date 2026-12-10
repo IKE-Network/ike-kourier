@@ -142,6 +142,40 @@ class KernelTest {
     // ---- the golden closes ------------------------------------------------------------------
 
     @Test
+    void aKourierGovernedByAnotherTurnPolicyIsNotClosed() {
+        List<Commit> midRound = golden("mail-mid-round");
+        network.ike.kourier.api.TurnPolicy other = new network.ike.kourier.api.TurnPolicy() {
+            @Override
+            public Routing route(List<Commit> commits, List<Commit> bundles) {
+                return new Routing(SURFACE, List.of());
+            }
+
+            @Override
+            public UUID policy() {
+                return Ids.t5(GoldenKouriers.NAMESPACE, "Kernel test other policy");
+            }
+        };
+        Kernel kernel = new Kernel(kernelKey, other, registry);
+
+        assertTrue(kernel.contribute(midRound).isEmpty());
+        assertTrue(kernel.round(midRound).isEmpty());
+    }
+
+    @Test
+    void theRealTurnPolicyReplaysTheKernelsCommitsOfTheSettledKourierByteForByte() {
+        List<Commit> settled = golden("mail-settled");
+        try (network.ike.kourier.policy.EvreteTurnPolicy real = new network.ike.kourier.policy.EvreteTurnPolicy(
+                java.util.Set.of(GoldenKouriers.station("Golden curator")))) {
+            assertEquals(GoldenKouriers.POLICY, real.policy());
+            Kernel kernel = new Kernel(kernelKey, real, registry);
+
+            assertEquals(List.of(), new network.ike.kourier.replay.KourierReplay().replay(settled, List.of(kernel)));
+            assertEquals(settled.get(3), kernel.contribute(settled.subList(0, 3)).orElseThrow());
+            assertEquals(settled.get(5), kernel.contribute(settled.subList(0, 5)).orElseThrow());
+        }
+    }
+
+    @Test
     void firstCloseReproducesCommitFourOfTheSettledKourier() {
         List<Commit> settled = golden("mail-settled");
         List<Commit> midRound = golden("mail-mid-round");

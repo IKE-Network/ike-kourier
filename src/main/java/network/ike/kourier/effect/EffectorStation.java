@@ -69,7 +69,6 @@ public final class EffectorStation implements Station {
     private static final KourierPattern EFFECT = KourierPattern.EFFECT_RECORD;
     private static final KourierPattern LOCATION = KourierPattern.MAIL_STORE_LOCATION;
     private static final KourierPattern MESSAGE = KourierPattern.MAIL_MESSAGE;
-    private static final KourierPattern ENVELOPE = KourierPattern.KOURIER_ENVELOPE;
 
     private final StationKey key;
     private final MailEffector effector;
@@ -150,7 +149,7 @@ public final class EffectorStation implements Station {
                 return Optional.empty();
             }
         }
-        if (ordered.size() - 1 >= hopBudget(view, launch)) {
+        if (KourierFile.hopBudgetReached(ordered)) {
             return Optional.empty();
         }
         UUID chosen = Ids.uuid(disposition.field(DISPOSITION, "Chosen disposition").getPublicId());
@@ -216,15 +215,5 @@ public final class EffectorStation implements Station {
             }
         }
         return found;
-    }
-
-    /** The hop budget the launch commit's envelope gives the kourier. */
-    private static long hopBudget(KourierView view, Commit launch) {
-        for (KourierView.Entry version : view.history(launch.kourier())) {
-            if (version.commit().equals(launch.id()) && version.patternId().equals(ENVELOPE.id())) {
-                return version.field(ENVELOPE, "Hop budget").getLong().getValue();
-            }
-        }
-        throw new KourierException("The launch commit writes the kourier's envelope.");
     }
 }

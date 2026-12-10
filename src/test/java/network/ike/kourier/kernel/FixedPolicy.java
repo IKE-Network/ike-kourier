@@ -16,7 +16,7 @@ import java.util.UUID;
 final class FixedPolicy implements TurnPolicy {
 
     /** The rule source this policy names: no rules, one answer. */
-    static final UUID POLICY = Ids.t5(GoldenKouriers.NAMESPACE, "Kernel test fixed policy");
+    static final UUID POLICY = GoldenKouriers.POLICY;
 
     private final Routing routing;
     private final List<List<Commit>> shownCommits = new ArrayList<>();

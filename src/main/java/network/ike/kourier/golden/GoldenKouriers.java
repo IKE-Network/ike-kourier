@@ -52,7 +52,11 @@ public final class GoldenKouriers {
 
     private static final UUID MODULE = KourierTerm.KOURIER_MODULE.id();
     private static final UUID TOPIC = KourierTerm.MAIL_TRIAGE.id();
-    private static final UUID POLICY = Ids.t5(NAMESPACE, "Golden turn policy rules");
+    /**
+     * The Governing policy of every golden kourier: the turn policy rules the kernel runs, so a
+     * replay of a golden kourier checks the real rules.
+     */
+    public static final UUID POLICY = network.ike.kourier.policy.TurnRules.ID;
     private static final Instant RECEIVED = Instant.parse("2026-12-07T15:32:14Z");
     private static final Instant RATIFIED = Instant.parse("2026-12-07T16:05:00Z");
 
@@ -104,7 +108,7 @@ public final class GoldenKouriers {
             names.put(station(name), name);
             names.put(key(name).keySemantic(), name + " key 1");
         }
-        names.put(POLICY, "Golden turn policy rules");
+        names.put(POLICY, "Kourier Evrete turn policy rules, version 0");
         return names;
     }
 

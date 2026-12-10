@@ -92,7 +92,7 @@ class LanguageStationTest {
                 content.length, Ids.digest("SHA-256").digest(content), content,
                 new MailLocation("example-imap", KourierTerm.IMAP_STORE.id(), "INBOX", 1700000001L, 1L, ""),
                 false, "");
-        return MailKourier.launch(fact, Ids.t5(GoldenKouriers.NAMESPACE, "Golden turn policy rules"), 16L,
+        return MailKourier.launch(fact, GoldenKouriers.POLICY, 16L,
                 GoldenKouriers.key("Golden mail adapter"), registry().readersFor(KourierTerm.MAIL_TRIAGE.id()),
                 StationKey.testRandom("language test content|" + messageIdentifier));
     }
@@ -426,7 +426,7 @@ class LanguageStationTest {
     /** The golden message launched with a hop budget of the caller's choosing. */
     private static List<Commit> launchedWithBudget(long hopBudget) {
         return List.of(network.ike.kourier.MailKourier.launch(GoldenKouriers.message(),
-                network.ike.kourier.Ids.t5(GoldenKouriers.NAMESPACE, "Golden turn policy rules"), hopBudget,
+                GoldenKouriers.POLICY, hopBudget,
                 GoldenKouriers.key("Golden mail adapter"),
                 network.ike.kourier.RegistryFile.read(GoldenKouriers.registry(), java.util.UUID::equals)
                         .readersFor(network.ike.kourier.KourierTerm.MAIL_TRIAGE.id()),

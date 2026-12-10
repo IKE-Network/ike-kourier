@@ -73,7 +73,7 @@ public final class KourierReplay implements ReplayHarness {
             Optional<Commit> replayed = station.contribute(shown(ordered, commit));
             if (replayed.isEmpty()) {
                 differences.add(new Difference(commit, null));
-            } else if (!Arrays.equals(commit.contentHash(), replayed.get().contentHash())) {
+            } else if (!Arrays.equals(commit.hash(), replayed.get().hash())) {
                 differences.add(new Difference(commit, replayed.get()));
             }
         }

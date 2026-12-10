@@ -465,7 +465,7 @@ class ScoringStationTest {
     /** The golden message launched with a hop budget of the caller's choosing. */
     private static List<Commit> launchedWithBudget(long hopBudget) {
         return List.of(network.ike.kourier.MailKourier.launch(GoldenKouriers.message(),
-                network.ike.kourier.Ids.t5(GoldenKouriers.NAMESPACE, "Golden turn policy rules"), hopBudget,
+                GoldenKouriers.POLICY, hopBudget,
                 GoldenKouriers.key("Golden mail adapter"),
                 network.ike.kourier.RegistryFile.read(GoldenKouriers.registry(), java.util.UUID::equals)
                         .readersFor(network.ike.kourier.KourierTerm.MAIL_TRIAGE.id()),

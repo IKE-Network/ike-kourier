@@ -1,6 +1,6 @@
 kourier 2dc39aaa-be84-59a9-ab89-0f4f5fb66e99
 commits 1
-head    3a33479c-c10a-5cb7-8890-a985995701ae  commit hash 547a2a872a7043ef8eb5dcc4e2f1814d0765ee894ed29f500fbd897cbfefec40
+head    3a33479c-c10a-5cb7-8890-a985995701ae  commit hash 5da5358691f3c4a3b338749802d9cef949d4ddaf328ebac945f196b2113348a7
 
 == commit 1: 3a33479c-c10a-5cb7-8890-a985995701ae
   status Active state <09f12001> | time 2026-12-07T15:32:14Z | author Golden mail adapter <6f8a7929> | module Kourier module <90f83144> | path Development path <1f200ca6>
@@ -27,7 +27,7 @@ head    3a33479c-c10a-5cb7-8890-a985995701ae  commit hash 547a2a872a7043ef8eb5dc
     on      Mail triage kourier <42ab3bf7>
     - Kourier subject: e434ef65-c37c-5a3e-8314-0e481f30d965
     - Classification cache: {Mail triage <7fc53d33>}
-    - Governing policy: Golden turn policy rules <3466f062>
+    - Governing policy: Kourier Evrete turn policy rules, version 0 <c2729627>
     - Hop budget: 16
   semantic 9e0a3bc9-9625-597b-bc68-a2815467c210
     pattern Mail store location pattern <ae6fc972>
@@ -76,8 +76,8 @@ head    3a33479c-c10a-5cb7-8890-a985995701ae  commit hash 547a2a872a7043ef8eb5dc
     - Prior commits: []
     - Prior commit hashes: 0 bytes 
     - Hash algorithm: SHA-256 hash <75b5a27d>
-    - Content hash: 32 bytes 4f0175aa1c1a504ab1c710810b28423e2eaa122bd882a7659b5e795567c80dcb
-    - Commit hash: 32 bytes 547a2a872a7043ef8eb5dcc4e2f1814d0765ee894ed29f500fbd897cbfefec40
+    - Content hash: 32 bytes 867c3f334fd07bca9839e520bf88a1544c20ecc886e453219fbef5dc136261c1
+    - Commit hash: 32 bytes 5da5358691f3c4a3b338749802d9cef949d4ddaf328ebac945f196b2113348a7
     - Signature algorithm: Ed25519 signature <7e8d51ce>
     - Signing key: Golden mail adapter key 1 <3ae5b730>
-    - Signature: 64 bytes f002ccb7f2ac8a3d1aa324c048f2babac7eeb8a1943301d5bebfd5ef2a907a2a054e81bc406af1df66b027ed67fda38c4b49cfbfc8ffb6931fc02de5281e0f0a
+    - Signature: 64 bytes 19d485e796e8f4a62ac46295908d825b1ac89c81200109e82f475207751fa2baa983c6e266e7b2fa542b0d2a38a99232ae2659cb196e3598e1d42a0a33c6b106

@@ -100,6 +100,20 @@ class KourierReplayTest {
     }
 
     @Test
+    void aStationThatWritesTheSameRecordsAtAnotherTimeIsReported() {
+        List<Commit> recorded = recorded();
+        List<Difference> differences = harness.replay(recorded, with(new ReplayStations.Kernel(5L)));
+        assertEquals(2, differences.size());
+        for (Difference difference : differences) {
+            assertEquals(GoldenKouriers.station("Golden kernel"), difference.recorded().author());
+            assertNotNull(difference.replayed());
+            assertEquals(difference.recorded().priors(), difference.replayed().priors());
+            assertEquals(difference.recorded().time() + 5, difference.replayed().time());
+            assertFalse(java.util.Arrays.equals(difference.recorded().hash(), difference.replayed().hash()));
+        }
+    }
+
+    @Test
     void aStationThatChangesOneFieldIsReportedForItsCommitAndNoOther() {
         List<Commit> recorded = recorded();
         Commit scored = by(recorded, "Golden scoring station");
