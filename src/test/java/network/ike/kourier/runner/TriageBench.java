@@ -223,6 +223,39 @@ final class TriageBench implements AutoCloseable {
     }
 
     /**
+     * The curator's retraction of every assertion the stations made: one Retract move on each
+     * Assert move in the kourier, in one bundle, with the kourier's one head as its prior
+     * commit.
+     *
+     * @param surfaced the kourier's commits after the kernel surfaced it
+     * @return the curator's signed commit
+     */
+    Commit retraction(List<Commit> surfaced) {
+        List<Commit> heads = KourierFile.heads(surfaced);
+        if (heads.size() != 1) {
+            throw new IllegalStateException("A surfaced kourier has one head.");
+        }
+        Commit head = heads.getFirst();
+        UUID retract = KourierTerm.RETRACT_MOVE.id();
+        UUID choose = KourierTerm.CHOOSE_DISPOSITION.id();
+        CommitBuilder builder = new CommitBuilder(KOURIER, CURATOR, KourierTerm.KOURIER_MODULE.id(),
+                head.time() + 60_000, List.of(head));
+        for (KourierView.Entry entry : KourierView.of(surfaced).latest(KourierPattern.RECOMMENDATION)) {
+            if (!KourierTerm.ASSERT_MOVE.id().equals(
+                    Ids.uuid(entry.field(KourierPattern.RECOMMENDATION, "Dialog move").getPublicId()))) {
+                continue;
+            }
+            UUID value = Ids.uuid(entry.field(KourierPattern.RECOMMENDATION, "Recommended value").getPublicId());
+            builder.semantic(MailKourier.recommendationId(KOURIER, CURATOR, entry.semantic(), retract, choose, value),
+                    KourierPattern.RECOMMENDATION, entry.semantic(),
+                    retract, choose, KourierTerm.CONCEPT_SELECTION.id(), value,
+                    KourierTerm.GROUND_NOT_APPLICABLE.id(), KourierTerm.AES_256_GCM_CIPHER.id(), new byte[0],
+                    List.of(head.id()), List.of());
+        }
+        return builder.seal(vault.stationKey(CURATOR));
+    }
+
+    /**
      * Puts a whole kourier file into a delivery folder, as a person's inbox would.
      *
      * @param locator the delivery folder

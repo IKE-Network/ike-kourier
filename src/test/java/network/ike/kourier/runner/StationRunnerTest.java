@@ -592,6 +592,61 @@ class StationRunnerTest {
         assertEquals(List.of(), TriageBench.by(commits, SCORING));
     }
 
+    /**
+     * The curator retracts every assertion: the kernel closes the thread unsettled, the effector
+     * does nothing, the mail server is untouched and the runner goes quiet.
+     */
+    @Test
+    void theCuratorsRetractionClosesTheThreadAndNoMailIsChanged() throws Exception {
+        bench = new TriageBench(folder, false, HOP_BUDGET);
+        FileKourierNode node = FileKourierNode.open(bench.folderA, bench.registry);
+        StationRunner runner = bench.allOn(node).build();
+        List<LocalMailServer.Held> inboxAtStart = bench.mail.held("INBOX");
+        assertTrue(runner.runUntilQuiet(T0, 10).quiet());
+        List<Commit> surfaced = node.commits(KOURIER).orElseThrow();
+
+        Commit retracted = bench.retraction(surfaced);
+        assertEquals(2, retracted.records().size(), "one retraction for each station's assertion");
+        bench.deliver(bench.locatorA, KourierFile.merge(surfaced, List.of(retracted)));
+        RunReport run = runner.runUntilQuiet(T0.plus(Duration.ofHours(3)), 10);
+
+        assertTrue(run.quiet());
+        assertEquals(List.of(), run.failures());
+        List<PassReport.Contribution> written = new ArrayList<>();
+        for (PassReport pass : run.passes()) {
+            written.addAll(pass.contributions());
+        }
+        assertEquals(List.of(Phase.CLOSE), written.stream().map(PassReport.Contribution::phase).toList());
+        List<Commit> ended = node.commits(KOURIER).orElseThrow();
+        assertEquals(surfaced.size() + 2, ended.size());
+        KourierFile.verify(ended, bench.registry);
+        assertEquals(1, KourierFile.heads(ended).size());
+        KourierView view = KourierView.of(ended);
+        KourierView.Entry closeTwo = TriageBench.roundClose(ended, 2);
+        assertEquals(KourierTerm.CLOSE_THREAD.id(), concept(closeTwo, KourierPattern.ROUND_CLOSE, "Routing decision"));
+        assertEquals(List.of(retracted.id()),
+                TriageBench.uuids(closeTwo.field(KourierPattern.ROUND_CLOSE, "Cast bundles")));
+        assertEquals(List.of(), TriageBench.uuids(closeTwo.field(KourierPattern.ROUND_CLOSE, "Side-logged bundles")));
+        KourierView.Entry disposition = view.latest(KourierPattern.KOURIER_DISPOSITION).getFirst();
+        assertEquals(KourierTerm.THREAD_CLOSED_UNSETTLED.id(),
+                concept(disposition, KourierPattern.KOURIER_DISPOSITION, "Thread outcome"));
+        assertEquals(KourierTerm.NO_DISPOSITION_CHOSEN.id(),
+                concept(disposition, KourierPattern.KOURIER_DISPOSITION, "Chosen disposition"));
+        assertEquals(List.of(), view.outstandingRequests());
+        assertEquals(List.of(), view.latest(KourierPattern.EFFECT_RECORD));
+        assertEquals(List.of(), TriageBench.by(ended, EFFECTOR));
+        assertFalse(node.isSetAside(KOURIER));
+        assertEquals(inboxAtStart, bench.mail.held("INBOX"), "no flag is set");
+        assertEquals(List.of(), bench.mail.held("Drafts"));
+        assertEquals(1, bench.api.requests().size(), "the model is not asked again");
+
+        RunReport later = runner.runUntilQuiet(T0.plus(Duration.ofDays(1)), 10);
+        assertTrue(later.quiet());
+        assertEquals(1, later.passes().size());
+        assertEquals(ended, node.commits(KOURIER).orElseThrow());
+        assertEquals(inboxAtStart, bench.mail.held("INBOX"));
+    }
+
     /** With a hop budget too small to finish, the runner goes quiet and the node sets the kourier aside. */
     @Test
     void aSpentHopBudgetLeavesTheRunnerQuietAndTheKourierSetAside() throws Exception {
