@@ -1,6 +1,7 @@
 package network.ike.kourier.transport;
 
 import network.ike.kourier.Commit;
+import network.ike.kourier.KourierFile;
 import network.ike.kourier.api.Failsafe;
 import network.ike.kourier.api.KourierTransport;
 import network.ike.kourier.golden.GoldenKouriers;
@@ -98,8 +99,29 @@ class FailsafeSenderTest {
     }
 
     @Test
-    void aFailedFirstDeliveryRecordsNothing(@TempDir Path parent) {
+    void aFailedFirstDeliveryIsSentAgainOnTheSchedule(@TempDir Path parent) throws IOException {
         FailsafeSender sender = new FailsafeSender(GoldenKouriers.station("Golden mail adapter"), transport,
+                failsafe, clock);
+        Path absent = parent.resolve("absent");
+
+        assertThrows(IOException.class, () -> sender.send(absent.toString(), fresh));
+        assertTrue(failsafe.waiting(kourier, fresh.getFirst().id(), absent.toString()));
+
+        Files.createDirectory(absent);
+        clock.step(Duration.ofMinutes(5).minusSeconds(1));
+        assertEquals(List.of(), sender.resendDue());
+        clock.step(Duration.ofSeconds(1));
+        assertEquals(1, sender.resendDue().size());
+        try (java.util.stream.Stream<Path> delivered = Files.list(absent)) {
+            List<Path> files = delivered.toList();
+            assertEquals(1, files.size());
+            assertArrayEquals(KourierFile.bytes(fresh), Files.readAllBytes(files.getFirst()));
+        }
+    }
+
+    @Test
+    void aHeadThatIsNotTheStationsOwnIsNotRecordedWhenItsDeliveryFails(@TempDir Path parent) {
+        FailsafeSender sender = new FailsafeSender(GoldenKouriers.station("Golden kernel"), transport,
                 failsafe, clock);
         String absent = parent.resolve("absent").toString();
 

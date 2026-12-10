@@ -54,13 +54,15 @@ public final class FailsafeSender {
 
     /**
      * Delivers the whole kourier file for a set of commits. When one of the heads is the
-     * station's own commit and the delivery succeeds, the head is recorded with the failsafe and
-     * the bytes are kept for a resend.
+     * station's own commit, the head is recorded with the failsafe and the bytes are kept for a
+     * resend before the delivery is tried. A first delivery that fails is therefore sent again
+     * on the failsafe's schedule, like one that was delivered and never answered.
      *
      * @param locator the Delivery locator of the receiving station
      * @param commits every commit the station has for the kourier
      * @return the bytes that were delivered
-     * @throws IOException if the file could not be delivered; nothing is recorded
+     * @throws IOException if the file could not be delivered; a head of the station's own is
+     *                     still recorded and will be sent again when due
      */
     public synchronized byte[] send(String locator, Collection<Commit> commits) throws IOException {
         List<Commit> heads = KourierFile.heads(commits);
@@ -70,7 +72,6 @@ public final class FailsafeSender {
         UUID kourier = heads.getFirst().kourier();
         byte[] headHash = heads.getLast().hash();
         byte[] bytes = KourierFile.bytes(commits);
-        transport.deliver(locator, kourier, headHash, bytes);
         Commit own = null;
         for (Commit head : heads) {
             if (head.author().equals(station)) {
@@ -81,6 +82,7 @@ public final class FailsafeSender {
             kept.put(new Key(kourier, locator), new Sent(own.id(), headHash, bytes));
             failsafe.sent(kourier, own.id(), locator, clock.instant());
         }
+        transport.deliver(locator, kourier, headHash, bytes);
         return bytes.clone();
     }
 

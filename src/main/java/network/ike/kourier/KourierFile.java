@@ -168,6 +168,34 @@ public final class KourierFile {
     }
 
     /**
+     * Whether a kourier has used up its hop budget: the number of its commits after the launch
+     * commit has reached the Hop budget of the envelope the launch commit wrote (delivery rule
+     * D9). A station writes nothing more on such a kourier; it is set aside for a person. The
+     * budget is read from the launch commit only, so no later commit can raise it.
+     *
+     * @param commits the kourier's commits, in any order
+     * @return true when no further commit is allowed; false for no commits
+     * @throws KourierException if a prior commit is missing or the launch commit writes no
+     *                          envelope
+     */
+    public static boolean hopBudgetReached(Collection<Commit> commits) {
+        List<Commit> ordered = order(commits);
+        if (ordered.isEmpty()) {
+            return false;
+        }
+        Commit launch = ordered.getFirst();
+        UUID kourier = launch.kourier();
+        for (KourierView.Entry version : KourierView.of(ordered).history(kourier)) {
+            if (version.commit().equals(launch.id())
+                    && version.patternId().equals(KourierPattern.KOURIER_ENVELOPE.id())) {
+                long budget = version.field(KourierPattern.KOURIER_ENVELOPE, "Hop budget").getLong().getValue();
+                return ordered.size() - 1 >= budget;
+            }
+        }
+        throw new KourierException("The launch commit writes the kourier's envelope.");
+    }
+
+    /**
      * The heads of a kourier: the commits no other commit names as a prior. One head means the
      * chain is a line; two or more mean stations wrote side by side and no round close has
      * joined them yet.

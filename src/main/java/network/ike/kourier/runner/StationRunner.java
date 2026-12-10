@@ -101,9 +101,9 @@ import java.util.function.Function;
  * that another station has answered and for a kourier at rest. At the end of a pass every
  * sender sends again what is due, byte for byte. The schedule is the failsafe's own.
  *
- * <p>A first delivery that fails is reported. The failsafe records nothing for it, so it is not
- * on the failsafe's schedule: the runner tries it again, with the kourier as the node then
- * holds it, in the first pass at a later time. What the senders remember is lost at a restart,
+ * <p>A first delivery that fails is reported. The failsafe sender records it all the same, so
+ * it is sent again on the failsafe's schedule, with the bytes of the first try, like a delivery
+ * that was made and never answered. What the senders remember is lost at a restart,
  * so a delivery that was unanswered before a restart is not sent again after it.
  *
  * <h2>What the runner leaves alone</h2>
@@ -275,7 +275,6 @@ public final class StationRunner {
     private final PassClock clock = new PassClock();
     private final KourierTransport routing;
     private final Map<UUID, FailsafeSender> senders = new LinkedHashMap<>();
-    private final Map<Target, Instant> undelivered = new LinkedHashMap<>();
     private final Map<UUID, Instant> lastChanged = new HashMap<>();
     private final Set<UUID> noticed = ConcurrentHashMap.newKeySet();
 
@@ -502,11 +501,6 @@ public final class StationRunner {
     private void deliver(Instant now, Set<UUID> gained, Set<UUID> changed, List<Delivery> deliveries,
                          List<Delivery> resends, List<Failure> failures) {
         Set<Target> targets = new LinkedHashSet<>();
-        for (Map.Entry<Target, Instant> failed : undelivered.entrySet()) {
-            if (failed.getValue().isBefore(now)) {
-                targets.add(failed.getKey());
-            }
-        }
         for (UUID kourier : gained) {
             Optional<List<Commit>> held = node.commits(kourier);
             if (held.isPresent()) {
@@ -523,9 +517,7 @@ public final class StationRunner {
             List<Commit> commits = held.get();
             try {
                 deliveries.add(new Delivery(target.kourier(), target.locator(), send(target.locator(), commits), 1));
-                undelivered.remove(target);
             } catch (IOException | RuntimeException e) {
-                undelivered.put(target, now);
                 failures.add(new Failure(Stage.DELIVERY, Optional.empty(), Optional.of(target.kourier()),
                         target.locator() + ": " + message(e)));
             }

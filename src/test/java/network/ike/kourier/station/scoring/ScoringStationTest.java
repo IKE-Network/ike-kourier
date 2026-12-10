@@ -461,4 +461,22 @@ class ScoringStationTest {
         KourierFile.verify(TestKouriers.with(fresh, commit),
                 keySemantic -> vault.key(keySemantic).or(() -> TestKouriers.registry().key(keySemantic)));
     }
+
+    /** The golden message launched with a hop budget of the caller's choosing. */
+    private static List<Commit> launchedWithBudget(long hopBudget) {
+        return List.of(network.ike.kourier.MailKourier.launch(GoldenKouriers.message(),
+                network.ike.kourier.Ids.t5(GoldenKouriers.NAMESPACE, "Golden turn policy rules"), hopBudget,
+                GoldenKouriers.key("Golden mail adapter"),
+                network.ike.kourier.RegistryFile.read(GoldenKouriers.registry(), java.util.UUID::equals)
+                        .readersFor(network.ike.kourier.KourierTerm.MAIL_TRIAGE.id()),
+                network.ike.kourier.StationKey.testRandom("hop budget test content")));
+    }
+
+    @Test
+    void aKourierThatHasUsedUpItsHopBudgetGetsNoBundle() {
+        ScoringStation station = new ScoringStation(KEY, ScoringHistory.empty());
+
+        assertTrue(station.contribute(launchedWithBudget(0L)).isEmpty());
+        assertTrue(station.contribute(launchedWithBudget(1L)).isPresent());
+    }
 }

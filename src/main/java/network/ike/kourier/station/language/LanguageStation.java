@@ -152,13 +152,14 @@ public final class LanguageStation implements Station {
      * as the class description sets out.
      *
      * @param commits the kourier's commits, in canonical order
-     * @return the station's signed commit, or empty when it has nothing to add or the model
-     *         gave no usable answer
+     * @return the station's signed commit, or empty when it has nothing to add, the kourier
+     *         has used up its hop budget (the model is then not asked), or the model gave no
+     *         usable answer
      */
     @Override
     public Optional<Commit> contribute(List<Commit> commits) {
         lastError = null;
-        if (commits.isEmpty()) {
+        if (commits.isEmpty() || KourierFile.hopBudgetReached(commits)) {
             return Optional.empty();
         }
         KourierView view = KourierView.of(commits);

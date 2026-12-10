@@ -426,12 +426,11 @@ class StationRunnerTest {
 
     /**
      * A first delivery that the transport cannot make, because node B's delivery folder does not
-     * exist yet, is reported and tried again in the first pass at a later time. It is not on the
-     * failsafe's schedule, because the failsafe sender records nothing for a delivery that
-     * failed.
+     * exist yet, is reported and sent again on the failsafe's schedule: not before five minutes,
+     * and at five minutes as attempt 2.
      */
     @Test
-    void aDeliveryTheTransportCannotMakeIsReportedAndTriedAgainInALaterPass() throws Exception {
+    void aDeliveryTheTransportCannotMakeIsReportedAndSentAgainOnTheSchedule() throws Exception {
         bench = new TriageBench(folder, true, HOP_BUDGET);
         FileKourierNode nodeA = FileKourierNode.open(bench.folderA, bench.registry);
         StationRunner runnerA = runnerA(nodeA);
@@ -449,14 +448,20 @@ class StationRunnerTest {
 
         FileKourierNode nodeB = FileKourierNode.open(bench.folderB, bench.registry);
         TwoNodes nodes = new TwoNodes(nodeA, runnerA, nodeB, runnerB(nodeB));
-        PassReport retried = runnerA.runOnce(T0.plusSeconds(1));
+        PassReport early = runnerA.runOnce(T0.plus(Duration.ofMinutes(5)).minusSeconds(1));
+        assertEquals(List.of(), early.failures());
+        assertEquals(List.of(), early.deliveries());
+        assertEquals(List.of(), early.resends());
+        assertEquals(0, names(FileKourierTransport.folder(bench.locatorB)).size());
+
+        PassReport retried = runnerA.runOnce(T0.plus(Duration.ofMinutes(5)));
         assertEquals(List.of(), retried.failures());
-        assertEquals(1, retried.deliveries().size());
-        assertEquals(1, retried.deliveries().getFirst().attempt());
-        assertEquals(List.of(), retried.resends());
+        assertEquals(List.of(), retried.deliveries());
+        assertEquals(1, retried.resends().size());
+        assertEquals(2, retried.resends().getFirst().attempt());
         assertEquals(1, names(FileKourierTransport.folder(bench.locatorB)).size());
 
-        List<PassReport> reports = alternate(nodes, T0.plusSeconds(10), 12);
+        List<PassReport> reports = alternate(nodes, T0.plus(Duration.ofMinutes(5)).plusSeconds(10), 12);
         for (PassReport report : reports) {
             assertEquals(List.of(), report.failures());
             assertEquals(List.of(), report.resends());
@@ -561,6 +566,7 @@ class StationRunnerTest {
         assertTrue(node.isSetAside(KOURIER));
         assertEquals(List.of(KOURIER), node.setAside());
         List<Commit> commits = node.commits(KOURIER).orElseThrow();
+        assertEquals(3, commits.size(), "no station writes a commit past the budget");
         assertEquals(List.of(), TriageBench.by(commits, KERNEL), "the kernel closes no round past the budget");
         assertEquals(List.of(), TriageBench.by(commits, EFFECTOR));
         assertEquals(inboxAtStart, bench.mail.held("INBOX"));

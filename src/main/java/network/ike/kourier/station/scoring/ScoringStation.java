@@ -197,7 +197,8 @@ public final class ScoringStation implements Station {
      * scored, as the class description sets out.
      *
      * @param commits the kourier's commits, in canonical order
-     * @return the station's signed commit, or empty when it has nothing to add
+     * @return the station's signed commit, or empty when it has nothing to add or the kourier
+     *         has used up its hop budget
      */
     @Override
     public Optional<Commit> contribute(List<Commit> commits) {
@@ -206,7 +207,7 @@ public final class ScoringStation implements Station {
         }
         KourierView view = KourierView.of(commits);
         List<KourierView.Entry> messages = view.latest(MESSAGE);
-        if (messages.isEmpty() || !triageOutstanding(view)) {
+        if (messages.isEmpty() || !triageOutstanding(view) || KourierFile.hopBudgetReached(commits)) {
             return Optional.empty();
         }
         KourierView.Entry message = messages.getFirst();
