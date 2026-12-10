@@ -42,6 +42,13 @@
             <artifactId>junit-jupiter</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- Headless JavaFX, so a test builds the window without a display; the IKE Dashboard's. -->
+        <dependency>
+            <groupId>one.jpro.platform.jpms</groupId>
+            <artifactId>openjfx-monocle</artifactId>
+            <version>21.0.2-jpms</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
