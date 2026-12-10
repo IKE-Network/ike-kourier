@@ -6,6 +6,7 @@
 module network.ike.kourier {
     requires transitive dev.ikm.tinkar.schema;
     requires dev.ikm.jpms.protobuf;
+    requires org.evrete.core;
 
     exports network.ike.kourier;
     exports network.ike.kourier.api;

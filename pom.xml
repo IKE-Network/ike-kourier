@@ -59,6 +59,13 @@
             <version>${tinkar-schema.version}</version>
         </dependency>
 
+        <!-- The rule engine of the turn policy, the one Komet's rule plugins use. -->
+        <dependency>
+            <groupId>org.evrete</groupId>
+            <artifactId>evrete-core</artifactId>
+            <version>4.0.3</version>
+        </dependency>
+
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
