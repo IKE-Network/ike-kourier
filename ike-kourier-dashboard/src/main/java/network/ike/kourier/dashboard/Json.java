@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Reads what a node's command prints as JSON, by field, so a field the dashboard does not know is
+ * Reads what a station's command prints as JSON, by field, so a field the dashboard does not know is
  * passed over and one that is missing reads as nothing.
  */
 final class Json {
@@ -28,16 +28,16 @@ final class Json {
      * @param text what a command printed
      * @param what what the text is, for the failure message
      * @return the JSON
-     * @throws NodeException if the text is not JSON
+     * @throws StationException if the text is not JSON
      */
-    static JsonNode parse(String text, String what) throws NodeException {
+    static JsonNode parse(String text, String what) throws StationException {
         if (text == null || text.isBlank()) {
-            throw new NodeException(NodeException.Kind.UNREADABLE, "Could not read " + what + ": nothing was printed.");
+            throw new StationException(StationException.Kind.UNREADABLE, "Could not read " + what + ": nothing was printed.");
         }
         try {
             return MAPPER.readTree(text);
         } catch (JacksonException e) {
-            throw new NodeException(NodeException.Kind.UNREADABLE,
+            throw new StationException(StationException.Kind.UNREADABLE,
                     "Could not read " + what + ": it is not JSON (" + e.getOriginalMessage() + ").");
         }
     }

@@ -23,7 +23,7 @@ import static network.ike.kourier.FieldType.STRING;
  */
 public enum KourierPattern {
 
-    /** On a kourier kind: one kourier, and what a node reads to route it. */
+    /** On a kourier kind: one kourier, and what a station reads to route it. */
     KOURIER_ENVELOPE("Kourier envelope pattern", "Kourier envelope", "Kourier dispatch",
             "the kourier kind concept, such as Mail triage kourier",
             "On a kourier kind: one kourier of that kind. The semantic's identifier is the"
@@ -48,12 +48,12 @@ public enum KourierPattern {
             "On a kourier request: the ANF performance statement that satisfies it.",
             f("ANF statement tree", DITREE)),
 
-    /** On a target component: one dialog move by one station. */
+    /** On a target component: one dialog move by one service. */
     RECOMMENDATION("Recommendation pattern", "Recommendation", "Dialog contribution",
             "the target: the kourier's envelope for an assertion, the recommendation semantic for a"
                     + " move about another move",
             "On the target of a move: the move, the operation and its formal system, the value"
-                    + " put forward, the grounds, the commits the station read and the"
+                    + " put forward, the grounds, the commits the service read and the"
                     + " recommendations a refinement replaces.",
             f("Dialog move", CONCEPT), f("Recommended operation", CONCEPT),
             f("Formal system", CONCEPT), f("Recommended value", COMPONENT),
@@ -92,40 +92,40 @@ public enum KourierPattern {
             f("Effect kind", CONCEPT), f("Action outcome", CONCEPT),
             f("Effect reference", STRING), f("Outcome message", STRING)),
 
-    /** On a station: what it can be given. */
-    STATION_CAPABILITY("Station capability pattern", "Station capability", "Station matching",
-            "the station concept",
-            "On a station: its kind, the topic it handles, the moves it may make, its order of"
+    /** On a service: what it can be given. */
+    SERVICE_CAPABILITY("Service capability pattern", "Service capability", "Service matching",
+            "the service concept",
+            "On a service: its kind, the topic it handles, the moves it may make, its order of"
                     + " preference, where kouriers for it are delivered, whether it reads content"
                     + " and the view it computes with.",
-            f("Station kind", CONCEPT), f("Handled topic", CONCEPT), f("Admissible moves", ID_SET),
+            f("Service kind", CONCEPT), f("Handled topic", CONCEPT), f("Admissible moves", ID_SET),
             f("Match priority", LONG), f("Delivery locator", STRING),
             f("Reads content", BOOLEAN), f("Coordinate signature", STRING)),
 
-    /** On a station: its public keys. */
-    STATION_KEY("Station key pattern", "Station key", "Station authentication",
-            "the station concept",
-            "On a station: the algorithm of its signatures and its public key, the algorithm of"
+    /** On a service: its public keys. */
+    SERVICE_KEY("Service key pattern", "Service key", "Service authentication",
+            "the service concept",
+            "On a service: the algorithm of its signatures and its public key, the algorithm of"
                     + " its key agreement and its encryption public key, and the keys these"
                     + " replace.",
             f("Signature algorithm", CONCEPT), f("Public key", BYTE_ARRAY),
             f("Key agreement algorithm", CONCEPT), f("Encryption public key", BYTE_ARRAY),
-            f("Prior station keys", ID_LIST)),
+            f("Prior service keys", ID_LIST)),
 
-    /** On a semantic with encrypted content: the content key, wrapped for one station key. */
+    /** On a semantic with encrypted content: the content key, wrapped for one service key. */
     CONTENT_GRANT("Content grant pattern", "Content grant", "Content confidentiality",
             "the semantic that holds the encrypted content",
-            "On a semantic with encrypted content: the station key the content key is wrapped"
+            "On a semantic with encrypted content: the service key the content key is wrapped"
                     + " for, the key agreement used, the one-time public key and the wrapped"
                     + " content key.",
-            f("Granted station key", COMPONENT), f("Key agreement algorithm", CONCEPT),
+            f("Granted service key", COMPONENT), f("Key agreement algorithm", CONCEPT),
             f("One-time public key", BYTE_ARRAY), f("Wrapped content key", BYTE_ARRAY)),
 
     /** On a kourier: the link and signature of one commit. */
     COMMIT_SEAL("Commit seal pattern", "Commit seal", "Chain integrity",
             "the kourier's envelope",
             "On a kourier: for one commit, its STAMP, the commits before it and their hashes,"
-                    + " the hash of what it wrote, its commit hash and the author station's"
+                    + " the hash of what it wrote, its commit hash and the author service's"
                     + " signature.",
             f("Sealed commit", COMPONENT), f("Prior commits", ID_LIST),
             f("Prior commit hashes", BYTE_ARRAY), f("Hash algorithm", CONCEPT),

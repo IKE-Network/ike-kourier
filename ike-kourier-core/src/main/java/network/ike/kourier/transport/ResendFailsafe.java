@@ -21,13 +21,13 @@ import java.util.UUID;
 /**
  * The failsafe of rules D2 and D7, held in memory.
  *
- * <p>For each kourier and locator it remembers the station's last signed head and when it was
+ * <p>For each kourier and locator it remembers the service's last signed head and when it was
  * last sent. The head is due again five minutes after it was sent, then ten minutes after that
  * resend, then twenty, forty, and every hour from then on. A delivery returned by
  * {@link #due(Instant)} is taken as sent again at that instant, so the caller resends the same
  * file and need not call {@link #sent} again.
  *
- * <p>The failsafe stops for a head when {@link #observed} sees a commit by another station that
+ * <p>The failsafe stops for a head when {@link #observed} sees a commit by another service that
  * descends from it, or sees that the kourier has no outstanding request.
  *
  * <p>It takes every time as an argument and reads no clock, so a test steps time by passing
@@ -86,7 +86,7 @@ public final class ResendFailsafe implements Failsafe {
      * schedule of a head is not reset by its own resends.
      *
      * @param kourier the kourier's UUID
-     * @param head    the STAMP UUID of the station's signed head
+     * @param head    the STAMP UUID of the service's signed head
      * @param locator the Delivery locator it was sent to
      * @param at      when it was delivered
      */
@@ -104,7 +104,7 @@ public final class ResendFailsafe implements Failsafe {
     /**
      * Takes the commits a kourier now has and stops waiting where the wait is over: for every
      * locator when the kourier has no outstanding request, and otherwise for each head that a
-     * commit by a station other than the head's author descends from.
+     * commit by a service other than the head's author descends from.
      *
      * @param commits the kourier's commits, with their prior commits
      */

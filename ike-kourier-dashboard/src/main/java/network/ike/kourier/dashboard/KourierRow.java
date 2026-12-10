@@ -7,13 +7,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * One kourier a node holds, as the node's {@code kouriers} command lists it. A field the node left
+ * One kourier a station holds, as the station's {@code kouriers} command lists it. A field the station left
  * out reads as empty, zero or null.
  *
  * @param kourier     the kourier's UUID
  * @param subject     its subject, empty when not said
  * @param sender      who sent it, empty when not said
- * @param state       its state as the node wrote it, such as {@code WAITING_FOR_CURATOR}; empty when not said
+ * @param state       its state as the station wrote it, such as {@code WAITING_FOR_CURATOR}; empty when not said
  * @param disposition its disposition, such as "Reply needed"; null when it has none
  * @param commits     how many commits its chain has
  * @param hopBudget   how many commits its chain may have
@@ -27,15 +27,15 @@ public record KourierRow(String kourier, String subject, String sender, String s
     /**
      * Reads what {@code kouriers} printed.
      *
-     * @param json the JSON array the node printed
-     * @return the kouriers, in the node's order
-     * @throws NodeException if the text is not a JSON array
+     * @param json the JSON array the station printed
+     * @return the kouriers, in the station's order
+     * @throws StationException if the text is not a JSON array
      */
-    public static List<KourierRow> parseAll(String json) throws NodeException {
-        JsonNode root = Json.parse(json, "the node's list of kouriers");
+    public static List<KourierRow> parseAll(String json) throws StationException {
+        JsonNode root = Json.parse(json, "the station's list of kouriers");
         if (!root.isArray()) {
-            throw new NodeException(NodeException.Kind.UNREADABLE,
-                    "Could not read the node's list of kouriers: it is not a JSON array.");
+            throw new StationException(StationException.Kind.UNREADABLE,
+                    "Could not read the station's list of kouriers: it is not a JSON array.");
         }
         List<KourierRow> rows = new ArrayList<>();
         for (JsonNode row : root) {

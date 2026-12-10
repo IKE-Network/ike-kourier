@@ -24,14 +24,14 @@ import java.util.function.Predicate;
  *   <li>A round goes to the curator unless another rule says otherwise. This covers a round with
  *       no bundles, one unchallenged assertion and assertions that disagree: the owner ratifies
  *       every disposition.</li>
- *   <li>A standing Challenge move by the curator asks the stations again.</li>
+ *   <li>A standing Challenge move by the curator asks the services again.</li>
  *   <li>A round whose only bundle is the curator's concession settles the thread.</li>
  *   <li>A round whose only bundle is the curator's retraction, after which no assertion in the
  *       kourier stands, closes the thread without a settled assertion.</li>
  * </ul>
  *
  * <p>Order, most preferred first: a standing recommendation before a withdrawn one, the
- * curator's before a station's, the one more stations agree on, the higher Calibrated
+ * curator's before a service's, the one more services agree on, the higher Calibrated
  * probability with a scored recommendation before an unscored one, and last the lesser semantic
  * UUID.
  */
@@ -64,7 +64,7 @@ public final class TurnRules {
                 .forEach(ROUND, RoundFact.class, OUTCOME, RoundOutcome.class)
                 .execute(propose(KourierTerm.SURFACE_TO_CURATOR))
 
-                .newRule("The curator's standing challenge asks the stations again")
+                .newRule("The curator's standing challenge asks the services again")
                 .forEach(MOVE, RecommendationFact.class, OUTCOME, RoundOutcome.class)
                 .where((Object[] facts) -> curatorChallenge((RecommendationFact) facts[0]), MOVE)
                 .execute(propose(KourierTerm.ANOTHER_ROUND))
@@ -88,14 +88,14 @@ public final class TurnRules {
                 .where(pair((first, second) -> first.standing() && !second.standing()), FIRST, SECOND)
                 .execute(TurnRules::prefer)
 
-                .newRule("The curator's recommendation comes before a station's")
+                .newRule("The curator's recommendation comes before a service's")
                 .forEach(FIRST, RecommendationFact.class, SECOND, RecommendationFact.class,
                         OUTCOME, RoundOutcome.class)
                 .where(pair((first, second) -> first.standing() == second.standing()
                         && first.byCurator() && !second.byCurator()), FIRST, SECOND)
                 .execute(TurnRules::prefer)
 
-                .newRule("The recommendation more stations agree on comes first")
+                .newRule("The recommendation more services agree on comes first")
                 .forEach(FIRST, RecommendationFact.class, SECOND, RecommendationFact.class,
                         OUTCOME, RoundOutcome.class)
                 .where(pair((first, second) -> first.standing() == second.standing()

@@ -1,10 +1,10 @@
 package network.ike.kourier.transport;
 
 import network.ike.kourier.RegistryFile;
-import network.ike.kourier.api.KourierNode.Receipt;
+import network.ike.kourier.api.KourierStation.Receipt;
 import network.ike.kourier.api.KourierTransport;
 import network.ike.kourier.golden.GoldenKouriers;
-import network.ike.kourier.node.file.FileKourierNode;
+import network.ike.kourier.station.file.FileKourierStation;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -249,17 +249,17 @@ class ScpKourierTransportOpenSshTest {
     }
 
     @Test
-    void aFileNodeTakesInWhatTheTransportDeliveredToItsDeliveryFolder() throws IOException {
+    void aFileStationTakesInWhatTheTransportDeliveredToItsDeliveryFolder() throws IOException {
         RegistryFile registry = RegistryFile.read(GoldenKouriers.registry(), UUID::equals);
-        FileKourierNode node = FileKourierNode.open(work.resolve("node"), registry);
-        Path inbox = node.folder().resolve(FileKourierNode.DELIVERY_FOLDER);
+        FileKourierStation station = FileKourierStation.open(work.resolve("station"), registry);
+        Path inbox = station.folder().resolve(FileKourierStation.DELIVERY_FOLDER);
 
         transport.deliver(locator(inbox), kourier, headHash, Golden.settledBytes());
-        List<FileKourierNode.Delivered> taken = node.acceptDelivered();
+        List<FileKourierStation.Delivered> taken = station.acceptDelivered();
 
         assertEquals(1, taken.size());
         assertEquals(finalName, taken.getFirst().fileName());
         assertEquals(Optional.of(Receipt.ACCEPTED), taken.getFirst().receipt());
-        assertEquals(GoldenKouriers.settled(), node.commits(kourier).orElseThrow());
+        assertEquals(GoldenKouriers.settled(), station.commits(kourier).orElseThrow());
     }
 }

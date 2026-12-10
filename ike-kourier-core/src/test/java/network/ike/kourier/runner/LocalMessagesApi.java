@@ -1,6 +1,6 @@
 package network.ike.kourier.runner;
 
-import network.ike.kourier.station.language.ClaudeDispositionModel;
+import network.ike.kourier.service.language.ClaudeDispositionModel;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 

@@ -1,16 +1,16 @@
 kourier 2dc39aaa-be84-59a9-ab89-0f4f5fb66e99
 commits 1
-head    3a33479c-c10a-5cb7-8890-a985995701ae  commit hash 5da5358691f3c4a3b338749802d9cef949d4ddaf328ebac945f196b2113348a7
+head    8175ad9f-d7e2-5566-8780-c57ebe3051ca  commit hash 35a7c68c6e5ebea8065e47dd6316aca75d97124dff13a21f07a0f7514846159c
 
-== commit 1: 3a33479c-c10a-5cb7-8890-a985995701ae
-  status Active state <09f12001> | time 2026-12-07T15:32:14Z | author Golden mail adapter <6f8a7929> | module Kourier module <90f83144> | path Development path <1f200ca6>
-  semantic 0e5da89d-6ca4-591f-a1eb-bc95d1f57b8d
+== commit 1: 8175ad9f-d7e2-5566-8780-c57ebe3051ca
+  status Active state <09f12001> | time 2026-12-07T15:32:14Z | author Golden mail adapter <72cf9337> | module Kourier module <90f83144> | path Development path <1f200ca6>
+  semantic 06660eb1-dc6c-5695-b17e-a254ecf793d4
     pattern Content grant pattern <09603779>
     on      e434ef65-c37c-5a3e-8314-0e481f30d965
-    - Granted station key: Golden language station key 1 <9e3408c3>
+    - Granted service key: Golden curator key 1 <4695694e>
     - Key agreement algorithm: X25519 key agreement <5786097a>
-    - One-time public key: 32 bytes 292554f891c14ddd843c5c58df94d9141a79f87587a168ceda092d1202672872
-    - Wrapped content key: 48 bytes 1b207047c224988177d697c1c7654fb0f3057bb36b560ec4ef3864c91cd945994b6530e2eecc5f449aa3d941c9a90b7e
+    - One-time public key: 32 bytes eae1a1e0ec45b95d93f338073701ff0312ea41aefe1f0ad4db5c18439fa5dc53
+    - Wrapped content key: 48 bytes 47454023918353718971a751b862d79e9f4c0912aa68bac431889c28c9cb886c43b521bdadaaf3c9b76cb47a4ca42769
   semantic 2106b982-9687-5361-9dd3-b9f0e7b7371b
     pattern Kourier request pattern <92a86796>
     on      2dc39aaa-be84-59a9-ab89-0f4f5fb66e99
@@ -29,6 +29,13 @@ head    3a33479c-c10a-5cb7-8890-a985995701ae  commit hash 5da5358691f3c4a3b33874
     - Classification cache: {Mail triage <7fc53d33>}
     - Governing policy: Kourier Evrete turn policy rules, version 0 <c2729627>
     - Hop budget: 16
+  semantic 8783164b-dece-5f8c-ba83-5b83b736b0f7
+    pattern Content grant pattern <09603779>
+    on      e434ef65-c37c-5a3e-8314-0e481f30d965
+    - Granted service key: Golden language service key 1 <d2db7a15>
+    - Key agreement algorithm: X25519 key agreement <5786097a>
+    - One-time public key: 32 bytes 292554f891c14ddd843c5c58df94d9141a79f87587a168ceda092d1202672872
+    - Wrapped content key: 48 bytes e358f7334ace9c876b4df1d9fff60ae9878e7c23221f963f399afb1b0d5ab548a2e960a82c8e9b7415167ba729b8d97a
   semantic 9e0a3bc9-9625-597b-bc68-a2815467c210
     pattern Mail store location pattern <ae6fc972>
     on      e434ef65-c37c-5a3e-8314-0e481f30d965
@@ -43,13 +50,6 @@ head    3a33479c-c10a-5cb7-8890-a985995701ae  commit hash 5da5358691f3c4a3b33874
     on      e434ef65-c37c-5a3e-8314-0e481f30d965
     - Owner replied: false
     - Reply message identifiers: ""
-  semantic c237e187-7527-51d8-b76d-0659029d50b1
-    pattern Content grant pattern <09603779>
-    on      e434ef65-c37c-5a3e-8314-0e481f30d965
-    - Granted station key: Golden curator key 1 <3361c2f4>
-    - Key agreement algorithm: X25519 key agreement <5786097a>
-    - One-time public key: 32 bytes eae1a1e0ec45b95d93f338073701ff0312ea41aefe1f0ad4db5c18439fa5dc53
-    - Wrapped content key: 48 bytes ddf6b215da04685f71b0fbbceef578aa3a2f1e5251f966c5f64c48fc39c95f8a952ac0e32898dea0479dc7b73410f8ef
   semantic e434ef65-c37c-5a3e-8314-0e481f30d965
     pattern Mail message pattern <dcd0e6d3>
     on      2dc39aaa-be84-59a9-ab89-0f4f5fb66e99
@@ -72,12 +72,12 @@ head    3a33479c-c10a-5cb7-8890-a985995701ae  commit hash 5da5358691f3c4a3b33874
   seal
     pattern Commit seal pattern <db865950>
     on      2dc39aaa-be84-59a9-ab89-0f4f5fb66e99
-    - Sealed commit: 3a33479c-c10a-5cb7-8890-a985995701ae
+    - Sealed commit: 8175ad9f-d7e2-5566-8780-c57ebe3051ca
     - Prior commits: []
     - Prior commit hashes: 0 bytes 
     - Hash algorithm: SHA-256 hash <75b5a27d>
-    - Content hash: 32 bytes 867c3f334fd07bca9839e520bf88a1544c20ecc886e453219fbef5dc136261c1
-    - Commit hash: 32 bytes 5da5358691f3c4a3b338749802d9cef949d4ddaf328ebac945f196b2113348a7
+    - Content hash: 32 bytes fc65ba456dfa41b8f77768ec7a4c11e53821e5c92adb061992a018e3d6477766
+    - Commit hash: 32 bytes 35a7c68c6e5ebea8065e47dd6316aca75d97124dff13a21f07a0f7514846159c
     - Signature algorithm: Ed25519 signature <7e8d51ce>
-    - Signing key: Golden mail adapter key 1 <3ae5b730>
-    - Signature: 64 bytes 19d485e796e8f4a62ac46295908d825b1ac89c81200109e82f475207751fa2baa983c6e266e7b2fa542b0d2a38a99232ae2659cb196e3598e1d42a0a33c6b106
+    - Signing key: Golden mail adapter key 1 <dbe5684d>
+    - Signature: 64 bytes 89941ef2efafbcbcb96395b857ffa16d17bb2b5f5a0a682f056e8af0f7d31e84b06374fe46e8670e43cf23c131258d861252516104857e22353adab01e48ce0f

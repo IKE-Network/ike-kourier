@@ -6,10 +6,10 @@ package network.ike.kourier.kernel;
  */
 public enum Refusal {
 
-    /** The bundle's author has no Station capability in the registry for the kourier's request. */
-    UNKNOWN_STATION,
+    /** The bundle's author has no Service capability in the registry for the kourier's request. */
+    UNKNOWN_SERVICE,
 
-    /** The bundle makes a dialog move that its author's Station capability does not admit. */
+    /** The bundle makes a dialog move that its author's Service capability does not admit. */
     MOVE_NOT_ADMITTED,
 
     /**
@@ -24,6 +24,6 @@ public enum Refusal {
      */
     TARGET_NOT_READ,
 
-    /** An earlier cast bundle by the same station has the same prior commits. */
+    /** An earlier cast bundle by the same service has the same prior commits. */
     SAME_PRIOR_COMMITS
 }

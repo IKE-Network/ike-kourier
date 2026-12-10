@@ -1,10 +1,10 @@
 package network.ike.kourier.registry;
 
 import network.ike.kourier.RegistryFile;
-import network.ike.kourier.StationKey;
+import network.ike.kourier.ServiceKey;
 import network.ike.kourier.api.CapabilityRegistry.Capability;
 import network.ike.kourier.golden.GoldenKouriers;
-import network.ike.kourier.keys.StationKeyPublication;
+import network.ike.kourier.keys.ServiceKeyPublication;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -27,109 +27,109 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** The live registry over a registry file that is replaced while the registry is in use. */
 class LiveRegistryTest {
 
-    private static final UUID TOPIC = GoldenStations.TOPIC;
+    private static final UUID TOPIC = GoldenServices.TOPIC;
 
     @TempDir
     Path folder;
 
     private Path file() {
-        return folder.resolve("stations.registry.pb");
+        return folder.resolve("services.registry.pb");
     }
 
     private void writeGolden() {
-        RegistryFileWriter.write(file(), GoldenStations.declarations(), GoldenStations.histories(),
-                GoldenStations.AUTHOR, GoldenStations.TIME);
+        RegistryFileWriter.write(file(), GoldenServices.declarations(), GoldenServices.histories(),
+                GoldenServices.AUTHOR, GoldenServices.TIME);
     }
 
-    private static List<UUID> stations(List<Capability> capabilities) {
-        List<UUID> stations = new ArrayList<>();
+    private static List<UUID> services(List<Capability> capabilities) {
+        List<UUID> services = new ArrayList<>();
         for (Capability capability : capabilities) {
-            stations.add(capability.station());
+            services.add(capability.service());
         }
-        return stations;
+        return services;
     }
 
-    private static List<UUID> goldenStationsInOrder() {
-        List<UUID> stations = new ArrayList<>();
-        for (String name : GoldenStations.names()) {
-            stations.add(GoldenKouriers.station(name));
+    private static List<UUID> goldenServicesInOrder() {
+        List<UUID> services = new ArrayList<>();
+        for (String name : GoldenServices.names()) {
+            services.add(GoldenKouriers.service(name));
         }
-        return stations;
+        return services;
     }
 
     @Test
-    void aTopicMatchesEveryStationThatHandlesItInPriorityOrder() throws IOException {
+    void aTopicMatchesEveryServiceThatHandlesItInPriorityOrder() throws IOException {
         writeGolden();
         LiveRegistry registry = new LiveRegistry(file(), Subsumptions.equality());
 
         assertTrue(registry.lastLoadError().isEmpty());
-        assertEquals(goldenStationsInOrder(), stations(registry.stationsFor(TOPIC)));
-        assertEquals(RegistryFile.read(GoldenStations.goldenFile(), Subsumptions.equality()).stationsFor(TOPIC),
-                registry.stationsFor(TOPIC));
-        assertTrue(registry.stationsFor(GoldenStations.invented("unhandled topic")).isEmpty());
-        assertEquals(List.of(GoldenKouriers.key("Golden language station").keySemantic(),
+        assertEquals(goldenServicesInOrder(), services(registry.servicesFor(TOPIC)));
+        assertEquals(RegistryFile.read(GoldenServices.goldenFile(), Subsumptions.equality()).servicesFor(TOPIC),
+                registry.servicesFor(TOPIC));
+        assertTrue(registry.servicesFor(GoldenServices.invented("unhandled topic")).isEmpty());
+        assertEquals(List.of(GoldenKouriers.key("Golden language service").keySemantic(),
                         GoldenKouriers.key("Golden curator").keySemantic()),
-                registry.readersFor(TOPIC).stream().map(StationKey::keySemantic).toList());
+                registry.readersFor(TOPIC).stream().map(ServiceKey::keySemantic).toList());
         assertTrue(registry.key(GoldenKouriers.key("Golden kernel").keySemantic()).isPresent());
-        assertTrue(registry.key(GoldenStations.invented("no such key")).isEmpty());
+        assertTrue(registry.key(GoldenServices.invented("no such key")).isEmpty());
     }
 
     @Test
     void aBroaderHandledTopicMatchesOnlyThroughTheParentTable() {
-        UUID narrow = GoldenStations.invented("narrow topic");
-        UUID middle = GoldenStations.invented("middle topic");
-        UUID broad = GoldenStations.invented("broad topic");
-        UUID unrelated = GoldenStations.invented("unrelated topic");
-        UUID narrowStation = GoldenStations.invented("narrow station");
-        UUID middleStation = GoldenStations.invented("middle station");
-        UUID broadStation = GoldenStations.invented("broad station");
-        UUID unrelatedStation = GoldenStations.invented("unrelated station");
-        List<StationDeclaration> declarations = List.of(
-                GoldenStations.declaration(narrowStation, narrow, 30, true),
-                GoldenStations.declaration(middleStation, middle, 10, false),
-                GoldenStations.declaration(broadStation, broad, 20, true),
-                GoldenStations.declaration(unrelatedStation, unrelated, 1, true));
-        Map<UUID, List<StationKey>> histories = new LinkedHashMap<>();
-        for (StationDeclaration declaration : declarations) {
-            histories.put(declaration.station(), List.of(GoldenStations.testKey(declaration.station(), 1)));
+        UUID narrow = GoldenServices.invented("narrow topic");
+        UUID middle = GoldenServices.invented("middle topic");
+        UUID broad = GoldenServices.invented("broad topic");
+        UUID unrelated = GoldenServices.invented("unrelated topic");
+        UUID narrowService = GoldenServices.invented("narrow service");
+        UUID middleService = GoldenServices.invented("middle service");
+        UUID broadService = GoldenServices.invented("broad service");
+        UUID unrelatedService = GoldenServices.invented("unrelated service");
+        List<ServiceDeclaration> declarations = List.of(
+                GoldenServices.declaration(narrowService, narrow, 30, true),
+                GoldenServices.declaration(middleService, middle, 10, false),
+                GoldenServices.declaration(broadService, broad, 20, true),
+                GoldenServices.declaration(unrelatedService, unrelated, 1, true));
+        Map<UUID, List<ServiceKey>> histories = new LinkedHashMap<>();
+        for (ServiceDeclaration declaration : declarations) {
+            histories.put(declaration.service(), List.of(GoldenServices.testKey(declaration.service(), 1)));
         }
-        RegistryFileWriter.write(file(), declarations, histories, GoldenStations.AUTHOR, GoldenStations.TIME);
+        RegistryFileWriter.write(file(), declarations, histories, GoldenServices.AUTHOR, GoldenServices.TIME);
 
         LiveRegistry byTable = new LiveRegistry(file(),
                 ParentTableSubsumption.of(Map.of(narrow, middle, middle, broad)));
-        assertEquals(List.of(middleStation, broadStation, narrowStation), stations(byTable.stationsFor(narrow)));
-        assertEquals(List.of(middleStation, broadStation), stations(byTable.stationsFor(middle)));
-        assertEquals(List.of(broadStation), stations(byTable.stationsFor(broad)));
-        assertEquals(List.of(unrelatedStation), stations(byTable.stationsFor(unrelated)));
-        assertEquals(List.of(GoldenStations.testKey(broadStation, 1).keySemantic(),
-                        GoldenStations.testKey(narrowStation, 1).keySemantic()),
-                byTable.readersFor(narrow).stream().map(StationKey::keySemantic).toList());
+        assertEquals(List.of(middleService, broadService, narrowService), services(byTable.servicesFor(narrow)));
+        assertEquals(List.of(middleService, broadService), services(byTable.servicesFor(middle)));
+        assertEquals(List.of(broadService), services(byTable.servicesFor(broad)));
+        assertEquals(List.of(unrelatedService), services(byTable.servicesFor(unrelated)));
+        assertEquals(List.of(GoldenServices.testKey(broadService, 1).keySemantic(),
+                        GoldenServices.testKey(narrowService, 1).keySemantic()),
+                byTable.readersFor(narrow).stream().map(ServiceKey::keySemantic).toList());
 
         LiveRegistry byEquality = new LiveRegistry(file(), Subsumptions.equality());
-        assertEquals(List.of(narrowStation), stations(byEquality.stationsFor(narrow)));
+        assertEquals(List.of(narrowService), services(byEquality.servicesFor(narrow)));
     }
 
     @Test
-    void aStationAddedToTheFileMatchesOnTheNextCall() {
+    void aServiceAddedToTheFileMatchesOnTheNextCall() {
         writeGolden();
         LiveRegistry registry = new LiveRegistry(file(), Subsumptions.equality());
-        assertEquals(5, registry.stationsFor(TOPIC).size());
+        assertEquals(5, registry.servicesFor(TOPIC).size());
         assertEquals(1, registry.loads());
 
-        UUID added = GoldenStations.invented("added station");
-        List<StationDeclaration> declarations = new ArrayList<>(GoldenStations.declarations());
-        declarations.add(GoldenStations.declaration(added, TOPIC, 0, true));
-        Map<UUID, List<StationKey>> histories = new LinkedHashMap<>(GoldenStations.histories());
-        histories.put(added, List.of(GoldenStations.testKey(added, 1)));
-        RegistryFileWriter.write(file(), declarations, histories, GoldenStations.AUTHOR, GoldenStations.TIME + 1);
+        UUID added = GoldenServices.invented("added service");
+        List<ServiceDeclaration> declarations = new ArrayList<>(GoldenServices.declarations());
+        declarations.add(GoldenServices.declaration(added, TOPIC, 0, true));
+        Map<UUID, List<ServiceKey>> histories = new LinkedHashMap<>(GoldenServices.histories());
+        histories.put(added, List.of(GoldenServices.testKey(added, 1)));
+        RegistryFileWriter.write(file(), declarations, histories, GoldenServices.AUTHOR, GoldenServices.TIME + 1);
 
         List<UUID> expected = new ArrayList<>();
         expected.add(added);
-        expected.addAll(goldenStationsInOrder());
-        assertEquals(expected, stations(registry.stationsFor(TOPIC)));
-        assertEquals(GoldenStations.testKey(added, 1).keySemantic(),
+        expected.addAll(goldenServicesInOrder());
+        assertEquals(expected, services(registry.servicesFor(TOPIC)));
+        assertEquals(GoldenServices.testKey(added, 1).keySemantic(),
                 registry.readersFor(TOPIC).getFirst().keySemantic());
-        assertTrue(registry.key(GoldenStations.testKey(added, 1).keySemantic()).isPresent());
+        assertTrue(registry.key(GoldenServices.testKey(added, 1).keySemantic()).isPresent());
         assertTrue(registry.lastLoadError().isEmpty());
         assertEquals(2, registry.loads());
     }
@@ -140,28 +140,28 @@ class LiveRegistryTest {
         LiveRegistry registry = new LiveRegistry(file(), Subsumptions.equality());
         long size = Files.size(file());
 
-        List<StationDeclaration> declarations = new ArrayList<>();
-        for (StationDeclaration declaration : GoldenStations.declarations()) {
-            declarations.add(new StationDeclaration(declaration.station(), declaration.stationKind(),
+        List<ServiceDeclaration> declarations = new ArrayList<>();
+        for (ServiceDeclaration declaration : GoldenServices.declarations()) {
+            declarations.add(new ServiceDeclaration(declaration.service(), declaration.serviceKind(),
                     declaration.handledTopic(), declaration.admissibleMoves(), declaration.matchPriority(),
                     declaration.deliveryLocator().replace("/in", "/IN"), declaration.readsContent(),
                     declaration.coordinateSignature()));
         }
-        RegistryFileWriter.write(file(), declarations, GoldenStations.histories(), GoldenStations.AUTHOR,
-                GoldenStations.TIME);
+        RegistryFileWriter.write(file(), declarations, GoldenServices.histories(), GoldenServices.AUTHOR,
+                GoldenServices.TIME);
 
         assertEquals(size, Files.size(file()));
-        assertTrue(registry.stationsFor(TOPIC).getFirst().deliveryLocator().endsWith("/IN"));
+        assertTrue(registry.servicesFor(TOPIC).getFirst().deliveryLocator().endsWith("/IN"));
     }
 
     @Test
     void anUnchangedFileIsNotLoadedAgain() throws IOException {
         writeGolden();
         LiveRegistry registry = new LiveRegistry(file(), Subsumptions.equality());
-        registry.stationsFor(TOPIC);
+        registry.servicesFor(TOPIC);
         registry.readersFor(TOPIC);
-        RegistryFileWriter.replace(file(), GoldenStations.goldenFile());
-        registry.stationsFor(TOPIC);
+        RegistryFileWriter.replace(file(), GoldenServices.goldenFile());
+        registry.servicesFor(TOPIC);
 
         assertEquals(1, registry.loads());
     }
@@ -174,7 +174,7 @@ class LiveRegistryTest {
 
         RegistryFileWriter.replace(file(), Arrays.copyOf(good, good.length - 7));
 
-        assertEquals(goldenStationsInOrder(), stations(registry.stationsFor(TOPIC)));
+        assertEquals(goldenServicesInOrder(), services(registry.servicesFor(TOPIC)));
         assertEquals(2, registry.readersFor(TOPIC).size());
         assertTrue(registry.key(GoldenKouriers.key("Golden kernel").keySemantic()).isPresent());
         assertTrue(registry.lastLoadError().isPresent());
@@ -182,11 +182,11 @@ class LiveRegistryTest {
         assertEquals(1, registry.loads());
 
         Files.delete(file());
-        assertEquals(5, registry.stationsFor(TOPIC).size());
+        assertEquals(5, registry.servicesFor(TOPIC).size());
         assertTrue(registry.lastLoadError().isPresent());
 
         RegistryFileWriter.replace(file(), good);
-        assertEquals(5, registry.stationsFor(TOPIC).size());
+        assertEquals(5, registry.servicesFor(TOPIC).size());
         assertTrue(registry.lastLoadError().isEmpty());
     }
 
@@ -194,12 +194,12 @@ class LiveRegistryTest {
     void aRegistryOpenedOnAMissingFileIsEmptyUntilTheFileArrives() {
         LiveRegistry registry = new LiveRegistry(file(), Subsumptions.equality());
 
-        assertTrue(registry.stationsFor(TOPIC).isEmpty());
+        assertTrue(registry.servicesFor(TOPIC).isEmpty());
         assertTrue(registry.key(GoldenKouriers.key("Golden kernel").keySemantic()).isEmpty());
         assertTrue(registry.lastLoadError().isPresent());
 
         writeGolden();
-        assertEquals(5, registry.stationsFor(TOPIC).size());
+        assertEquals(5, registry.servicesFor(TOPIC).size());
         assertTrue(registry.lastLoadError().isEmpty());
     }
 
@@ -207,24 +207,24 @@ class LiveRegistryTest {
     void afterARotationReadersGetTheNewKeyAndTheOldKeyIsStillFound() {
         writeGolden();
         LiveRegistry registry = new LiveRegistry(file(), Subsumptions.equality());
-        UUID language = GoldenKouriers.station("Golden language station");
-        StationKey oldKey = GoldenKouriers.key("Golden language station");
+        UUID language = GoldenKouriers.service("Golden language service");
+        ServiceKey oldKey = GoldenKouriers.key("Golden language service");
         byte[] commitHash = new byte[32];
         byte[] oldSignature = oldKey.sign(commitHash);
         assertEquals(oldKey.keySemantic(), registry.readersFor(TOPIC).getFirst().keySemantic());
 
-        StationKey newKey = GoldenStations.testKey(language, 2);
-        Map<UUID, List<StationKey>> histories = new LinkedHashMap<>(GoldenStations.histories());
+        ServiceKey newKey = GoldenServices.testKey(language, 2);
+        Map<UUID, List<ServiceKey>> histories = new LinkedHashMap<>(GoldenServices.histories());
         histories.put(language, List.of(oldKey, newKey));
-        RegistryFileWriter.write(file(), GoldenStations.declarations(), histories, GoldenStations.AUTHOR,
-                GoldenStations.TIME + 1);
+        RegistryFileWriter.write(file(), GoldenServices.declarations(), histories, GoldenServices.AUTHOR,
+                GoldenServices.TIME + 1);
 
-        List<StationKey> readers = registry.readersFor(TOPIC);
+        List<ServiceKey> readers = registry.readersFor(TOPIC);
         assertEquals(List.of(newKey.keySemantic(), GoldenKouriers.key("Golden curator").keySemantic()),
-                readers.stream().map(StationKey::keySemantic).toList());
+                readers.stream().map(ServiceKey::keySemantic).toList());
         assertArrayEquals(newKey.encryptionPublicKey(), readers.getFirst().encryptionPublicKey());
         assertEquals(newKey.keySemantic(), registry.currentKey(language).orElseThrow().keySemantic());
-        StationKey found = registry.key(oldKey.keySemantic()).orElseThrow();
+        ServiceKey found = registry.key(oldKey.keySemantic()).orElseThrow();
         assertArrayEquals(oldKey.publicKey(), found.publicKey());
         assertTrue(found.verify(commitHash, oldSignature));
         assertFalse(registry.key(newKey.keySemantic()).orElseThrow().verify(commitHash, oldSignature));
@@ -232,27 +232,27 @@ class LiveRegistryTest {
     }
 
     @Test
-    void twoUnreplacedKeysForOneStationAreReportedAndNotLoaded() throws IOException {
+    void twoUnreplacedKeysForOneServiceAreReportedAndNotLoaded() throws IOException {
         writeGolden();
         LiveRegistry registry = new LiveRegistry(file(), Subsumptions.equality());
-        UUID language = GoldenKouriers.station("Golden language station");
-        StationKey second = GoldenStations.testKey(language, 2);
+        UUID language = GoldenKouriers.service("Golden language service");
+        ServiceKey second = GoldenServices.testKey(language, 2);
         ByteArrayOutputStream twoKeys = new ByteArrayOutputStream();
         twoKeys.write(Files.readAllBytes(file()));
-        twoKeys.write(StationKeyPublication.bytes(StationKeyPublication.messages(List.of(second),
-                GoldenStations.AUTHOR, GoldenStations.TIME + 1)));
+        twoKeys.write(ServiceKeyPublication.bytes(ServiceKeyPublication.messages(List.of(second),
+                GoldenServices.AUTHOR, GoldenServices.TIME + 1)));
 
         RegistryFileWriter.replace(file(), twoKeys.toByteArray());
 
         String error = registry.lastLoadError().orElseThrow().getMessage();
         assertTrue(error.contains("two unreplaced keys"), error);
         assertTrue(error.contains(language.toString()), error);
-        assertEquals(GoldenKouriers.key("Golden language station").keySemantic(),
+        assertEquals(GoldenKouriers.key("Golden language service").keySemantic(),
                 registry.readersFor(TOPIC).getFirst().keySemantic());
         assertTrue(registry.key(second.keySemantic()).isEmpty());
 
         LiveRegistry opened = new LiveRegistry(file(), Subsumptions.equality());
         assertTrue(opened.lastLoadError().isPresent());
-        assertTrue(opened.stationsFor(TOPIC).isEmpty());
+        assertTrue(opened.servicesFor(TOPIC).isEmpty());
     }
 }

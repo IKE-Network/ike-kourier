@@ -17,7 +17,7 @@ import network.ike.kourier.KourierPattern;
 import network.ike.kourier.KourierTerm;
 import network.ike.kourier.MailKourier;
 import network.ike.kourier.RegistryFile;
-import network.ike.kourier.StationKey;
+import network.ike.kourier.ServiceKey;
 import network.ike.kourier.api.MailAdapter.MailFact;
 import network.ike.kourier.api.MailAdapter.MailLocation;
 
@@ -39,16 +39,16 @@ import java.util.UUID;
  * disposition, saved at three points.
  *
  * <p>Everything is derived from fixed text, so the files come out byte for byte the same on
- * every run. The station keys are derived from seeds written in this file. They are test keys
+ * every run. The service keys are derived from seeds written in this file. They are test keys
  * and protect nothing.
  */
 public final class GoldenKouriers {
 
-    /** The namespace of the golden stations' UUIDs. */
-    public static final UUID NAMESPACE = Ids.t5(Ids.STARTER_SET, "Golden kourier test stations");
+    /** The namespace of the golden services' UUIDs. */
+    public static final UUID NAMESPACE = Ids.t5(Ids.STARTER_SET, "Golden kourier test services");
 
-    /** The names of the golden stations, in registry order, each with the kind of station it is. */
-    private static final Map<String, KourierTerm> STATIONS = stations();
+    /** The names of the golden services, in registry order, each with the kind of service it is. */
+    private static final Map<String, KourierTerm> SERVICES = services();
 
     private static final UUID MODULE = KourierTerm.KOURIER_MODULE.id();
     private static final UUID TOPIC = KourierTerm.MAIL_TRIAGE.id();
@@ -63,56 +63,56 @@ public final class GoldenKouriers {
     private GoldenKouriers() {
     }
 
-    private static Map<String, KourierTerm> stations() {
-        Map<String, KourierTerm> stations = new LinkedHashMap<>();
-        stations.put("Golden mail adapter", KourierTerm.MAIL_ADAPTER_STATION);
-        stations.put("Golden scoring station", KourierTerm.SCORING_STATION);
-        stations.put("Golden language station", KourierTerm.LANGUAGE_STATION);
-        stations.put("Golden kernel", KourierTerm.KERNEL_STATION);
-        stations.put("Golden curator", KourierTerm.CURATOR_STATION);
-        return stations;
+    private static Map<String, KourierTerm> services() {
+        Map<String, KourierTerm> services = new LinkedHashMap<>();
+        services.put("Golden mail adapter", KourierTerm.MAIL_ADAPTER_SERVICE);
+        services.put("Golden scoring service", KourierTerm.SCORING_SERVICE);
+        services.put("Golden language service", KourierTerm.LANGUAGE_SERVICE);
+        services.put("Golden kernel", KourierTerm.KERNEL_SERVICE);
+        services.put("Golden curator", KourierTerm.CURATOR_SERVICE);
+        return services;
     }
 
     /**
-     * The UUID of a golden station.
+     * The UUID of a golden service.
      *
-     * @param name the station's name, such as {@code "Golden kernel"}
-     * @return the station concept's UUID
+     * @param name the service's name, such as {@code "Golden kernel"}
+     * @return the service concept's UUID
      */
-    public static UUID station(String name) {
-        if (!STATIONS.containsKey(name)) {
-            throw new KourierException("No golden station is named " + name);
+    public static UUID service(String name) {
+        if (!SERVICES.containsKey(name)) {
+            throw new KourierException("No golden service is named " + name);
         }
         return Ids.t5(NAMESPACE, name);
     }
 
     /**
-     * The test key of a golden station.
+     * The test key of a golden service.
      *
-     * @param name the station's name
+     * @param name the service's name
      * @return the key, with its private half
      */
-    public static StationKey key(String name) {
-        return StationKey.testKeyFromSeed(station(name), 1, "golden kourier test key|" + name);
+    public static ServiceKey key(String name) {
+        return ServiceKey.testKeyFromSeed(service(name), 1, "golden kourier test key|" + name);
     }
 
     /**
-     * The names that the golden files use beyond the proposed terms: the stations and the turn
+     * The names that the golden files use beyond the proposed terms: the services and the turn
      * policy, by UUID.
      *
      * @return the names, by UUID
      */
     public static Map<UUID, String> names() {
         Map<UUID, String> names = new LinkedHashMap<>();
-        for (String name : STATIONS.keySet()) {
-            names.put(station(name), name);
+        for (String name : SERVICES.keySet()) {
+            names.put(service(name), name);
             names.put(key(name).keySemantic(), name + " key 1");
         }
         names.put(POLICY, "Kourier Evrete turn policy rules, version 0");
         return names;
     }
 
-    /** The grounds text of the golden language station's recommendation, before encryption. */
+    /** The grounds text of the golden language service's recommendation, before encryption. */
     public static final String GROUNDS = "The message asks the owner to confirm an agenda before Thursday.";
 
     /**
@@ -177,7 +177,7 @@ public final class GoldenKouriers {
     }
 
     /**
-     * The kourier in the middle of its first round: the launch commit and two station bundles
+     * The kourier in the middle of its first round: the launch commit and two service bundles
      * written side by side, not yet joined. It has two heads.
      *
      * @return three commits
@@ -187,16 +187,16 @@ public final class GoldenKouriers {
     }
 
     /**
-     * The settled kourier: launch, two station bundles, the close of round one, the curator's
+     * The settled kourier: launch, two service bundles, the close of round one, the curator's
      * ratification, and the close of round two with the disposition and the satisfied request.
      *
      * @return six commits, in canonical order
      */
     public static List<Commit> settled() {
-        UUID scoring = station("Golden scoring station");
-        UUID language = station("Golden language station");
-        UUID kernel = station("Golden kernel");
-        UUID curator = station("Golden curator");
+        UUID scoring = service("Golden scoring service");
+        UUID language = service("Golden language service");
+        UUID kernel = service("Golden kernel");
+        UUID curator = service("Golden curator");
         UUID choose = KourierTerm.CHOOSE_DISPOSITION.id();
         UUID selection = KourierTerm.CONCEPT_SELECTION.id();
         UUID noGround = KourierTerm.GROUND_NOT_APPLICABLE.id();
@@ -208,7 +208,7 @@ public final class GoldenKouriers {
 
         Commit launch = MailKourier.launch(message(), POLICY, 16L, key("Golden mail adapter"),
                 RegistryFile.read(registry(), UUID::equals).readersFor(TOPIC),
-                StationKey.testRandom("golden kourier content|" + message().messageIdentifier()));
+                ServiceKey.testRandom("golden kourier content|" + message().messageIdentifier()));
         UUID kourier = launch.kourier();
         UUID cipher = KourierTerm.AES_256_GCM_CIPHER.id();
         byte[] noGrounds = new byte[0];
@@ -221,16 +221,16 @@ public final class GoldenKouriers {
                 .semantic(MailKourier.scoreId(archiveRec, scoring, KourierTerm.CALIBRATED_PROBABILITY.id()),
                         KourierPattern.RECOMMENDATION_SCORE, archiveRec,
                         KourierTerm.CALIBRATED_PROBABILITY.id(), 0.41f, 0L)
-                .seal(key("Golden scoring station"));
+                .seal(key("Golden scoring service"));
 
         UUID replyRec = MailKourier.recommendationId(kourier, language, kourier, assertMove, choose, reply);
-        byte[] contentKey = MailKourier.contentKey(List.of(launch), key("Golden language station"));
+        byte[] contentKey = MailKourier.contentKey(List.of(launch), key("Golden language service"));
         Commit read = new CommitBuilder(kourier, language, MODULE, t0 + 1, List.of(launch))
                 .semantic(replyRec, KourierPattern.RECOMMENDATION, kourier,
                         assertMove, choose, selection, reply, noGround, cipher,
                         ContentCrypto.encryptText(contentKey, kourier, replyRec, GROUNDS),
                         List.of(launch.id()), List.of())
-                .seal(key("Golden language station"));
+                .seal(key("Golden language service"));
 
         List<Commit> bundles = KourierFile.order(List.of(launch, scored, read)).subList(1, 3);
         Commit roundOne = new CommitBuilder(kourier, kernel, MODULE, t0 + 2, bundles)
@@ -263,14 +263,14 @@ public final class GoldenKouriers {
     }
 
     /**
-     * The golden station registry: for each station its concept, its key and its capability with
+     * The golden service registry: for each service its concept, its key and its capability with
      * its kind,
      * written with one STAMP by the curator.
      *
      * @return the bytes of the registry file
      */
     public static byte[] registry() {
-        UUID author = station("Golden curator");
+        UUID author = service("Golden curator");
         long time = Instant.parse("2026-12-01T00:00:00Z").toEpochMilli();
         UUID stampId = Ids.stamp(Ids.ACTIVE_STATE, time, author, MODULE, Ids.DEVELOPMENT_PATH);
         List<TinkarMsg> messages = new ArrayList<>();
@@ -287,29 +287,29 @@ public final class GoldenKouriers {
         Set<UUID> curatorMoves = Set.of(KourierTerm.ASSERT_MOVE.id(), KourierTerm.CHALLENGE_MOVE.id(),
                 KourierTerm.CONCEDE_MOVE.id(), KourierTerm.RETRACT_MOVE.id());
         long priority = 0;
-        for (String name : STATIONS.keySet()) {
+        for (String name : SERVICES.keySet()) {
             priority++;
-            UUID station = station(name);
-            StationKey key = key(name);
+            UUID service = service(name);
+            ServiceKey key = key(name);
             messages.add(TinkarMsg.newBuilder().setConceptChronology(ConceptChronology.newBuilder()
-                    .setPublicId(Ids.pb(station))
+                    .setPublicId(Ids.pb(service))
                     .addConceptVersions(ConceptVersion.newBuilder()
                             .setStampChronologyPublicId(Ids.pb(stampId)))).build());
-            messages.add(semantic(stampId, key.keySemantic(), KourierPattern.STATION_KEY, station,
+            messages.add(semantic(stampId, key.keySemantic(), KourierPattern.SERVICE_KEY, service,
                     KourierTerm.ED25519_SIGNATURE.id(), key.publicKey(),
                     KourierTerm.X25519_KEY_AGREEMENT.id(), key.encryptionPublicKey(), List.of()));
-            Set<UUID> moves = switch (STATIONS.get(name)) {
-                case SCORING_STATION, LANGUAGE_STATION -> assertOnly;
-                case CURATOR_STATION -> curatorMoves;
+            Set<UUID> moves = switch (SERVICES.get(name)) {
+                case SCORING_SERVICE, LANGUAGE_SERVICE -> assertOnly;
+                case CURATOR_SERVICE -> curatorMoves;
                 default -> Set.of();
             };
             String folder = name.toLowerCase().replace(' ', '-');
-            messages.add(semantic(stampId, Ids.t5(station, "station-capability|" + TOPIC),
-                    KourierPattern.STATION_CAPABILITY, station,
-                    STATIONS.get(name).id(), TOPIC, moves, priority,
+            messages.add(semantic(stampId, Ids.t5(service, "service-capability|" + TOPIC),
+                    KourierPattern.SERVICE_CAPABILITY, service,
+                    SERVICES.get(name).id(), TOPIC, moves, priority,
                     "file:/var/kourier/" + folder + "/in",
-                    STATIONS.get(name) == KourierTerm.LANGUAGE_STATION
-                            || STATIONS.get(name) == KourierTerm.CURATOR_STATION,
+                    SERVICES.get(name) == KourierTerm.LANGUAGE_SERVICE
+                            || SERVICES.get(name) == KourierTerm.CURATOR_SERVICE,
                     "development latest"));
         }
         ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -356,8 +356,8 @@ public final class GoldenKouriers {
                     KourierDump.kourier(kourier.getValue(), names).getBytes(StandardCharsets.UTF_8));
         }
         byte[] registry = registry();
-        files.put("stations.registry.pb", registry);
-        files.put("stations.registry.dump.txt",
+        files.put("services.registry.pb", registry);
+        files.put("services.registry.dump.txt",
                 KourierDump.messages(registry, names).getBytes(StandardCharsets.UTF_8));
         return files;
     }

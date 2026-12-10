@@ -24,7 +24,7 @@ public final class KourierView {
      * @param patternId           the UUID of the semantic's pattern
      * @param referencedComponent the UUID of the component the semantic is on
      * @param commit              the STAMP UUID of the commit that wrote the version
-     * @param author              the station that wrote it
+     * @param author              the service that wrote it
      * @param time                the commit's time, in epoch milliseconds
      * @param fields              the version's field values, in pattern order
      */

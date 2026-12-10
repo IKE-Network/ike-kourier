@@ -16,8 +16,8 @@
     <description>
         The v0 kourier contract in code: how a kourier is written with the existing Tinkar
         protobuf messages, the canonical hash and signature of a commit, the proposed starter-set
-        patterns, the golden test kouriers, the stations, the file node, the transports, the
-        station runner and the node that runs them on one machine.
+        patterns, the golden test kouriers, the services, the file station, the transports, the
+        service runner and the station that runs them on one machine.
     </description>
 
     <properties>
@@ -46,7 +46,7 @@
             <version>2.0.3</version>
         </dependency>
 
-        <!-- JSON for the language station's requests to the model's API. -->
+        <!-- JSON for the language service's requests to the model's API. -->
         <dependency>
             <groupId>tools.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>

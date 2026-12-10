@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The fleet's list of nodes, the configuration given to them, and the operations that change
+ * The fleet's list of stations, the configuration given to them, and the operations that change
  * the fleet, all against stand-in programs.
  */
 class FleetOperationsTest {
@@ -32,7 +32,7 @@ class FleetOperationsTest {
 
     private StandIns standIns;
     private Fleet fleet;
-    private NodeClient client;
+    private StationClient client;
     private FleetMembers members;
     private FleetOperations operations;
     private Machine local;
@@ -44,7 +44,7 @@ class FleetOperationsTest {
         standIns = new StandIns(work);
         Path peers = Files.writeString(work.resolve("peers.conf"), "kec-studio.local\ngraphlet.local\n");
         fleet = new Fleet(peers, () -> "this-mac");
-        client = new NodeClient(standIns.access());
+        client = new StationClient(standIns.access());
         members = new FleetMembers(standIns.membersFile());
         operations = new FleetOperations(fleet, client, members);
         local = fleet.local();
@@ -52,136 +52,136 @@ class FleetOperationsTest {
         graphlet = fleet.find("graphlet.local").orElseThrow();
     }
 
-    private JsonNode received(Machine machine, String node) {
-        String text = standIns.received(machine, node);
-        assertTrue(text != null, "node " + node + " was given no configuration");
+    private JsonNode received(Machine machine, String station) {
+        String text = standIns.received(machine, station);
+        assertTrue(text != null, "station " + station + " was given no configuration");
         return JSON.readTree(text);
     }
 
     @Test
-    void theListOfNodesIsEmptyWithoutItsFileAndIsWrittenWithItsFolder() throws NodeException {
+    void theListOfStationsIsEmptyWithoutItsFileAndIsWrittenWithItsFolder() throws StationException {
         assertEquals(List.of(), members.read());
         assertFalse(Files.exists(standIns.membersFile().getParent()));
-        assertTrue(members.add(new NodeRef(studio, "alpha")));
-        assertFalse(members.add(new NodeRef(studio, "alpha")), "a node is listed once");
-        assertTrue(members.add(new NodeRef(local, "beta")));
+        assertTrue(members.add(new StationRef(studio, "alpha")));
+        assertFalse(members.add(new StationRef(studio, "alpha")), "a station is listed once");
+        assertTrue(members.add(new StationRef(local, "beta")));
         assertEquals(List.of("alpha", "beta"), new FleetMembers(standIns.membersFile()).read().stream()
-                .map(FleetMembers.Member::node).toList());
-        assertTrue(members.contains(new NodeRef(studio, "alpha")));
-        assertTrue(members.remove(new NodeRef(studio, "alpha")));
-        assertFalse(members.remove(new NodeRef(studio, "alpha")));
+                .map(FleetMembers.Member::station).toList());
+        assertTrue(members.contains(new StationRef(studio, "alpha")));
+        assertTrue(members.remove(new StationRef(studio, "alpha")));
+        assertFalse(members.remove(new StationRef(studio, "alpha")));
         assertEquals(1, members.read().size());
     }
 
     @Test
-    void aListOfNodesThatCannotBeReadIsAFailureNotAnEmptyFleet() throws IOException {
+    void aListOfStationsThatCannotBeReadIsAFailureNotAnEmptyFleet() throws IOException {
         Files.createDirectories(standIns.membersFile().getParent());
         Files.writeString(standIns.membersFile(), "{\"not\":\"a list\"}");
-        assertThrows(NodeException.class, members::read);
+        assertThrows(StationException.class, members::read);
         Files.writeString(standIns.membersFile(), "[{\"host\":\"kec-studio.local\"}]");
-        assertThrows(NodeException.class, members::read);
+        assertThrows(StationException.class, members::read);
     }
 
     @Test
-    void theTestFleetIsTwoNodesOnThisMacThatShareTheConfigurationAndRun() throws NodeException {
+    void theTestFleetIsTwoStationsOnThisMacThatShareTheConfigurationAndRun() throws StationException {
         standIns.software(local);
         FleetOperations.Outcome outcome = operations.createTestFleet();
         assertTrue(outcome.succeeded(), outcome.words());
 
         assertEquals(List.of("mail-adapter", "scoring"), standIns.roles(local, "test-1"));
         assertEquals(List.of("kernel", "curator"), standIns.roles(local, "test-2"));
-        assertEquals(List.of("test-1", "test-2"), members.read().stream().map(FleetMembers.Member::node).toList());
+        assertEquals(List.of("test-1", "test-2"), members.read().stream().map(FleetMembers.Member::station).toList());
         assertTrue(standIns.running(local, "test-1"));
         assertTrue(standIns.running(local, "test-2"));
 
         JsonNode given = received(local, "test-1");
         assertEquals(standIns.received(local, "test-1"), standIns.received(local, "test-2"));
-        assertEquals(2, given.get("nodes").size());
-        for (JsonNode card : given.get("nodes")) {
+        assertEquals(2, given.get("stations").size());
+        for (JsonNode card : given.get("stations")) {
             // This Mac is not in the peers file, so the others reach it by its .local name.
             assertEquals("this-mac.local", card.get("host").asString());
         }
 
-        // A second time reuses the nodes it made.
+        // A second time reuses the stations it made.
         assertTrue(operations.createTestFleet().succeeded());
         assertEquals(2, members.read().size());
     }
 
     @Test
-    void aNodeAddedOnAnotherMachineJoinsTheConfigurationOfEveryNode() throws NodeException {
+    void aStationAddedOnAnotherMachineJoinsTheConfigurationOfEveryStation() throws StationException {
         standIns.software(local);
         operations.createTestFleet();
         standIns.software(studio);
-        FleetOperations.Outcome added = operations.addNode(studio, "studio-1", Set.of(NodeRole.SCORING));
+        FleetOperations.Outcome added = operations.addStation(studio, "studio-1", Set.of(ServiceKind.SCORING));
         assertTrue(added.succeeded(), added.words());
         assertEquals(List.of("scoring"), standIns.roles(studio, "studio-1"));
         assertTrue(standIns.running(studio, "studio-1"));
 
         JsonNode atStudio = received(studio, "studio-1");
-        assertEquals(3, atStudio.get("nodes").size());
+        assertEquals(3, atStudio.get("stations").size());
         assertEquals(standIns.received(studio, "studio-1"), standIns.received(local, "test-1"));
-        JsonNode studioCard = atStudio.get("nodes").get(2);
-        assertEquals("studio-1", studioCard.get("node").asString());
+        JsonNode studioCard = atStudio.get("stations").get(2);
+        assertEquals("studio-1", studioCard.get("station").asString());
         assertEquals("kec-studio.local", studioCard.get("host").asString());
 
-        FleetOperations.Outcome twice = operations.addNode(studio, "studio-1", Set.of(NodeRole.KERNEL));
+        FleetOperations.Outcome twice = operations.addStation(studio, "studio-1", Set.of(ServiceKind.KERNEL));
         assertFalse(twice.succeeded());
-        assertTrue(twice.words().contains("already has a node called studio-1"), twice.words());
-        assertFalse(operations.addNode(studio, "Bad Name", Set.of(NodeRole.KERNEL)).succeeded());
-        assertFalse(operations.addNode(studio, "studio-2", Set.of()).succeeded());
+        assertTrue(twice.words().contains("already has a station called studio-1"), twice.words());
+        assertFalse(operations.addStation(studio, "Bad Name", Set.of(ServiceKind.KERNEL)).succeeded());
+        assertFalse(operations.addStation(studio, "studio-2", Set.of()).succeeded());
         assertFalse(standIns.exists(studio, "studio-2"));
     }
 
     @Test
     void aMachineThatCannotBeReachedIsLeftOutAndNamedAndTheOthersAreStillGivenTheConfiguration()
-            throws NodeException {
-        standIns.node(local, "here", false, NodeRole.KERNEL);
-        standIns.node(studio, "studio-1", false, NodeRole.SCORING);
-        standIns.node(graphlet, "graphlet-1", false, NodeRole.CURATOR);
-        members.add(new NodeRef(local, "here"));
-        members.add(new NodeRef(studio, "studio-1"));
-        members.add(new NodeRef(graphlet, "graphlet-1"));
+            throws StationException {
+        standIns.station(local, "here", false, ServiceKind.KERNEL);
+        standIns.station(studio, "studio-1", false, ServiceKind.SCORING);
+        standIns.station(graphlet, "graphlet-1", false, ServiceKind.CURATOR);
+        members.add(new StationRef(local, "here"));
+        members.add(new StationRef(studio, "studio-1"));
+        members.add(new StationRef(graphlet, "graphlet-1"));
         standIns.unreachable("graphlet.local", true);
 
         FleetConfigurator.Applied applied = new FleetConfigurator(fleet, client, members).apply();
         assertFalse(applied.complete());
-        assertEquals(2, applied.nodes());
+        assertEquals(2, applied.stations());
         assertEquals(2, applied.given().size());
         assertEquals(1, applied.skipped().size());
         assertTrue(applied.summary().contains("graphlet-1"), applied.summary());
 
         JsonNode document = received(studio, "studio-1");
-        assertEquals(2, document.get("nodes").size());
+        assertEquals(2, document.get("stations").size());
         assertEquals(applied.document(), standIns.received(local, "here"));
         assertNull(standIns.received(graphlet, "graphlet-1"));
-        for (JsonNode card : document.get("nodes")) {
+        for (JsonNode card : document.get("stations")) {
             assertFalse(card.get("host").asString().isEmpty());
-            assertFalse(card.get("node").asString().equals("graphlet-1"));
+            assertFalse(card.get("station").asString().equals("graphlet-1"));
         }
     }
 
     @Test
-    void takingANodeOutOfTheFleetKeepsItAndGivesTheRestTheirConfiguration() throws NodeException {
+    void takingAStationOutOfTheFleetKeepsItAndGivesTheRestTheirConfiguration() throws StationException {
         standIns.software(local);
         operations.createTestFleet();
-        NodeRef first = new NodeRef(local, "test-1");
+        StationRef first = new StationRef(local, "test-1");
         FleetOperations.Outcome left = operations.leave(first);
         assertTrue(left.succeeded(), left.words());
         assertTrue(standIns.exists(local, "test-1"));
-        assertEquals(1, received(local, "test-2").get("nodes").size());
+        assertEquals(1, received(local, "test-2").get("stations").size());
         assertFalse(operations.leave(first).succeeded());
 
         FleetOperations.Outcome joined = operations.join(first);
         assertTrue(joined.succeeded(), joined.words());
-        assertEquals(2, received(local, "test-2").get("nodes").size());
-        assertFalse(operations.join(new NodeRef(local, "nobody")).succeeded());
+        assertEquals(2, received(local, "test-2").get("stations").size());
+        assertFalse(operations.join(new StationRef(local, "nobody")).succeeded());
     }
 
     @Test
-    void updatingTheFleetReinstallsEveryMachineAndRestartsOnlyTheNodesThatWereRunning() throws NodeException {
-        standIns.node(local, "here", true, NodeRole.KERNEL);
-        standIns.node(local, "resting", false, NodeRole.CURATOR);
-        standIns.node(studio, "studio-1", true, NodeRole.SCORING);
+    void updatingTheFleetReinstallsEveryMachineAndRestartsOnlyTheStationsThatWereRunning() throws StationException {
+        standIns.station(local, "here", true, ServiceKind.KERNEL);
+        standIns.station(local, "resting", false, ServiceKind.CURATOR);
+        standIns.station(studio, "studio-1", true, ServiceKind.SCORING);
         standIns.installScript(local, false);
         standIns.installScript(studio, false);
         standIns.unreachable("graphlet.local", true);
@@ -190,17 +190,17 @@ class FleetOperationsTest {
 
         assertFalse(outcome.succeeded(), "graphlet.local could not be updated");
         assertTrue(outcome.words().contains("graphlet.local: not updated."), outcome.words());
-        assertTrue(outcome.words().contains("this-mac: the node software was reinstalled; restarted here."),
+        assertTrue(outcome.words().contains("this-mac: the station software was reinstalled; restarted here."),
                 outcome.words());
-        assertTrue(outcome.words().contains("kec-studio.local: the node software was reinstalled; restarted studio-1."),
+        assertTrue(outcome.words().contains("kec-studio.local: the station software was reinstalled; restarted studio-1."),
                 outcome.words());
         assertEquals(2, standIns.installLog().size());
-        assertTrue(printed.contains("kec-studio.local Installed the node"), printed.toString());
+        assertTrue(printed.contains("kec-studio.local Installed the station"), printed.toString());
 
-        List<String> log = standIns.nodeLog(local);
-        int stop = log.lastIndexOf("--node here stop");
-        assertTrue(stop >= 0 && stop < log.lastIndexOf("--node here start"), log.toString());
-        assertFalse(log.contains("--node resting stop") || log.contains("--node resting start"), log.toString());
+        List<String> log = standIns.stationLog(local);
+        int stop = log.lastIndexOf("--station here stop");
+        assertTrue(stop >= 0 && stop < log.lastIndexOf("--station here start"), log.toString());
+        assertFalse(log.contains("--station resting stop") || log.contains("--station resting start"), log.toString());
         assertTrue(standIns.running(local, "here"));
         assertFalse(standIns.running(local, "resting"));
         assertTrue(standIns.running(studio, "studio-1"));
@@ -208,33 +208,33 @@ class FleetOperationsTest {
         standIns.unreachable("graphlet.local", false);
         FleetOperations.Outcome again = operations.updateFleet(null);
         assertTrue(again.succeeded(), again.words());
-        assertTrue(again.words().contains("graphlet.local: has no node software"), again.words());
+        assertTrue(again.words().contains("graphlet.local: has no station software"), again.words());
     }
 
     @Test
     void aFailedInstallIsNamedAndTheOtherMachinesAreStillUpdated() {
-        standIns.node(local, "here", true, NodeRole.KERNEL);
-        standIns.node(studio, "studio-1", true, NodeRole.SCORING);
+        standIns.station(local, "here", true, ServiceKind.KERNEL);
+        standIns.station(studio, "studio-1", true, ServiceKind.SCORING);
         standIns.installScript(local, true);
         standIns.installScript(studio, false);
         FleetOperations.Outcome outcome = operations.updateFleet(null);
         assertFalse(outcome.succeeded());
         assertTrue(outcome.words().contains("this-mac: not updated; the install failed."), outcome.words());
         assertTrue(outcome.words().contains("restarted studio-1"), outcome.words());
-        assertFalse(standIns.nodeLog(local).contains("--node here stop"), "a node whose install failed keeps running");
+        assertFalse(standIns.stationLog(local).contains("--station here stop"), "a station whose install failed keeps running");
     }
 
     @Test
-    void removingARunningNodeStopsItDeletesItAndGivesTheRestTheirConfiguration() throws NodeException {
+    void removingARunningStationStopsItDeletesItAndGivesTheRestTheirConfiguration() throws StationException {
         standIns.software(local);
         operations.createTestFleet();
-        FleetOperations.Outcome removed = operations.removeNode(new NodeRef(local, "test-1"));
+        FleetOperations.Outcome removed = operations.removeStation(new StationRef(local, "test-1"));
         assertTrue(removed.succeeded(), removed.words());
         assertFalse(standIns.exists(local, "test-1"));
-        assertEquals(List.of("test-2"), members.read().stream().map(FleetMembers.Member::node).toList());
-        assertEquals(1, received(local, "test-2").get("nodes").size());
-        List<String> log = standIns.nodeLog(local);
-        int stop = log.indexOf("--node test-1 stop");
-        assertTrue(stop >= 0 && stop < log.indexOf("--node test-1 remove"), log.toString());
+        assertEquals(List.of("test-2"), members.read().stream().map(FleetMembers.Member::station).toList());
+        assertEquals(1, received(local, "test-2").get("stations").size());
+        List<String> log = standIns.stationLog(local);
+        int stop = log.indexOf("--station test-1 stop");
+        assertTrue(stop >= 0 && stop < log.indexOf("--station test-1 remove"), log.toString());
     }
 }

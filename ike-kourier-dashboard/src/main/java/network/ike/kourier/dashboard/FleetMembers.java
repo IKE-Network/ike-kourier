@@ -15,52 +15,52 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Which nodes the fleet has, kept by the dashboard in a file of its own: a JSON array of
- * {@code {"host": "<machine's host>", "node": "<name>"}}. A file that is missing is a fleet without
- * nodes. The file is written whole to a temporary file beside it and then moved into place, so a
+ * Which stations the fleet has, kept by the dashboard in a file of its own: a JSON array of
+ * {@code {"host": "<machine's host>", "station": "<name>"}}. A file that is missing is a fleet without
+ * stations. The file is written whole to a temporary file beside it and then moved into place, so a
  * reader never sees half of it.
  */
 public final class FleetMembers {
 
     /**
-     * One node of the fleet, as the file names it.
+     * One station of the fleet, as the file names it.
      *
-     * @param host the host of the node's machine, as the fleet's list of machines writes it
-     * @param node the node's name on that machine
+     * @param host the host of the station's machine, as the fleet's list of machines writes it
+     * @param station the station's name on that machine
      */
-    public record Member(String host, String node) {
+    public record Member(String host, String station) {
 
         /**
          * Checks that nothing is missing.
          *
-         * @param host the host of the node's machine
-         * @param node the node's name
+         * @param host the host of the station's machine
+         * @param station the station's name
          */
         public Member {
             Objects.requireNonNull(host, "host");
-            Objects.requireNonNull(node, "node");
+            Objects.requireNonNull(station, "station");
         }
 
         /**
-         * The member that a node of a machine is.
+         * The member that a station of a machine is.
          *
-         * @param node the node
+         * @param station the station
          * @return the member
          */
-        public static Member of(NodeRef node) {
-            return new Member(node.machine().host(), node.node());
+        public static Member of(StationRef station) {
+            return new Member(station.machine().host(), station.station());
         }
 
         /**
-         * Whether this member is a given node of a given machine, whatever the case of the host and
+         * Whether this member is a given station of a given machine, whatever the case of the host and
          * with or without {@code .local}.
          *
          * @param otherHost a machine's host
-         * @param otherNode a node's name
-         * @return whether they name the same node
+         * @param otherStation a station's name
+         * @return whether they name the same station
          */
-        public boolean is(String otherHost, String otherNode) {
-            return node.equals(otherNode) && Machine.plainName(host).equals(Machine.plainName(otherHost));
+        public boolean is(String otherHost, String otherStation) {
+            return station.equals(otherStation) && Machine.plainName(host).equals(Machine.plainName(otherHost));
         }
 
         /**
@@ -69,32 +69,32 @@ public final class FleetMembers {
          * @return such as "test-1 on kec-studio.local"
          */
         public String label() {
-            return node + " on " + host;
+            return station + " on " + host;
         }
     }
 
     private final Path file;
 
     /**
-     * Keeps the fleet's nodes in a file.
+     * Keeps the fleet's stations in a file.
      *
-     * @param file the file; it and its folder are created when a node is first added
+     * @param file the file; it and its folder are created when a station is first added
      */
     public FleetMembers(Path file) {
         this.file = Objects.requireNonNull(file, "file");
     }
 
     /**
-     * The file the fleet's nodes are kept in unless another is named.
+     * The file the fleet's stations are kept in unless another is named.
      *
      * @return {@code ~/.ike/kourier/fleet-members.json}
      */
     public static Path defaultFile() {
-        return Path.of(System.getProperty("user.home"), NodeHome.FOLDER, "fleet-members.json");
+        return Path.of(System.getProperty("user.home"), StationHome.FOLDER, "fleet-members.json");
     }
 
     /**
-     * The file the fleet's nodes are kept in.
+     * The file the fleet's stations are kept in.
      *
      * @return the file
      */
@@ -103,91 +103,91 @@ public final class FleetMembers {
     }
 
     /**
-     * The nodes of the fleet, in the order they were added.
+     * The stations of the fleet, in the order they were added.
      *
-     * @return the nodes, empty when the file is missing
-     * @throws NodeException if the file is there and cannot be read as a list of nodes
+     * @return the stations, empty when the file is missing
+     * @throws StationException if the file is there and cannot be read as a list of stations
      */
-    public synchronized List<Member> read() throws NodeException {
+    public synchronized List<Member> read() throws StationException {
         String text;
         try {
             text = Files.readString(file, StandardCharsets.UTF_8);
         } catch (NoSuchFileException e) {
             return List.of();
         } catch (IOException e) {
-            throw new NodeException(NodeException.Kind.FAILED,
-                    "The list of the fleet's nodes cannot be read: " + file + " (" + e.getMessage() + ").");
+            throw new StationException(StationException.Kind.FAILED,
+                    "The list of the fleet's stations cannot be read: " + file + " (" + e.getMessage() + ").");
         }
-        JsonNode root = Json.parse(text, "the list of the fleet's nodes in " + file);
+        JsonNode root = Json.parse(text, "the list of the fleet's stations in " + file);
         if (!root.isArray()) {
-            throw new NodeException(NodeException.Kind.UNREADABLE,
-                    "Could not read the list of the fleet's nodes in " + file + ": it is not a JSON array.");
+            throw new StationException(StationException.Kind.UNREADABLE,
+                    "Could not read the list of the fleet's stations in " + file + ": it is not a JSON array.");
         }
         List<Member> members = new ArrayList<>();
         for (JsonNode one : root) {
             String host = one.isObject() ? Json.text(one, "host") : null;
-            String node = one.isObject() ? Json.text(one, "node") : null;
-            if (host == null || host.isBlank() || node == null || node.isBlank()) {
-                throw new NodeException(NodeException.Kind.UNREADABLE, "Could not read the list of the fleet's"
-                        + " nodes in " + file + ": every entry needs a host and a node.");
+            String station = one.isObject() ? Json.text(one, "station") : null;
+            if (host == null || host.isBlank() || station == null || station.isBlank()) {
+                throw new StationException(StationException.Kind.UNREADABLE, "Could not read the list of the fleet's"
+                        + " stations in " + file + ": every entry needs a host and a station.");
             }
-            if (members.stream().noneMatch(member -> member.is(host, node))) {
-                members.add(new Member(host, node));
+            if (members.stream().noneMatch(member -> member.is(host, station))) {
+                members.add(new Member(host, station));
             }
         }
         return List.copyOf(members);
     }
 
     /**
-     * Whether a node is in the fleet.
+     * Whether a station is in the fleet.
      *
-     * @param node the node
+     * @param station the station
      * @return whether the file lists it
-     * @throws NodeException if the file is there and cannot be read
+     * @throws StationException if the file is there and cannot be read
      */
-    public boolean contains(NodeRef node) throws NodeException {
-        return read().stream().anyMatch(member -> member.is(node.machine().host(), node.node()));
+    public boolean contains(StationRef station) throws StationException {
+        return read().stream().anyMatch(member -> member.is(station.machine().host(), station.station()));
     }
 
     /**
-     * Adds a node to the fleet.
+     * Adds a station to the fleet.
      *
-     * @param node the node
+     * @param station the station
      * @return whether it was added; false when it was in the fleet already
-     * @throws NodeException if the file cannot be read or written
+     * @throws StationException if the file cannot be read or written
      */
-    public synchronized boolean add(NodeRef node) throws NodeException {
+    public synchronized boolean add(StationRef station) throws StationException {
         List<Member> members = new ArrayList<>(read());
-        if (members.stream().anyMatch(member -> member.is(node.machine().host(), node.node()))) {
+        if (members.stream().anyMatch(member -> member.is(station.machine().host(), station.station()))) {
             return false;
         }
-        members.add(Member.of(node));
+        members.add(Member.of(station));
         write(members);
         return true;
     }
 
     /**
-     * Takes a node out of the fleet.
+     * Takes a station out of the fleet.
      *
-     * @param node the node
+     * @param station the station
      * @return whether it was taken out; false when it was not in the fleet
-     * @throws NodeException if the file cannot be read or written
+     * @throws StationException if the file cannot be read or written
      */
-    public synchronized boolean remove(NodeRef node) throws NodeException {
+    public synchronized boolean remove(StationRef station) throws StationException {
         List<Member> members = new ArrayList<>(read());
-        if (!members.removeIf(member -> member.is(node.machine().host(), node.node()))) {
+        if (!members.removeIf(member -> member.is(station.machine().host(), station.station()))) {
             return false;
         }
         write(members);
         return true;
     }
 
-    private void write(List<Member> members) throws NodeException {
+    private void write(List<Member> members) throws StationException {
         ArrayNode array = Json.array();
         for (Member member : members) {
             ObjectNode one = array.addObject();
             one.put("host", member.host());
-            one.put("node", member.node());
+            one.put("station", member.station());
         }
         Path folder = file.toAbsolutePath().getParent();
         Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
@@ -196,8 +196,8 @@ public final class FleetMembers {
             Files.writeString(temporary, Json.write(array) + "\n", StandardCharsets.UTF_8);
             Files.move(temporary, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
-            throw new NodeException(NodeException.Kind.FAILED,
-                    "The list of the fleet's nodes cannot be written: " + file + " (" + e.getMessage() + ").");
+            throw new StationException(StationException.Kind.FAILED,
+                    "The list of the fleet's stations cannot be written: " + file + " (" + e.getMessage() + ").");
         }
     }
 }

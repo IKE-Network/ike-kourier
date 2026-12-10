@@ -1,7 +1,7 @@
 package network.ike.kourier.dashboard;
 
 /**
- * What the dashboard knows of one machine and the node software on it.
+ * What the dashboard knows of one machine and the station software on it.
  */
 public enum MachineState {
 
@@ -9,11 +9,11 @@ public enum MachineState {
     CHECKING("Checking"),
     /** The machine does not answer. */
     UNREACHABLE("Unreachable"),
-    /** The machine answers and has no node software. */
+    /** The machine answers and has no station software. */
     NOT_INSTALLED("Not installed"),
-    /** The node software is installed and listed the machine's nodes. */
+    /** The station software is installed and listed the machine's stations. */
     INSTALLED("Installed"),
-    /** The node software is installed and its nodes could not be read. */
+    /** The station software is installed and its stations could not be read. */
     FAILED("Not answering");
 
     private final String words;
@@ -32,7 +32,7 @@ public enum MachineState {
     }
 
     /**
-     * Whether the node software is on the machine, as far as is known: it answered, or it is there
+     * Whether the station software is on the machine, as far as is known: it answered, or it is there
      * and failed to.
      *
      * @return whether an install would be a reinstall

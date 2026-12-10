@@ -14,38 +14,38 @@ import java.util.List;
  * The stand-ins the tests run in place of the real programs, all shell scripts inside one
  * temporary folder: an {@code ssh} that records its arguments and then runs its last argument as a
  * shell command with {@code HOME} set to a folder of its own for the host, passing its standard
- * input on, so no host is ever reached; a node command that keeps a small state for each node in
+ * input on, so no host is ever reached; a station command that keeps a small state for each station in
  * files beside it (the roles it was created with, whether it is running, and exactly what
  * {@code apply-fleet} last read from its standard input); and an install script. Nothing of the
  * real {@code ~/.ike}, {@code ~/.ssh} or {@code ~/Library} is named or touched.
  */
 final class StandIns {
 
-    /** A kourier of every stand-in node. */
+    /** A kourier of every stand-in station. */
     static final String KOURIER = "0b6f4c1e-58a1-4d0c-9a51-3f1f0e7c2a11";
 
-    /** What a stand-in node answers to {@code launch-test}. */
+    /** What a stand-in station answers to {@code launch-test}. */
     static final String LAUNCHED = "22222222-2222-3333-4444-555555555555";
 
     static final String RUNNING = """
-            {"machine":"Komet-MacBook-0FB8","node":"test-2","version":"1-SNAPSHOT",
-             "home":"/Users/x/.ike/kourier/nodes/test-2",
+            {"machine":"Komet-MacBook-0FB8","station":"test-2","version":"1-SNAPSHOT",
+             "home":"/Users/x/.ike/kourier/stations/test-2",
              "initialised":true,"agentInstalled":true,"running":true,"pid":4711,
              "startedAt":"2026-12-10T18:00:00Z","lastPassAt":"2026-12-10T18:05:10Z",
-             "lastPassFailures":["mail station: mailbox not reachable"],
+             "lastPassFailures":["mail service: mailbox not reachable"],
              "kouriers":3,"outstanding":1,"atRest":2,"setAside":0,"deadLetters":0,"inFleet":true,
-             "stations":[{"station":"7c9e6679-7425-40de-944b-e07fc1f90ae7","name":"Kernel","kind":"Kernel station"}],
+             "services":[{"service":"7c9e6679-7425-40de-944b-e07fc1f90ae7","name":"Kernel","kind":"Kernel service"}],
              "somethingNew":{"deep":[1,2,3]}}
             """;
 
     static final String STOPPED = """
-            {"machine":"Komet-MacBook-0FB8","node":"test-1","version":"1-SNAPSHOT",
-             "home":"/Users/x/.ike/kourier/nodes/test-1",
+            {"machine":"Komet-MacBook-0FB8","station":"test-1","version":"1-SNAPSHOT",
+             "home":"/Users/x/.ike/kourier/stations/test-1",
              "initialised":true,"agentInstalled":true,"running":false,"pid":null,"startedAt":null,
              "lastPassAt":null,"lastPassFailures":[],"kouriers":3,"outstanding":1,"atRest":2,
              "setAside":0,"deadLetters":0,"inFleet":false,
-             "stations":[{"station":"1c9e6679-7425-40de-944b-e07fc1f90ae7","name":"Mail adapter","kind":"Mail adapter station"},
-                         {"station":"2c9e6679-7425-40de-944b-e07fc1f90ae7","name":"Scoring","kind":"Scoring station"}]}
+             "services":[{"service":"1c9e6679-7425-40de-944b-e07fc1f90ae7","name":"Mail adapter","kind":"Mail adapter service"},
+                         {"service":"2c9e6679-7425-40de-944b-e07fc1f90ae7","name":"Scoring","kind":"Scoring service"}]}
             """;
 
     static final String KOURIERS = """
@@ -57,29 +57,29 @@ final class StandIns {
               "lastChange":"2026-12-09T08:00:00Z","unknownField":true}]
             """;
 
-    private static final String NODE = """
+    private static final String STATION = """
             #!/bin/sh
             here=$(dirname "$0")
-            printf '%s\\n' "$*" >> "$here/node.log"
+            printf '%s\\n' "$*" >> "$here/station.log"
             if [ -f "$here/hang" ]; then
               exec sleep 30
             fi
-            if [ "$1" = "--node" ]; then
-              node=$2
+            if [ "$1" = "--station" ]; then
+              station=$2
               command=$3
               shift 3
             else
-              node=""
+              station=""
               command=$1
               shift
             fi
-            if [ -f "$here/fail-$command" ] || [ -f "$here/fail-$node-$command" ]; then
+            if [ -f "$here/fail-$command" ] || [ -f "$here/fail-$station-$command" ]; then
               echo "noise before the failure" >&2
-              echo "stand-in node: $command refused" >&2
+              echo "stand-in station: $command refused" >&2
               exit 3
             fi
             machine=$(cat "$here/machine" 2>/dev/null || echo stand-in)
-            folder="$here/nodes/$node"
+            folder="$here/stations/$station"
             label() {
               case "$1" in
                 mail-adapter) echo "Mail adapter" ;;
@@ -90,16 +90,16 @@ final class StandIns {
               esac
             }
             status_of() {
-              d="$here/nodes/$1"
+              d="$here/stations/$1"
               if [ -f "$d/status.json" ]; then
                 cat "$d/status.json"
                 return
               fi
-              stations=""
+              services=""
               for role in $(cat "$d/roles"); do
                 name=$(label "$role")
-                one=$(printf '{"station":"%s-%s","name":"%s","kind":"%s station"}' "$1" "$role" "$name" "$name")
-                stations="$stations${stations:+,}$one"
+                one=$(printf '{"service":"%s-%s","name":"%s","kind":"%s service"}' "$1" "$role" "$name" "$name")
+                services="$services${services:+,}$one"
               done
               if [ -f "$d/running" ]; then
                 run='"running":true,"pid":4711,"startedAt":"2026-12-10T18:00:00Z","lastPassAt":"2026-12-10T18:05:10Z","lastPassFailures":[]'
@@ -107,19 +107,19 @@ final class StandIns {
                 run='"running":false,"pid":null,"startedAt":null,"lastPassAt":null,"lastPassFailures":[]'
               fi
               if [ -f "$d/fleet-in.json" ]; then fleet=true; else fleet=false; fi
-              printf '{"machine":"%s","node":"%s","version":"1-SNAPSHOT","home":"/Users/x/.ike/kourier/nodes/%s","initialised":true,"agentInstalled":true,%s,"kouriers":3,"outstanding":1,"atRest":2,"setAside":0,"deadLetters":0,"inFleet":%s,"stations":[%s]}' \\
-                "$machine" "$1" "$1" "$run" "$fleet" "$stations"
+              printf '{"machine":"%s","station":"%s","version":"1-SNAPSHOT","home":"/Users/x/.ike/kourier/stations/%s","initialised":true,"agentInstalled":true,%s,"kouriers":3,"outstanding":1,"atRest":2,"setAside":0,"deadLetters":0,"inFleet":%s,"services":[%s]}' \\
+                "$machine" "$1" "$1" "$run" "$fleet" "$services"
             }
-            if [ -z "$node" ]; then
+            if [ -z "$station" ]; then
               case "$command" in
-                nodes)
-                  if [ -f "$here/nodes.json" ]; then
-                    cat "$here/nodes.json"
+                stations)
+                  if [ -f "$here/stations.json" ]; then
+                    cat "$here/stations.json"
                     exit 0
                   fi
                   printf '['
                   separator=""
-                  for d in "$here"/nodes/*/; do
+                  for d in "$here"/stations/*/; do
                     [ -d "$d" ] || continue
                     printf '%s' "$separator"
                     status_of "$(basename "$d")"
@@ -127,7 +127,7 @@ final class StandIns {
                   done
                   printf ']\\n'
                   ;;
-                *) echo "stand-in node: unknown command $command" >&2; exit 64 ;;
+                *) echo "stand-in station: unknown command $command" >&2; exit 64 ;;
               esac
               exit 0
             fi
@@ -135,21 +135,21 @@ final class StandIns {
               create)
                 if [ ! -d "$folder" ]; then
                   if [ $# -eq 0 ]; then
-                    echo "stand-in node: create needs a role" >&2
+                    echo "stand-in station: create needs a role" >&2
                     exit 64
                   fi
                   mkdir -p "$folder"
                   printf '%s\\n' "$@" > "$folder/roles"
                 fi
-                echo "Node $node of $machine has the stations $(echo $(cat "$folder/roles"))."
+                echo "Station $station of $machine has the services $(echo $(cat "$folder/roles"))."
                 exit 0
                 ;;
               status)
                 if [ -d "$folder" ]; then
-                  status_of "$node"
+                  status_of "$station"
                   echo
                 else
-                  printf '{"machine":"%s","node":"%s","version":"1-SNAPSHOT","initialised":false}\\n' "$machine" "$node"
+                  printf '{"machine":"%s","station":"%s","version":"1-SNAPSHOT","initialised":false}\\n' "$machine" "$station"
                 fi
                 exit 0
                 ;;
@@ -165,49 +165,49 @@ final class StandIns {
                 ;;
             esac
             if [ ! -d "$folder" ]; then
-              echo "This machine has no node called $node." >&2
+              echo "This machine has no station called $station." >&2
               exit 1
             fi
             case "$command" in
               show) cat "$here/chain-$1.txt" ;;
               card)
-                stations=""
+                services=""
                 for role in $(cat "$folder/roles"); do
-                  one=$(printf '{"role":"%s","station":"%s-%s","keys":[]}' "$role" "$node" "$role")
-                  stations="$stations${stations:+,}$one"
+                  one=$(printf '{"role":"%s","service":"%s-%s","keys":[]}' "$role" "$station" "$role")
+                  services="$services${services:+,}$one"
                 done
-                printf '{"host":"","machine":"%s","node":"%s","deliveryFolder":"/stand-in/%s/%s/deliveries","stations":[%s]}\\n' \\
-                  "$machine" "$node" "$machine" "$node" "$stations"
+                printf '{"host":"","machine":"%s","station":"%s","deliveryFolder":"/stand-in/%s/%s/deliveries","services":[%s]}\\n' \\
+                  "$machine" "$station" "$machine" "$station" "$services"
                 ;;
               apply-fleet)
                 cat > "$folder/fleet-in.json"
-                echo "Node $node has the configuration of a fleet."
+                echo "Station $station has the configuration of a fleet."
                 ;;
               start)
                 : > "$folder/running"
-                echo "Node $node is started."
+                echo "Station $station is started."
                 ;;
               stop)
                 rm -f "$folder/running"
-                echo "Node $node is stopped."
+                echo "Station $station is stopped."
                 ;;
               launch-test)
                 if grep -qx mail-adapter "$folder/roles"; then
                   echo "22222222-2222-3333-4444-555555555555"
                 else
-                  echo "Node $node has no mail adapter station, so it cannot launch a test agent." >&2
+                  echo "Station $station has no mail adapter service, so it cannot launch a test agent." >&2
                   exit 1
                 fi
                 ;;
               remove)
                 if [ -f "$folder/running" ]; then
-                  echo "Node $node is running. Stop it before removing it." >&2
+                  echo "Station $station is running. Stop it before removing it." >&2
                   exit 1
                 fi
                 rm -rf "$folder"
-                echo "Node $node is removed, with its keys and its kouriers."
+                echo "Station $station is removed, with its keys and its kouriers."
                 ;;
-              *) echo "stand-in node: unknown command $command" >&2; exit 64 ;;
+              *) echo "stand-in station: unknown command $command" >&2; exit 64 ;;
             esac
             """;
 
@@ -255,33 +255,33 @@ final class StandIns {
     }
 
     /** How the client reaches the stand-ins, with the given time limit for a command. */
-    NodeAccess access(Duration commandTimeout) {
-        return new NodeAccess(bin.resolve("ssh"), root.resolve("keys").resolve("id_ed25519_fleet"),
-                nodeFolder(new Machine("this-mac", true)).resolve("kourier"),
-                root.resolve("local-source").resolve("install-node.sh"), NodeAccess.INSTALL_SCRIPT,
+    StationAccess access(Duration commandTimeout) {
+        return new StationAccess(bin.resolve("ssh"), root.resolve("keys").resolve("id_ed25519_fleet"),
+                stationFolder(new Machine("this-mac", true)).resolve("kourier"),
+                root.resolve("local-source").resolve("install-station.sh"), StationAccess.INSTALL_SCRIPT,
                 commandTimeout, Duration.ofSeconds(20));
     }
 
-    NodeAccess access() {
+    StationAccess access() {
         return access(Duration.ofSeconds(10));
     }
 
-    /** The file a test keeps the fleet's nodes in; never the real one. */
+    /** The file a test keeps the fleet's stations in; never the real one. */
     Path membersFile() {
         return root.resolve("dashboard").resolve("fleet-members.json");
     }
 
-    /** The folder the node command of a machine is in, whether or not the software is installed there. */
-    Path nodeFolder(Machine machine) {
+    /** The folder the station command of a machine is in, whether or not the software is installed there. */
+    Path stationFolder(Machine machine) {
         return machine.local()
-                ? root.resolve("local-home").resolve(NodeHome.FOLDER).resolve("bin")
-                : root.resolve("homes").resolve(machine.host()).resolve(NodeHome.FOLDER).resolve("bin");
+                ? root.resolve("local-home").resolve(StationHome.FOLDER).resolve("bin")
+                : root.resolve("homes").resolve(machine.host()).resolve(StationHome.FOLDER).resolve("bin");
     }
 
-    /** Installs the stand-in node software on a machine, with no node; harmless when it is there. */
+    /** Installs the stand-in station software on a machine, with no station; harmless when it is there. */
     void software(Machine machine) {
         try {
-            Path folder = Files.createDirectories(nodeFolder(machine));
+            Path folder = Files.createDirectories(stationFolder(machine));
             if (Files.exists(folder.resolve("kourier"))) {
                 return;
             }
@@ -292,19 +292,19 @@ final class StandIns {
     }
 
     private static void prepare(Path folder, Machine machine) throws IOException {
-        script(folder.resolve("kourier"), NODE);
+        script(folder.resolve("kourier"), STATION);
         Files.writeString(folder.resolve("machine"), Machine.plainName(machine.host()) + "\n");
         Files.writeString(folder.resolve("kouriers.json"), KOURIERS);
         Files.writeString(folder.resolve("chain-" + KOURIER + ".txt"), "commit 1\ncommit 2\n");
     }
 
-    /** Puts a node on a machine, installing the stand-in software there when it is missing. */
-    void node(Machine machine, String name, boolean running, NodeRole... roles) {
+    /** Puts a station on a machine, installing the stand-in software there when it is missing. */
+    void station(Machine machine, String name, boolean running, ServiceKind... roles) {
         software(machine);
         try {
-            Path folder = Files.createDirectories(nodeState(machine, name));
+            Path folder = Files.createDirectories(stationState(machine, name));
             List<String> words = new ArrayList<>();
-            for (NodeRole role : roles) {
+            for (ServiceKind role : roles) {
                 words.add(role.word());
             }
             Files.writeString(folder.resolve("roles"), String.join("\n", words) + "\n");
@@ -314,29 +314,29 @@ final class StandIns {
         }
     }
 
-    /** The folder a stand-in node keeps its state in. */
-    Path nodeState(Machine machine, String name) {
-        return nodeFolder(machine).resolve("nodes").resolve(name);
+    /** The folder a stand-in station keeps its state in. */
+    Path stationState(Machine machine, String name) {
+        return stationFolder(machine).resolve("stations").resolve(name);
     }
 
-    /** Whether a machine has a node of a name. */
+    /** Whether a machine has a station of a name. */
     boolean exists(Machine machine, String name) {
-        return Files.isDirectory(nodeState(machine, name));
+        return Files.isDirectory(stationState(machine, name));
     }
 
-    /** Whether a stand-in node is running. */
+    /** Whether a stand-in station is running. */
     boolean running(Machine machine, String name) {
-        return Files.exists(nodeState(machine, name).resolve("running"));
+        return Files.exists(stationState(machine, name).resolve("running"));
     }
 
-    /** The roles a stand-in node was created with. */
+    /** The roles a stand-in station was created with. */
     List<String> roles(Machine machine, String name) {
-        return log(nodeState(machine, name).resolve("roles"));
+        return log(stationState(machine, name).resolve("roles"));
     }
 
-    /** Exactly what a node's {@code apply-fleet} last read from its standard input; null when it never ran. */
+    /** Exactly what a station's {@code apply-fleet} last read from its standard input; null when it never ran. */
     String received(Machine machine, String name) {
-        Path file = nodeState(machine, name).resolve("fleet-in.json");
+        Path file = stationState(machine, name).resolve("fleet-in.json");
         try {
             return Files.exists(file) ? Files.readString(file, StandardCharsets.UTF_8) : null;
         } catch (IOException e) {
@@ -344,11 +344,11 @@ final class StandIns {
         }
     }
 
-    /** Writes a file beside a machine's node command: an answer, or a marker such as {@code hang}. */
+    /** Writes a file beside a machine's station command: an answer, or a marker such as {@code hang}. */
     void beside(Machine machine, String name, String content) {
         try {
-            Files.createDirectories(nodeFolder(machine));
-            Files.writeString(nodeFolder(machine).resolve(name), content);
+            Files.createDirectories(stationFolder(machine));
+            Files.writeString(stationFolder(machine).resolve(name), content);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -356,7 +356,7 @@ final class StandIns {
 
     void removeBeside(Machine machine, String name) {
         try {
-            Files.deleteIfExists(nodeFolder(machine).resolve(name));
+            Files.deleteIfExists(stationFolder(machine).resolve(name));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -385,27 +385,27 @@ final class StandIns {
     }
 
     /**
-     * Writes a machine's install script: it prints three lines, then installs the stand-in node
-     * software with no node, or fails when asked to.
+     * Writes a machine's install script: it prints three lines, then installs the stand-in station
+     * software with no station, or fails when asked to.
      */
     void installScript(Machine machine, boolean fails) {
         Path script = machine.local()
                 ? access().installScript()
-                : root.resolve("homes").resolve(machine.host()).resolve(NodeAccess.INSTALL_SCRIPT);
+                : root.resolve("homes").resolve(machine.host()).resolve(StationAccess.INSTALL_SCRIPT);
         Path prepared = root.resolve("prepared-" + machine.host());
-        Path folder = nodeFolder(machine);
+        Path folder = stationFolder(machine);
         try {
             Files.createDirectories(script.getParent());
             Files.createDirectories(prepared);
             prepare(prepared, machine);
             String body = "#!/bin/sh\n"
                     + "echo \"$0\" >> '" + root.resolve("install.log") + "'\n"
-                    + "echo 'Building the node'\n"
+                    + "echo 'Building the station'\n"
                     + "echo 'a warning from the build' >&2\n"
                     + (fails
                     ? "echo 'stand-in install: the build failed' >&2\nexit 1\n"
                     : "mkdir -p '" + folder + "'\ncp -p '" + prepared + "'/* '" + folder + "'/\n"
-                    + "echo 'Installed the node'\n");
+                    + "echo 'Installed the station'\n");
             // Not executable: the dashboard runs it with /bin/sh.
             Files.writeString(script, body);
         } catch (IOException e) {
@@ -427,9 +427,9 @@ final class StandIns {
         return log(bin.resolve("ssh.log"));
     }
 
-    /** The command lines a machine's stand-in node was given. */
-    List<String> nodeLog(Machine machine) {
-        return log(nodeFolder(machine).resolve("node.log"));
+    /** The command lines a machine's stand-in station was given. */
+    List<String> stationLog(Machine machine) {
+        return log(stationFolder(machine).resolve("station.log"));
     }
 
     /** The install scripts that were run, by their paths. */

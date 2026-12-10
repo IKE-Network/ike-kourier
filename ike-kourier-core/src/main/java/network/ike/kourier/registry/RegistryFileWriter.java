@@ -10,9 +10,9 @@ import network.ike.kourier.CommitBuilder;
 import network.ike.kourier.Ids;
 import network.ike.kourier.KourierException;
 import network.ike.kourier.KourierPattern;
-import network.ike.kourier.StationKey;
+import network.ike.kourier.ServiceKey;
 import network.ike.kourier.api.KourierTransport;
-import network.ike.kourier.keys.StationKeyPublication;
+import network.ike.kourier.keys.ServiceKeyPublication;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -28,8 +28,8 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Writes registry files: for each station its concept, a Station key semantic for each key in
- * its history, and a Station capability semantic for each topic it is declared to handle, all
+ * Writes registry files: for each service its concept, a Service key semantic for each key in
+ * its history, and a Service capability semantic for each topic it is declared to handle, all
  * with one STAMP.
  *
  * <p>Only public keys are written. A file is written to a temporary name beside its final name
@@ -43,64 +43,64 @@ public final class RegistryFileWriter {
 
     /**
      * The messages of a registry file. The STAMP comes first, active, in the Kourier module, on
-     * the development path. Then, for each station in the order its first declaration appears:
-     * the station concept, its Station key semantics oldest first, each naming the key before
-     * it as the one it replaces, and its Station capability semantics in declaration order. A
-     * station with a key history and no declaration follows the declared stations, with its
-     * concept and keys: the node trusts its seals and gives it no kouriers.
+     * the development path. Then, for each service in the order its first declaration appears:
+     * the service concept, its Service key semantics oldest first, each naming the key before
+     * it as the one it replaces, and its Service capability semantics in declaration order. A
+     * service with a key history and no declaration follows the declared services, with its
+     * concept and keys: the station trusts its seals and gives it no kouriers.
      *
-     * @param declarations what each station handles
-     * @param keyHistories each station's keys, oldest first, by station concept UUID
+     * @param declarations what each service handles
+     * @param keyHistories each service's keys, oldest first, by service concept UUID
      * @param author       the concept UUID of who publishes the registry, such as the curator
-     *                     station
+     *                     service
      * @param time         the publication time in epoch milliseconds
-     * @return the messages, in file order; empty when there is no station
-     * @throws KourierException if a declared station has no key history, a history is empty or
-     *                          holds another station's key, or a station is declared twice for
+     * @return the messages, in file order; empty when there is no service
+     * @throws KourierException if a declared service has no key history, a history is empty or
+     *                          holds another service's key, or a service is declared twice for
      *                          one topic
      */
-    public static List<TinkarMsg> messages(List<StationDeclaration> declarations,
-                                           Map<UUID, List<StationKey>> keyHistories, UUID author, long time) {
-        Map<UUID, List<StationDeclaration>> byStation = new LinkedHashMap<>();
-        for (StationDeclaration declaration : declarations) {
-            List<StationDeclaration> ofStation = byStation.computeIfAbsent(declaration.station(),
+    public static List<TinkarMsg> messages(List<ServiceDeclaration> declarations,
+                                           Map<UUID, List<ServiceKey>> keyHistories, UUID author, long time) {
+        Map<UUID, List<ServiceDeclaration>> byService = new LinkedHashMap<>();
+        for (ServiceDeclaration declaration : declarations) {
+            List<ServiceDeclaration> ofService = byService.computeIfAbsent(declaration.service(),
                     key -> new ArrayList<>());
-            for (StationDeclaration earlier : ofStation) {
+            for (ServiceDeclaration earlier : ofService) {
                 if (earlier.handledTopic().equals(declaration.handledTopic())) {
-                    throw new KourierException("Station " + declaration.station() + " is declared twice for topic "
+                    throw new KourierException("Service " + declaration.service() + " is declared twice for topic "
                             + declaration.handledTopic() + ".");
                 }
             }
-            ofStation.add(declaration);
+            ofService.add(declaration);
         }
-        for (UUID station : keyHistories.keySet()) {
-            byStation.computeIfAbsent(station, key -> new ArrayList<>());
+        for (UUID service : keyHistories.keySet()) {
+            byService.computeIfAbsent(service, key -> new ArrayList<>());
         }
         List<TinkarMsg> messages = new ArrayList<>();
-        for (Map.Entry<UUID, List<StationDeclaration>> entry : byStation.entrySet()) {
-            UUID station = entry.getKey();
-            List<StationKey> history = keyHistories.get(station);
+        for (Map.Entry<UUID, List<ServiceDeclaration>> entry : byService.entrySet()) {
+            UUID service = entry.getKey();
+            List<ServiceKey> history = keyHistories.get(service);
             if (history == null || history.isEmpty()) {
-                throw new KourierException("Station " + station + " is declared with no key.");
+                throw new KourierException("Service " + service + " is declared with no key.");
             }
-            for (StationKey key : history) {
-                if (!key.station().equals(station)) {
-                    throw new KourierException("The key history of station " + station + " holds key "
-                            + key.keySemantic() + " of station " + key.station() + ".");
+            for (ServiceKey key : history) {
+                if (!key.service().equals(service)) {
+                    throw new KourierException("The key history of service " + service + " holds key "
+                            + key.keySemantic() + " of service " + key.service() + ".");
                 }
             }
-            List<TinkarMsg> published = StationKeyPublication.messages(history, author, time);
+            List<TinkarMsg> published = ServiceKeyPublication.messages(history, author, time);
             TinkarMsg stamp = published.getFirst();
             if (messages.isEmpty()) {
                 messages.add(stamp);
             }
             PublicId stampId = stamp.getStampChronology().getPublicId();
             messages.add(TinkarMsg.newBuilder().setConceptChronology(ConceptChronology.newBuilder()
-                    .setPublicId(Ids.pb(station))
+                    .setPublicId(Ids.pb(service))
                     .addConceptVersions(ConceptVersion.newBuilder()
                             .setStampChronologyPublicId(stampId))).build());
             messages.addAll(published.subList(1, published.size()));
-            for (StationDeclaration declaration : entry.getValue()) {
+            for (ServiceDeclaration declaration : entry.getValue()) {
                 messages.add(capability(stampId, declaration));
             }
         }
@@ -110,16 +110,16 @@ public final class RegistryFileWriter {
     /**
      * The bytes of a registry file: the {@link #messages messages}, each length-delimited.
      *
-     * @param declarations what each station handles
-     * @param keyHistories each station's keys, oldest first, by station concept UUID
+     * @param declarations what each service handles
+     * @param keyHistories each service's keys, oldest first, by service concept UUID
      * @param author       the concept UUID of who publishes the registry
      * @param time         the publication time in epoch milliseconds
      * @return the file's bytes
      * @throws KourierException as {@link #messages messages} does
      */
-    public static byte[] bytes(List<StationDeclaration> declarations, Map<UUID, List<StationKey>> keyHistories,
+    public static byte[] bytes(List<ServiceDeclaration> declarations, Map<UUID, List<ServiceKey>> keyHistories,
                                UUID author, long time) {
-        return StationKeyPublication.bytes(messages(declarations, keyHistories, author, time));
+        return ServiceKeyPublication.bytes(messages(declarations, keyHistories, author, time));
     }
 
     /**
@@ -128,15 +128,15 @@ public final class RegistryFileWriter {
      * final name.
      *
      * @param file         the registry file
-     * @param declarations what each station handles
-     * @param keyHistories each station's keys, oldest first, by station concept UUID
+     * @param declarations what each service handles
+     * @param keyHistories each service's keys, oldest first, by service concept UUID
      * @param author       the concept UUID of who publishes the registry
      * @param time         the publication time in epoch milliseconds
      * @throws KourierException as {@link #messages messages} does, or if the file cannot be
      *                          written; the file there before is then unchanged
      */
-    public static void write(Path file, List<StationDeclaration> declarations,
-                             Map<UUID, List<StationKey>> keyHistories, UUID author, long time) {
+    public static void write(Path file, List<ServiceDeclaration> declarations,
+                             Map<UUID, List<ServiceKey>> keyHistories, UUID author, long time) {
         replace(file, bytes(declarations, keyHistories, author, time));
     }
 
@@ -173,10 +173,10 @@ public final class RegistryFileWriter {
         }
     }
 
-    private static TinkarMsg capability(PublicId stampId, StationDeclaration declaration) {
-        KourierPattern pattern = KourierPattern.STATION_CAPABILITY;
+    private static TinkarMsg capability(PublicId stampId, ServiceDeclaration declaration) {
+        KourierPattern pattern = KourierPattern.SERVICE_CAPABILITY;
         Object[] values = new Object[pattern.fields().size()];
-        values[pattern.indexOf("Station kind")] = declaration.stationKind();
+        values[pattern.indexOf("Service kind")] = declaration.serviceKind();
         values[pattern.indexOf("Handled topic")] = declaration.handledTopic();
         values[pattern.indexOf("Admissible moves")] = declaration.admissibleMoves();
         values[pattern.indexOf("Match priority")] = declaration.matchPriority();
@@ -189,7 +189,7 @@ public final class RegistryFileWriter {
         }
         return TinkarMsg.newBuilder().setSemanticChronology(SemanticChronology.newBuilder()
                 .setPublicId(Ids.pb(declaration.capabilitySemantic()))
-                .setReferencedComponentPublicId(Ids.pb(declaration.station()))
+                .setReferencedComponentPublicId(Ids.pb(declaration.service()))
                 .setPatternForSemanticPublicId(Ids.pb(pattern.id()))
                 .addSemanticVersions(version)).build();
     }

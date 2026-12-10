@@ -1,0 +1,172 @@
+package network.ike.kourier.station.app;
+
+import network.ike.kourier.KourierException;
+import network.ike.kourier.api.KourierTransport;
+import network.ike.kourier.kernel.Kernel;
+import network.ike.kourier.keys.FileKeyVault;
+import network.ike.kourier.station.app.StationSettings.ServiceKind;
+import network.ike.kourier.station.file.FileKourierStation;
+import network.ike.kourier.policy.EvreteTurnPolicy;
+import network.ike.kourier.registry.LiveRegistry;
+import network.ike.kourier.runner.PassReport;
+import network.ike.kourier.runner.Phase;
+import network.ike.kourier.runner.RunnerLoop;
+import network.ike.kourier.runner.StationRunner;
+import network.ike.kourier.service.scoring.ScoringHistory;
+import network.ike.kourier.service.scoring.ScoringService;
+import network.ike.kourier.transport.FileKourierTransport;
+import network.ike.kourier.transport.ScpKourierTransport;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Consumer;
+
+/**
+ * The running station of one machine: a file station, the services the settings name, and a service
+ * runner that makes a pass at the settings' interval.
+ *
+ * <p>Version 0 runs the scoring service and the kernel, where the station's settings give it those
+ * roles. It takes in what arrives in the station's
+ * delivery folder and delivers onward to the services of other machines that its registry
+ * names. It runs no mail adapter, language service or effector: those need a mail account and
+ * a model key, and which account a station reads is not settled.
+ *
+ * <p>After every pass it writes the station's status file, which is how the station's command and the
+ * Kourier Dashboard know the station is alive.
+ */
+public final class StationProgram implements AutoCloseable {
+
+    private final StationHome home;
+    private final StationSettings settings;
+    private final FileKourierStation station;
+    private final EvreteTurnPolicy policy;
+    private final StationRunner runner;
+    private final Instant started;
+    private RunnerLoop loop;
+
+    /**
+     * Opens the station of a home that has been set up.
+     *
+     * @param home the station's home
+     * @throws KourierException if the home is not set up, the registry file cannot be read, or a
+     *                          service of the settings has no key in the vault
+     */
+    public StationProgram(StationHome home) {
+        if (!home.initialised()) {
+            throw new KourierException("The station at " + home.folder() + " has not been created.");
+        }
+        this.home = home;
+        this.settings = StationSettings.read(home.settings());
+        this.started = Instant.now();
+        LiveRegistry registry = new LiveRegistry(home.registry(), UUID::equals);
+        if (registry.lastLoadError().isPresent()) {
+            throw registry.lastLoadError().get();
+        }
+        FileKeyVault vault = new FileKeyVault(home.keys());
+        this.station = FileKourierStation.open(home.station(), registry);
+        // The curator may be a service of another station: the fleet configuration names every one.
+        Set<UUID> curators = new java.util.LinkedHashSet<>();
+        if (java.nio.file.Files.isRegularFile(home.fleet())) {
+            curators.addAll(FleetConfiguration.read(home.fleet()).curators());
+        }
+        UUID curator = settings.services().get(ServiceKind.CURATOR);
+        if (curator != null) {
+            curators.add(curator);
+        }
+        this.policy = new EvreteTurnPolicy(curators);
+
+        StationRunner.Builder builder = StationRunner.on(station, registry)
+                .quietPeriod(settings.quietPeriod())
+                .transports(StationProgram.this::transport)
+                .curators(curators);
+        UUID scoring = settings.services().get(ServiceKind.SCORING);
+        if (scoring != null) {
+            builder.service(Phase.CONTRIBUTE, ScoringService.of(vault, scoring, ScoringHistory.of(station)));
+        }
+        UUID kernel = settings.services().get(ServiceKind.KERNEL);
+        if (kernel != null) {
+            builder.service(Phase.CLOSE, new Kernel(vault.serviceKey(kernel), policy, registry));
+        }
+        this.runner = builder.build();
+    }
+
+    /** A file locator is a folder on this machine; any other locator is a folder on another host. */
+    private KourierTransport transport(String locator) {
+        if (locator.startsWith("file:")) {
+            return new FileKourierTransport();
+        }
+        return new ScpKourierTransport("/usr/bin/scp", "/usr/bin/ssh", home.spool(), Duration.ofMinutes(2));
+    }
+
+    /**
+     * The station's settings.
+     *
+     * @return what the settings file said when the station was opened
+     */
+    public StationSettings settings() {
+        return settings;
+    }
+
+    /**
+     * The file station.
+     *
+     * @return the station whose kouriers the services are shown
+     */
+    public FileKourierStation station() {
+        return station;
+    }
+
+    /**
+     * Makes one pass now and writes the status file.
+     *
+     * @param now the time of the pass
+     * @return what the pass did
+     */
+    public PassReport pass(Instant now) {
+        PassReport report = runner.runOnce(now);
+        writeStatus(report);
+        return report;
+    }
+
+    /**
+     * Starts making a pass at the settings' interval, until {@link #close()}.
+     *
+     * @param listener told what each pass did, after the status file is written
+     */
+    public synchronized void start(Consumer<PassReport> listener) {
+        if (loop != null) {
+            return;
+        }
+        loop = new RunnerLoop(runner, Clock.systemUTC(), settings.interval(), report -> {
+            writeStatus(report);
+            listener.accept(report);
+        });
+        loop.start();
+    }
+
+    private void writeStatus(PassReport report) {
+        List<String> failures = new ArrayList<>();
+        for (PassReport.Failure failure : report.failures()) {
+            failures.add(failure.stage() + ": " + failure.message());
+        }
+        StationInspection.writeRunning(home, ProcessHandle.current().pid(), started, report.now(), failures);
+    }
+
+    /**
+     * Stops the passes and removes the status file, so the station no longer reads as running.
+     */
+    @Override
+    public synchronized void close() {
+        if (loop != null) {
+            loop.close();
+            loop = null;
+        }
+        policy.close();
+        StationInspection.clearRunning(home);
+    }
+}

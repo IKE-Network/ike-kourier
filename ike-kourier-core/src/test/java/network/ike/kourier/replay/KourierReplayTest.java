@@ -5,7 +5,7 @@ import network.ike.kourier.KourierException;
 import network.ike.kourier.KourierFile;
 import network.ike.kourier.KourierTerm;
 import network.ike.kourier.api.ReplayHarness.Difference;
-import network.ike.kourier.api.Station;
+import network.ike.kourier.api.Service;
 import network.ike.kourier.golden.GoldenKouriers;
 import org.junit.jupiter.api.Test;
 
@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Replays the golden settled kourier, read from its committed file, against stations that write
+ * Replays the golden settled kourier, read from its committed file, against services that write
  * its bundles again and against variants that change one field.
  */
 class KourierReplayTest {
@@ -49,14 +49,14 @@ class KourierReplayTest {
         }
     }
 
-    private static Commit by(List<Commit> commits, String stationName) {
-        UUID station = GoldenKouriers.station(stationName);
+    private static Commit by(List<Commit> commits, String serviceName) {
+        UUID service = GoldenKouriers.service(serviceName);
         for (Commit commit : commits) {
-            if (commit.author().equals(station)) {
+            if (commit.author().equals(service)) {
                 return commit;
             }
         }
-        throw new IllegalStateException("No commit by " + stationName);
+        throw new IllegalStateException("No commit by " + serviceName);
     }
 
     private static List<UUID> ids(List<Commit> commits) {
@@ -67,32 +67,32 @@ class KourierReplayTest {
         return ids;
     }
 
-    /** The reproducing stations with one of them replaced by a station of the same identity. */
-    private static List<Station> with(Station replacement) {
-        List<Station> stations = new ArrayList<>();
-        for (Station station : ReplayStations.reproducing()) {
-            stations.add(station.station().equals(replacement.station()) ? replacement : station);
+    /** The reproducing services with one of them replaced by a service of the same identity. */
+    private static List<Service> with(Service replacement) {
+        List<Service> services = new ArrayList<>();
+        for (Service service : ReplayServices.reproducing()) {
+            services.add(service.service().equals(replacement.service()) ? replacement : service);
         }
-        return stations;
+        return services;
     }
 
     @Test
-    void theReproducingStationsReplayTheSettledKourierWithoutADifference() {
+    void theReproducingServicesReplayTheSettledKourierWithoutADifference() {
         List<Commit> recorded = recorded();
         assertEquals(6, recorded.size());
-        assertEquals(List.of(), harness.replay(recorded, ReplayStations.reproducing()));
-        assertEquals(List.of(), harness.unreplayed(recorded, ReplayStations.reproducing()));
+        assertEquals(List.of(), harness.replay(recorded, ReplayServices.reproducing()));
+        assertEquals(List.of(), harness.unreplayed(recorded, ReplayServices.reproducing()));
     }
 
     @Test
-    void theReproducingStationsWriteTheRecordedCommitsByteForByte() {
+    void theReproducingServicesWriteTheRecordedCommitsByteForByte() {
         List<Commit> recorded = recorded();
         List<Commit> replayed = new ArrayList<>();
         replayed.add(recorded.get(LAUNCH));
         for (Commit commit : recorded.subList(1, recorded.size())) {
-            for (Station station : ReplayStations.reproducing()) {
-                if (station.station().equals(commit.author())) {
-                    replayed.add(station.contribute(KourierReplay.shown(recorded, commit)).orElseThrow());
+            for (Service service : ReplayServices.reproducing()) {
+                if (service.service().equals(commit.author())) {
+                    replayed.add(service.contribute(KourierReplay.shown(recorded, commit)).orElseThrow());
                 }
             }
         }
@@ -100,12 +100,12 @@ class KourierReplayTest {
     }
 
     @Test
-    void aStationThatWritesTheSameRecordsAtAnotherTimeIsReported() {
+    void aServiceThatWritesTheSameRecordsAtAnotherTimeIsReported() {
         List<Commit> recorded = recorded();
-        List<Difference> differences = harness.replay(recorded, with(new ReplayStations.Kernel(5L)));
+        List<Difference> differences = harness.replay(recorded, with(new ReplayServices.Kernel(5L)));
         assertEquals(2, differences.size());
         for (Difference difference : differences) {
-            assertEquals(GoldenKouriers.station("Golden kernel"), difference.recorded().author());
+            assertEquals(GoldenKouriers.service("Golden kernel"), difference.recorded().author());
             assertNotNull(difference.replayed());
             assertEquals(difference.recorded().priors(), difference.replayed().priors());
             assertEquals(difference.recorded().time() + 5, difference.replayed().time());
@@ -114,10 +114,10 @@ class KourierReplayTest {
     }
 
     @Test
-    void aStationThatChangesOneFieldIsReportedForItsCommitAndNoOther() {
+    void aServiceThatChangesOneFieldIsReportedForItsCommitAndNoOther() {
         List<Commit> recorded = recorded();
-        Commit scored = by(recorded, "Golden scoring station");
-        List<Difference> differences = harness.replay(recorded, with(new ReplayStations.Scoring(0.42f)));
+        Commit scored = by(recorded, "Golden scoring service");
+        List<Difference> differences = harness.replay(recorded, with(new ReplayServices.Scoring(0.42f)));
         assertEquals(1, differences.size());
         assertSame(scored, differences.getFirst().recorded());
         Commit replayed = differences.getFirst().replayed();
@@ -132,26 +132,26 @@ class KourierReplayTest {
     void changedGroundsTextIsADifferenceAndTheSameTextIsNot() {
         List<Commit> recorded = recorded();
         List<Difference> differences = harness.replay(recorded,
-                with(new ReplayStations.Language("The message is a newsletter.")));
+                with(new ReplayServices.Language("The message is a newsletter.")));
         assertEquals(1, differences.size());
-        assertSame(by(recorded, "Golden language station"), differences.getFirst().recorded());
-        assertEquals(List.of(), harness.replay(recorded, with(new ReplayStations.Language(GoldenKouriers.GROUNDS))));
+        assertSame(by(recorded, "Golden language service"), differences.getFirst().recorded());
+        assertEquals(List.of(), harness.replay(recorded, with(new ReplayServices.Language(GoldenKouriers.GROUNDS))));
     }
 
     @Test
     void theReplayGoesOnAlongTheRecordedChainAfterADifference() {
         List<Commit> recorded = recorded();
-        List<Station> stations = new ArrayList<>(with(new ReplayStations.Scoring(0.42f)));
-        Station curator = new ReplayStations.Curator(KourierTerm.ARCHIVE_MAIL.id(),
+        List<Service> services = new ArrayList<>(with(new ReplayServices.Scoring(0.42f)));
+        Service curator = new ReplayServices.Curator(KourierTerm.ARCHIVE_MAIL.id(),
                 Instant.parse("2026-12-07T16:05:00Z"));
-        stations.replaceAll(station -> station.station().equals(curator.station()) ? curator : station);
-        ReplayStations.Recording kernel = new ReplayStations.Recording(new ReplayStations.Kernel());
-        stations.replaceAll(station -> station.station().equals(kernel.station()) ? kernel : station);
+        services.replaceAll(service -> service.service().equals(curator.service()) ? curator : service);
+        ReplayServices.Recording kernel = new ReplayServices.Recording(new ReplayServices.Kernel());
+        services.replaceAll(service -> service.service().equals(kernel.service()) ? kernel : service);
 
-        List<Difference> differences = harness.replay(recorded, stations);
+        List<Difference> differences = harness.replay(recorded, services);
 
         assertEquals(2, differences.size());
-        assertSame(by(recorded, "Golden scoring station"), differences.get(0).recorded());
+        assertSame(by(recorded, "Golden scoring service"), differences.get(0).recorded());
         assertSame(recorded.get(RATIFIED), differences.get(1).recorded());
         assertEquals(List.of(ids(recorded.subList(0, ROUND_ONE)), ids(recorded.subList(0, ROUND_TWO))),
                 List.of(ids(kernel.shown().get(0)), ids(kernel.shown().get(1))));
@@ -163,30 +163,30 @@ class KourierReplayTest {
     }
 
     @Test
-    void eachStationSeesOnlyThePriorCommitsAndTheirAncestors() {
+    void eachServiceSeesOnlyThePriorCommitsAndTheirAncestors() {
         List<Commit> recorded = recorded();
-        List<ReplayStations.Recording> stations = new ArrayList<>();
-        for (Station station : ReplayStations.reproducing()) {
-            stations.add(new ReplayStations.Recording(station));
+        List<ReplayServices.Recording> services = new ArrayList<>();
+        for (Service service : ReplayServices.reproducing()) {
+            services.add(new ReplayServices.Recording(service));
         }
-        assertEquals(List.of(), harness.replay(recorded, List.copyOf(stations)));
+        assertEquals(List.of(), harness.replay(recorded, List.copyOf(services)));
 
         UUID launch = recorded.get(LAUNCH).id();
         List<UUID> midRound = ids(recorded.subList(0, ROUND_ONE));
         List<UUID> afterRoundOne = ids(recorded.subList(0, RATIFIED));
         List<UUID> afterRatification = ids(recorded.subList(0, ROUND_TWO));
-        for (ReplayStations.Recording station : stations) {
+        for (ReplayServices.Recording service : services) {
             List<List<UUID>> shown = new ArrayList<>();
-            for (List<Commit> call : station.shown()) {
+            for (List<Commit> call : service.shown()) {
                 shown.add(ids(call));
             }
-            if (station.station().equals(GoldenKouriers.station("Golden scoring station"))
-                    || station.station().equals(GoldenKouriers.station("Golden language station"))) {
+            if (service.service().equals(GoldenKouriers.service("Golden scoring service"))
+                    || service.service().equals(GoldenKouriers.service("Golden language service"))) {
                 assertEquals(List.of(List.of(launch)), shown);
-            } else if (station.station().equals(GoldenKouriers.station("Golden kernel"))) {
+            } else if (service.service().equals(GoldenKouriers.service("Golden kernel"))) {
                 assertEquals(List.of(midRound, afterRatification), shown);
             } else {
-                assertEquals(GoldenKouriers.station("Golden curator"), station.station());
+                assertEquals(GoldenKouriers.service("Golden curator"), service.service());
                 assertEquals(List.of(afterRoundOne), shown);
             }
         }
@@ -211,19 +211,19 @@ class KourierReplayTest {
     @Test
     void recordedCommitsInAnyOrderReplayTheSame() {
         List<Commit> reversed = new ArrayList<>(recorded().reversed());
-        assertEquals(List.of(), harness.replay(reversed, ReplayStations.reproducing()));
-        List<Difference> differences = harness.replay(reversed, with(new ReplayStations.Scoring(0.42f)));
+        assertEquals(List.of(), harness.replay(reversed, ReplayServices.reproducing()));
+        List<Difference> differences = harness.replay(reversed, with(new ReplayServices.Scoring(0.42f)));
         assertEquals(1, differences.size());
-        assertEquals(by(reversed, "Golden scoring station").id(), differences.getFirst().recorded().id());
+        assertEquals(by(reversed, "Golden scoring service").id(), differences.getFirst().recorded().id());
     }
 
     @Test
-    void aStationThatReturnsNoCommitIsADifferenceWithoutAReplayedCommit() {
+    void aServiceThatReturnsNoCommitIsADifferenceWithoutAReplayedCommit() {
         List<Commit> recorded = recorded();
-        Station silent = new Station() {
+        Service silent = new Service() {
             @Override
-            public UUID station() {
-                return GoldenKouriers.station("Golden kernel");
+            public UUID service() {
+                return GoldenKouriers.service("Golden kernel");
             }
 
             @Override
@@ -242,10 +242,10 @@ class KourierReplayTest {
     @Test
     void theLaunchCommitIsTakenAsRecorded() {
         List<Commit> recorded = recorded();
-        Station adapter = new Station() {
+        Service adapter = new Service() {
             @Override
-            public UUID station() {
-                return GoldenKouriers.station("Golden mail adapter");
+            public UUID service() {
+                return GoldenKouriers.service("Golden mail adapter");
             }
 
             @Override
@@ -253,29 +253,29 @@ class KourierReplayTest {
                 throw new IllegalStateException("The launch commit is not replayed.");
             }
         };
-        List<Station> stations = new ArrayList<>(ReplayStations.reproducing());
-        stations.add(adapter);
-        assertEquals(List.of(), harness.replay(recorded, stations));
-        assertEquals(List.of(), harness.replay(recorded.subList(0, 1), stations));
-        assertEquals(List.of(), harness.replay(List.of(), stations));
+        List<Service> services = new ArrayList<>(ReplayServices.reproducing());
+        services.add(adapter);
+        assertEquals(List.of(), harness.replay(recorded, services));
+        assertEquals(List.of(), harness.replay(recorded.subList(0, 1), services));
+        assertEquals(List.of(), harness.replay(List.of(), services));
     }
 
     @Test
-    void aCommitWhoseStationIsNotGivenIsNamedAsUnreplayed() {
+    void aCommitWhoseServiceIsNotGivenIsNamedAsUnreplayed() {
         List<Commit> recorded = recorded();
-        List<Station> stations = new ArrayList<>(ReplayStations.reproducing());
-        stations.removeIf(station -> station.station().equals(GoldenKouriers.station("Golden curator")));
-        assertEquals(List.of(), harness.replay(recorded, stations));
-        assertEquals(List.of(recorded.get(RATIFIED)), harness.unreplayed(recorded, stations));
+        List<Service> services = new ArrayList<>(ReplayServices.reproducing());
+        services.removeIf(service -> service.service().equals(GoldenKouriers.service("Golden curator")));
+        assertEquals(List.of(), harness.replay(recorded, services));
+        assertEquals(List.of(recorded.get(RATIFIED)), harness.unreplayed(recorded, services));
         assertEquals(recorded.subList(1, 6), harness.unreplayed(recorded, List.of()));
     }
 
     @Test
-    void twoStationsWithOneIdentityAreRefused() {
-        List<Station> stations = new ArrayList<>(ReplayStations.reproducing());
-        stations.add(new ReplayStations.Scoring(0.42f));
-        assertThrows(KourierException.class, () -> harness.replay(recorded(), stations));
-        assertThrows(KourierException.class, () -> harness.unreplayed(recorded(), stations));
+    void twoServicesWithOneIdentityAreRefused() {
+        List<Service> services = new ArrayList<>(ReplayServices.reproducing());
+        services.add(new ReplayServices.Scoring(0.42f));
+        assertThrows(KourierException.class, () -> harness.replay(recorded(), services));
+        assertThrows(KourierException.class, () -> harness.unreplayed(recorded(), services));
     }
 
     @Test
@@ -283,7 +283,7 @@ class KourierReplayTest {
         List<Commit> recorded = recorded();
         List<Commit> broken = new ArrayList<>(recorded);
         broken.remove(ROUND_ONE);
-        assertThrows(KourierException.class, () -> harness.replay(broken, ReplayStations.reproducing()));
+        assertThrows(KourierException.class, () -> harness.replay(broken, ReplayServices.reproducing()));
         assertThrows(KourierException.class, () -> KourierReplay.shown(broken, recorded.get(ROUND_TWO)));
     }
 }

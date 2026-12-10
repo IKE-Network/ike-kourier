@@ -13,22 +13,22 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
 /**
- * Gives every node of the fleet the fleet's configuration: it reads the card of each node the
- * fleet has, writes into each the host by which the other machines reach that node's machine,
- * puts the cards together as {@code {"nodes":[...]}}, and gives that document to every node whose
+ * Gives every station of the fleet the fleet's configuration: it reads the card of each station the
+ * fleet has, writes into each the host by which the other machines reach that station's machine,
+ * puts the cards together as {@code {"stations":[...]}}, and gives that document to every station whose
  * card could be read, on the standard input of its {@code apply-fleet} command.
  *
- * <p>A node whose machine cannot be reached, or whose card cannot be read, is left out of the
+ * <p>A station whose machine cannot be reached, or whose card cannot be read, is left out of the
  * document and named in the result; the others are still given the configuration. Machines are
- * asked at the same time, so a slow one delays no other; the nodes of one machine are asked one
+ * asked at the same time, so a slow one delays no other; the stations of one machine are asked one
  * after another.
  */
 public final class FleetConfigurator {
 
     /**
-     * A node of the fleet that was not given the configuration.
+     * A station of the fleet that was not given the configuration.
      *
-     * @param member the node, as a person reads it
+     * @param member the station, as a person reads it
      * @param why    why not, in plain words
      */
     public record Skipped(String member, String why) {
@@ -37,19 +37,19 @@ public final class FleetConfigurator {
     /**
      * What giving out the configuration did.
      *
-     * @param nodes    how many nodes the configuration describes
-     * @param given    the nodes that were given the configuration
-     * @param skipped  the nodes of the fleet that were not, each with why
+     * @param stations    how many stations the configuration describes
+     * @param given    the stations that were given the configuration
+     * @param skipped  the stations of the fleet that were not, each with why
      * @param document the configuration that was given, as JSON; empty when no card could be read
      */
-    public record Applied(int nodes, List<NodeRef> given, List<Skipped> skipped, String document) {
+    public record Applied(int stations, List<StationRef> given, List<Skipped> skipped, String document) {
 
         /**
          * Keeps the lists unchangeable.
          *
-         * @param nodes    how many nodes the configuration describes
-         * @param given    the nodes that were given the configuration
-         * @param skipped  the nodes that were not
+         * @param stations    how many stations the configuration describes
+         * @param given    the stations that were given the configuration
+         * @param skipped  the stations that were not
          * @param document the configuration that was given
          */
         public Applied {
@@ -58,7 +58,7 @@ public final class FleetConfigurator {
         }
 
         /**
-         * Whether every node of the fleet was given the configuration.
+         * Whether every station of the fleet was given the configuration.
          *
          * @return whether none was left out
          */
@@ -67,32 +67,32 @@ public final class FleetConfigurator {
         }
 
         /**
-         * Whether one node was given the configuration.
+         * Whether one station was given the configuration.
          *
-         * @param node the node
+         * @param station the station
          * @return whether it is among those given
          */
-        public boolean gave(NodeRef node) {
-            return given.contains(node);
+        public boolean gave(StationRef station) {
+            return given.contains(station);
         }
 
         /**
          * What happened, for a person to read.
          *
-         * @return how many nodes were given the configuration, and which were not and why
+         * @return how many stations were given the configuration, and which were not and why
          */
         public String summary() {
             List<String> lines = new ArrayList<>();
             if (given.isEmpty() && skipped.isEmpty()) {
-                lines.add("The fleet has no nodes, so there is no configuration to give.");
+                lines.add("The fleet has no stations, so there is no configuration to give.");
             } else if (given.isEmpty()) {
-                lines.add("No node was given the fleet's configuration.");
+                lines.add("No station was given the fleet's configuration.");
             } else {
                 List<String> names = new ArrayList<>();
-                for (NodeRef node : given) {
-                    names.add(node.label());
+                for (StationRef station : given) {
+                    names.add(station.label());
                 }
-                lines.add("The configuration of a fleet of " + count(nodes) + " was given to " + count(given.size())
+                lines.add("The configuration of a fleet of " + count(stations) + " was given to " + count(given.size())
                         + ": " + String.join(", ", names) + ".");
             }
             for (Skipped one : skipped) {
@@ -101,15 +101,15 @@ public final class FleetConfigurator {
             return String.join("\n", lines);
         }
 
-        private static String count(int nodes) {
-            return nodes == 1 ? "1 node" : nodes + " nodes";
+        private static String count(int stations) {
+            return stations == 1 ? "1 station" : stations + " stations";
         }
     }
 
-    /** One node of the fleet while the configuration is put together. */
+    /** One station of the fleet while the configuration is put together. */
     private static final class Slot {
         private final FleetMembers.Member member;
-        private NodeRef node;
+        private StationRef station;
         private ObjectNode card;
         private String why;
         private boolean given;
@@ -120,29 +120,29 @@ public final class FleetConfigurator {
     }
 
     private final Fleet fleet;
-    private final NodeClient client;
+    private final StationClient client;
     private final FleetMembers members;
 
     /**
      * Creates the configurator of a fleet.
      *
      * @param fleet   the machines
-     * @param client  asks their nodes
-     * @param members which nodes the fleet has
+     * @param client  asks their stations
+     * @param members which stations the fleet has
      */
-    public FleetConfigurator(Fleet fleet, NodeClient client, FleetMembers members) {
+    public FleetConfigurator(Fleet fleet, StationClient client, FleetMembers members) {
         this.fleet = Objects.requireNonNull(fleet, "fleet");
         this.client = Objects.requireNonNull(client, "client");
         this.members = Objects.requireNonNull(members, "members");
     }
 
     /**
-     * Gives every node of the fleet the fleet's configuration.
+     * Gives every station of the fleet the fleet's configuration.
      *
-     * @return which nodes were given it, and which were not and why
-     * @throws NodeException if the list of the fleet's nodes cannot be read
+     * @return which stations were given it, and which were not and why
+     * @throws StationException if the list of the fleet's stations cannot be read
      */
-    public Applied apply() throws NodeException {
+    public Applied apply() throws StationException {
         List<Slot> slots = new ArrayList<>();
         Map<Machine, List<Slot>> byMachine = new LinkedHashMap<>();
         for (FleetMembers.Member member : members.read()) {
@@ -153,7 +153,7 @@ public final class FleetConfigurator {
                 slot.why = member.host() + " is not one of the fleet's machines.";
                 continue;
             }
-            slot.node = new NodeRef(machine, member.node());
+            slot.station = new StationRef(machine, member.station());
             byMachine.computeIfAbsent(machine, key -> new ArrayList<>()).add(slot);
         }
         eachMachine(byMachine, this::readCards);
@@ -168,16 +168,16 @@ public final class FleetConfigurator {
         String document = "";
         if (described > 0) {
             ObjectNode root = Json.object();
-            root.set("nodes", cards);
+            root.set("stations", cards);
             document = Json.write(root);
             String configuration = document;
             eachMachine(byMachine, machineSlots -> give(machineSlots, configuration));
         }
-        List<NodeRef> given = new ArrayList<>();
+        List<StationRef> given = new ArrayList<>();
         List<Skipped> skipped = new ArrayList<>();
         for (Slot slot : slots) {
             if (slot.given) {
-                given.add(slot.node);
+                given.add(slot.station);
             } else {
                 skipped.add(new Skipped(slot.member.label(), slot.why));
             }
@@ -185,7 +185,7 @@ public final class FleetConfigurator {
         return new Applied(described, given, skipped, document);
     }
 
-    /** Does the same to the nodes of every machine, all machines at once, and waits for all. */
+    /** Does the same to the stations of every machine, all machines at once, and waits for all. */
     private static void eachMachine(Map<Machine, List<Slot>> byMachine, Consumer<List<Slot>> work) {
         List<CompletableFuture<Void>> running = new ArrayList<>();
         for (Map.Entry<Machine, List<Slot>> entry : byMachine.entrySet()) {
@@ -216,17 +216,17 @@ public final class FleetConfigurator {
                 continue;
             }
             try {
-                JsonNode card = Json.parse(client.card(slot.node.machine(), slot.node.node()),
-                        "the card of node " + slot.node.label());
+                JsonNode card = Json.parse(client.card(slot.station.machine(), slot.station.station()),
+                        "the card of station " + slot.station.label());
                 if (!(card instanceof ObjectNode object)) {
-                    slot.why = "Could not read the card of node " + slot.node.label() + ": it is not a JSON object.";
+                    slot.why = "Could not read the card of station " + slot.station.label() + ": it is not a JSON object.";
                     continue;
                 }
-                object.put("host", fleet.hostForOthers(slot.node.machine()));
+                object.put("host", fleet.hostForOthers(slot.station.machine()));
                 slot.card = object;
-            } catch (NodeException e) {
+            } catch (StationException e) {
                 slot.why = e.getMessage();
-                if (e.kind() == NodeException.Kind.UNREACHABLE || e.kind() == NodeException.Kind.NOT_INSTALLED) {
+                if (e.kind() == StationException.Kind.UNREACHABLE || e.kind() == StationException.Kind.NOT_INSTALLED) {
                     unreachable = e.getMessage();
                 }
             }
@@ -239,9 +239,9 @@ public final class FleetConfigurator {
                 continue;
             }
             try {
-                client.applyFleet(slot.node.machine(), slot.node.node(), configuration);
+                client.applyFleet(slot.station.machine(), slot.station.station(), configuration);
                 slot.given = true;
-            } catch (NodeException e) {
+            } catch (StationException e) {
                 slot.why = e.getMessage();
             }
         }

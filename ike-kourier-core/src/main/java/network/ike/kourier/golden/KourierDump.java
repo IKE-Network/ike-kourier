@@ -44,7 +44,7 @@ public final class KourierDump {
      * Prints a kourier: a header with its UUID and heads, then each commit in canonical order.
      *
      * @param commits the kourier's commits
-     * @param extra   further names by UUID, such as station names
+     * @param extra   further names by UUID, such as service names
      * @return the readable text
      */
     public static String kourier(List<Commit> commits, Map<UUID, String> extra) {

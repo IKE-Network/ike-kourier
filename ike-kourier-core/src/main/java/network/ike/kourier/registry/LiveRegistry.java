@@ -6,7 +6,7 @@ import network.ike.kourier.Ids;
 import network.ike.kourier.KourierException;
 import network.ike.kourier.KourierPattern;
 import network.ike.kourier.RegistryFile;
-import network.ike.kourier.StationKey;
+import network.ike.kourier.ServiceKey;
 import network.ike.kourier.api.CapabilityRegistry;
 
 import java.io.ByteArrayInputStream;
@@ -26,7 +26,7 @@ import java.util.UUID;
 
 /**
  * A capability registry over a registry file on disk that loads the file again when it is
- * replaced, so a station added to the file is matched without a restart and without a new
+ * replaced, so a service added to the file is matched without a restart and without a new
  * registry object.
  *
  * <p>There is no background thread. Every call looks at the file first: its size, its
@@ -38,11 +38,11 @@ import java.util.UUID;
  *
  * <p>A file that is missing, unreadable or invalid never replaces a good registry: the last
  * good registry keeps answering, and {@link #lastLoadError()} reports the failure until a later
- * load succeeds. A file is invalid when {@code RegistryFile} cannot read it or when a station
+ * load succeeds. A file is invalid when {@code RegistryFile} cannot read it or when a service
  * in it has two keys that no other key replaces. Before the first good load the registry is
- * empty: it matches no station and trusts no key.
+ * empty: it matches no service and trusts no key.
  *
- * <p>The registry file is the node's trust anchor and is not sealed. Its writer replaces it
+ * <p>The registry file is the station's trust anchor and is not sealed. Its writer replaces it
  * atomically, as {@link RegistryFileWriter#replace} does.
  */
 public final class LiveRegistry implements CapabilityRegistry {
@@ -87,53 +87,53 @@ public final class LiveRegistry implements CapabilityRegistry {
     }
 
     /**
-     * Finds a trusted station key in the registry file as it is now, or in the last good
+     * Finds a trusted service key in the registry file as it is now, or in the last good
      * registry when the file cannot be loaded. A replaced key stays trusted while the file
      * still lists it.
      *
-     * @param keySemantic the UUID of the Station key semantic a seal names
+     * @param keySemantic the UUID of the Service key semantic a seal names
      * @return the key, or empty when the registry does not list such a key
      */
     @Override
-    public Optional<StationKey> key(UUID keySemantic) {
+    public Optional<ServiceKey> key(UUID keySemantic) {
         return registry().key(keySemantic);
     }
 
     /**
-     * The stations that handle a request topic or a broader one, most preferred first, in the
+     * The services that handle a request topic or a broader one, most preferred first, in the
      * registry file as it is now, or in the last good registry when the file cannot be loaded.
      *
      * @param requestTopic the topic of an outstanding request
-     * @return the matching capabilities, by match priority and then station UUID
+     * @return the matching capabilities, by match priority and then service UUID
      */
     @Override
-    public List<Capability> stationsFor(UUID requestTopic) {
-        return registry().stationsFor(requestTopic);
+    public List<Capability> servicesFor(UUID requestTopic) {
+        return registry().servicesFor(requestTopic);
     }
 
     /**
-     * The current keys of the stations that are granted the content of a kourier with a request
+     * The current keys of the services that are granted the content of a kourier with a request
      * topic, in the registry file as it is now, or in the last good registry when the file
-     * cannot be loaded. After a key rotation published into the file, a station's key here is
+     * cannot be loaded. After a key rotation published into the file, a service's key here is
      * its new one.
      *
      * @param requestTopic the request's topic concept
      * @return the published keys to grant the content key to, in match order
      */
     @Override
-    public List<StationKey> readersFor(UUID requestTopic) {
+    public List<ServiceKey> readersFor(UUID requestTopic) {
         return registry().readersFor(requestTopic);
     }
 
     /**
-     * The current key of a station, as {@link RegistryFile#currentKey} finds it in the registry
+     * The current key of a service, as {@link RegistryFile#currentKey} finds it in the registry
      * file as it is now, or in the last good registry when the file cannot be loaded.
      *
-     * @param station the station concept's UUID
-     * @return the current key, or empty when the registry has no key for the station
+     * @param service the service concept's UUID
+     * @return the current key, or empty when the registry has no key for the service
      */
-    public Optional<StationKey> currentKey(UUID station) {
-        return registry().currentKey(station);
+    public Optional<ServiceKey> currentKey(UUID service) {
+        return registry().currentKey(service);
     }
 
     /**
@@ -190,8 +190,8 @@ public final class LiveRegistry implements CapabilityRegistry {
         lastDigest = digest;
         try {
             RegistryFile candidate = RegistryFile.read(bytes, subsumption);
-            for (UUID station : keyedStations(bytes)) {
-                candidate.currentKey(station);
+            for (UUID service : keyedServices(bytes)) {
+                candidate.currentKey(service);
             }
             current = candidate;
             lastError = null;
@@ -206,9 +206,9 @@ public final class LiveRegistry implements CapabilityRegistry {
         return System.currentTimeMillis() - state.modified().toMillis() < RACY_MILLIS;
     }
 
-    /** The stations that have a Station key semantic in a registry file, in file order. */
-    private static Set<UUID> keyedStations(byte[] bytes) {
-        Set<UUID> stations = new LinkedHashSet<>();
+    /** The services that have a Service key semantic in a registry file, in file order. */
+    private static Set<UUID> keyedServices(byte[] bytes) {
+        Set<UUID> services = new LinkedHashSet<>();
         InputStream in = new ByteArrayInputStream(bytes);
         try {
             TinkarMsg message;
@@ -217,13 +217,13 @@ public final class LiveRegistry implements CapabilityRegistry {
                     continue;
                 }
                 SemanticChronology semantic = message.getSemanticChronology();
-                if (Ids.uuid(semantic.getPatternForSemanticPublicId()).equals(KourierPattern.STATION_KEY.id())) {
-                    stations.add(Ids.uuid(semantic.getReferencedComponentPublicId()));
+                if (Ids.uuid(semantic.getPatternForSemanticPublicId()).equals(KourierPattern.SERVICE_KEY.id())) {
+                    services.add(Ids.uuid(semantic.getReferencedComponentPublicId()));
                 }
             }
         } catch (IOException e) {
             throw new KourierException("The registry file could not be read.", e);
         }
-        return stations;
+        return services;
     }
 }

@@ -18,13 +18,13 @@ import java.util.UUID;
 /**
  * A kourier that waits for the curator stays with the curator it reached (KEC, 2026-12-10). A
  * kourier waits for the curator when it has one head and that head is a kernel's round close
- * that routes to the curator. While it waits, no station but that curator adds to it, and it is
- * delivered to no node but that curator's. Once the curator has written, the kourier no longer
- * waits, and every station of its topic may take part again.
+ * that routes to the curator. While it waits, no service but that curator adds to it, and it is
+ * delivered to no station but that curator's. Once the curator has written, the kourier no longer
+ * waits, and every service of its topic may take part again.
  *
- * <p>The curator it reached is the curator on the node of the kernel that wrote the round
- * close: the curator station whose delivery folder is the kernel's. When that node has no
- * curator it is the fleet's first curator. Every node works this out alike, from the same
+ * <p>The curator it reached is the curator on the station of the kernel that wrote the round
+ * close: the curator service whose delivery folder is the kernel's. When that station has no
+ * curator it is the fleet's first curator. Every station works this out alike, from the same
  * fleet configuration, so they all name the same curator.
  */
 public final class CuratorHold {
@@ -60,8 +60,8 @@ public final class CuratorHold {
      * The curator a waiting kourier stays with.
      *
      * @param commits   the kourier's commits, in any order
-     * @param curators  the fleet's curator stations, in the fleet's order
-     * @param locators  the delivery folder of each station the fleet declares
+     * @param curators  the fleet's curator services, in the fleet's order
+     * @param locators  the delivery folder of each service the fleet declares
      * @return the curator, empty when the kourier is not waiting or the fleet has no curator
      */
     public static Optional<UUID> reached(Collection<Commit> commits, Set<UUID> curators, Map<UUID, String> locators) {

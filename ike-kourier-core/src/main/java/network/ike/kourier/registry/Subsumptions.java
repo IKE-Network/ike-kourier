@@ -9,7 +9,7 @@ import java.util.UUID;
  *
  * <p>The knowledge base's reasoner answers subsumption once the proposed concepts are in the
  * starter set. Until then a registry matches by {@link #equality()}, or by a
- * {@link ParentTableSubsumption} the node's owner writes out.
+ * {@link ParentTableSubsumption} the station's owner writes out.
  */
 public final class Subsumptions {
 

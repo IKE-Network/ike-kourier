@@ -14,7 +14,7 @@ import java.util.UUID;
 
 /**
  * One commit on a kourier: one STAMP, every version written with it, and its seal. A commit is
- * one station's bundle. It is whole or it is absent.
+ * one service's bundle. It is whole or it is absent.
  *
  * @param stamp   the commit's STAMP chronology, with one version
  * @param records the concept and semantic chronology messages the commit wrote, each with the
@@ -57,7 +57,7 @@ public record Commit(StampChronology stamp, List<TinkarMsg> records, SemanticChr
     }
 
     /**
-     * The station that wrote the commit.
+     * The service that wrote the commit.
      *
      * @return the STAMP author's UUID
      */
@@ -132,7 +132,7 @@ public record Commit(StampChronology stamp, List<TinkarMsg> records, SemanticChr
     }
 
     /**
-     * The Station key semantic the signature is checked with.
+     * The Service key semantic the signature is checked with.
      *
      * @return the key semantic's UUID
      */
@@ -141,7 +141,7 @@ public record Commit(StampChronology stamp, List<TinkarMsg> records, SemanticChr
     }
 
     /**
-     * The author station's signature.
+     * The author service's signature.
      *
      * @return the 64 byte signature
      */

@@ -13,9 +13,9 @@ import network.ike.kourier.KourierPattern;
 import network.ike.kourier.KourierTerm;
 import network.ike.kourier.KourierView;
 import network.ike.kourier.MailKourier;
-import network.ike.kourier.StationKey;
+import network.ike.kourier.ServiceKey;
 import network.ike.kourier.api.CapabilityRegistry;
-import network.ike.kourier.api.Station;
+import network.ike.kourier.api.Service;
 import network.ike.kourier.api.TurnPolicy;
 
 import java.util.ArrayDeque;
@@ -30,7 +30,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * The station that closes a round. It checks each station bundle, asks the turn policy what
+ * The service that closes a round. It checks each service bundle, asks the turn policy what
  * happens next, writes the Round close that joins the round's bundles, and settles the kourier
  * when the policy says so.
  *
@@ -42,7 +42,7 @@ import java.util.UUID;
  * <h2>What counts</h2>
  *
  * <p>The launch commit is the first commit in canonical order. The kernel's own commits are
- * those its station authored. Every other commit is a bundle. The kernel reads the state of the
+ * those its service authored. Every other commit is a bundle. The kernel reads the state of the
  * requests, the hop budget and the earlier rounds only from the launch commit and its own
  * commits, so a bundle that writes a request or a Round close changes nothing the kernel does.
  * A recommendation counts when the bundle that wrote it is not side-logged.
@@ -61,7 +61,7 @@ import java.util.UUID;
  * rules, and is otherwise side-logged with the first rule it breaks, as a {@link Refusal}.
  *
  * <ol>
- * <li>Its author has a Station capability in the registry for the topic of an outstanding
+ * <li>Its author has a Service capability in the registry for the topic of an outstanding
  * request.</li>
  * <li>The Dialog move of each Recommendation it writes is among that capability's admissible
  * moves.</li>
@@ -96,7 +96,7 @@ import java.util.UUID;
  * the recommendation conceded to. The recommendation it stops at is the one the thread settles
  * on, and its Recommended value is the Chosen disposition. The Settled recommendations are the
  * recommendations stepped through, from the one settled on to the policy's first. So a
- * curator's concession of a station's assertion settles on the assertion's value and lists the
+ * curator's concession of a service's assertion settles on the assertion's value and lists the
  * assertion and then the concession, and an assertion the policy prefers directly settles on
  * its own value and lists itself alone. The same commit marks every outstanding request
  * Request satisfied, with its topic and statement tree unchanged, and writes a Kourier
@@ -110,7 +110,7 @@ import java.util.UUID;
  * reason {@link #CLOSED_UNSETTLED_REASON}. It writes no Kourier performance. The kourier is then
  * at rest, and an effector has nothing to carry out.
  */
-public final class Kernel implements Station {
+public final class Kernel implements Service {
 
     private static final KourierPattern RECOMMENDATION = KourierPattern.RECOMMENDATION;
     private static final KourierPattern ROUND_CLOSE = KourierPattern.ROUND_CLOSE;
@@ -127,18 +127,18 @@ public final class Kernel implements Station {
             KourierTerm.SURFACE_TO_CURATOR.id(), KourierTerm.SETTLE_THREAD.id(),
             KourierTerm.CLOSE_THREAD.id());
 
-    private final StationKey key;
+    private final ServiceKey key;
     private final TurnPolicy policy;
     private final CapabilityRegistry registry;
 
     /**
      * Creates a kernel.
      *
-     * @param key      the kernel station's key, with its private half
+     * @param key      the kernel service's key, with its private half
      * @param policy   the turn policy that routes each round
-     * @param registry the registry that says which stations exist and which moves each may make
+     * @param registry the registry that says which services exist and which moves each may make
      */
-    public Kernel(StationKey key, TurnPolicy policy, CapabilityRegistry registry) {
+    public Kernel(ServiceKey key, TurnPolicy policy, CapabilityRegistry registry) {
         this.key = key;
         this.policy = policy;
         this.registry = registry;
@@ -147,11 +147,11 @@ public final class Kernel implements Station {
     /**
      * The kernel's identity.
      *
-     * @return the kernel station concept's UUID, the STAMP author of its commits
+     * @return the kernel service concept's UUID, the STAMP author of its commits
      */
     @Override
-    public UUID station() {
-        return key.station();
+    public UUID service() {
+        return key.service();
     }
 
     /**
@@ -184,7 +184,7 @@ public final class Kernel implements Station {
         for (Round.SideLogged refused : round.sideLogged()) {
             sideLogged.add(refused.bundle().id());
         }
-        CommitBuilder builder = new CommitBuilder(kourier, station(), KourierTerm.KOURIER_MODULE.id(),
+        CommitBuilder builder = new CommitBuilder(kourier, service(), KourierTerm.KOURIER_MODULE.id(),
                 latest + 1, round.priors())
                 .semantic(MailKourier.roundCloseId(kourier, round.number()), ROUND_CLOSE, kourier,
                         round.number(), ids(round.cast()), sideLogged, routing.decision());
@@ -241,7 +241,7 @@ public final class Kernel implements Station {
         List<Commit> bundles = new ArrayList<>();
         List<Commit> castSoFar = new ArrayList<>();
         for (Commit commit : ordered) {
-            boolean bundle = commit != launch && !commit.author().equals(station());
+            boolean bundle = commit != launch && !commit.author().equals(service());
             if (bundle && !castIds.contains(commit.id()) && !sideLoggedIds.contains(commit.id())) {
                 bundles.add(commit);
             } else {
@@ -283,7 +283,7 @@ public final class Kernel implements Station {
                                     Map<UUID, Commit> byId, Set<UUID> sideLoggedIds, List<Commit> castSoFar) {
         Optional<Set<UUID>> admissible = admissibleMoves(bundle.author(), topics);
         if (admissible.isEmpty()) {
-            return Optional.of(Refusal.UNKNOWN_STATION);
+            return Optional.of(Refusal.UNKNOWN_SERVICE);
         }
         List<SemanticChronology> moves = new ArrayList<>();
         for (TinkarMsg record : bundle.records()) {
@@ -382,7 +382,7 @@ public final class Kernel implements Station {
 
     /** Whether the kernel takes an entry as it stands: the launch commit's and its own. */
     private boolean stands(KourierView.Entry entry, Commit launch) {
-        return entry.commit().equals(launch.id()) || entry.author().equals(station());
+        return entry.commit().equals(launch.id()) || entry.author().equals(service());
     }
 
     private List<KourierView.Entry> outstandingRequests(KourierView view, Commit launch) {
@@ -407,7 +407,7 @@ public final class Kernel implements Station {
         for (KourierView.Entry latest : view.latest(ROUND_CLOSE)) {
             KourierView.Entry own = null;
             for (KourierView.Entry version : view.history(latest.semantic())) {
-                if (version.patternId().equals(ROUND_CLOSE.id()) && version.author().equals(station())) {
+                if (version.patternId().equals(ROUND_CLOSE.id()) && version.author().equals(service())) {
                     own = version;
                 }
             }
@@ -433,8 +433,8 @@ public final class Kernel implements Station {
     private Optional<Set<UUID>> admissibleMoves(UUID author, List<UUID> topics) {
         Set<UUID> moves = null;
         for (UUID topic : topics) {
-            for (CapabilityRegistry.Capability capability : registry.stationsFor(topic)) {
-                if (capability.station().equals(author)) {
+            for (CapabilityRegistry.Capability capability : registry.servicesFor(topic)) {
+                if (capability.service().equals(author)) {
                     if (moves == null) {
                         moves = new HashSet<>();
                     }

@@ -1,0 +1,97 @@
+stamp 5d74dc6a-9f08-59c3-b7b3-fe4fe21b6736
+  status Active state <09f12001> | time 2026-12-01T00:00:00Z | author Golden curator <1d9b0d52> | module Kourier module <90f83144> | path Development path <1f200ca6>
+  concept Golden mail adapter <72cf9337>
+  semantic dbe5684d-34c4-575b-9af9-89d88f2270d2
+    pattern Service key pattern <49255c07>
+    on      Golden mail adapter <72cf9337>
+    - Signature algorithm: Ed25519 signature <7e8d51ce>
+    - Public key: 32 bytes 48af5a636f3fd4446e62c06f31355387ac61f8df2e0959f7ad49060c27cf8534
+    - Key agreement algorithm: X25519 key agreement <5786097a>
+    - Encryption public key: 32 bytes 3fca44a9569ade165d4722d45af00182c253aaeceb179ff72b00170588c63269
+    - Prior service keys: []
+  semantic 465f08f2-f13b-54fb-a412-c23909952545
+    pattern Service capability pattern <b1d90f15>
+    on      Golden mail adapter <72cf9337>
+    - Service kind: Mail adapter service <fc322c81>
+    - Handled topic: Mail triage <7fc53d33>
+    - Admissible moves: {}
+    - Match priority: 1
+    - Delivery locator: "file:/var/kourier/golden-mail-adapter/in"
+    - Reads content: false
+    - Coordinate signature: "development latest"
+  concept Golden scoring service <8b3c7031>
+  semantic 810c7b84-0112-5af5-b499-2007a4b38ee4
+    pattern Service key pattern <49255c07>
+    on      Golden scoring service <8b3c7031>
+    - Signature algorithm: Ed25519 signature <7e8d51ce>
+    - Public key: 32 bytes f3d493f539dabc4aa46292f0cef514979662ba7329c53dd5a19625937955c34e
+    - Key agreement algorithm: X25519 key agreement <5786097a>
+    - Encryption public key: 32 bytes 003535a4c9fa313d3a14bbb5fc601ecbed64c81db41c44a68b50281ae012fa29
+    - Prior service keys: []
+  semantic 041b09ce-a640-59c8-8184-4a126be8ca64
+    pattern Service capability pattern <b1d90f15>
+    on      Golden scoring service <8b3c7031>
+    - Service kind: Scoring service <200cae96>
+    - Handled topic: Mail triage <7fc53d33>
+    - Admissible moves: {Refine move <404d5994>, Assert move <a51ccec9>, Retract move <e74645b3>}
+    - Match priority: 2
+    - Delivery locator: "file:/var/kourier/golden-scoring-service/in"
+    - Reads content: false
+    - Coordinate signature: "development latest"
+  concept Golden language service <b4734e30>
+  semantic d2db7a15-ad18-5bd9-b45f-eca905b9ca2a
+    pattern Service key pattern <49255c07>
+    on      Golden language service <b4734e30>
+    - Signature algorithm: Ed25519 signature <7e8d51ce>
+    - Public key: 32 bytes 5a8d9a6df870ed1ce4ab1022c0fb9fcbaef950db1e03b1aacd475c85a411bb2e
+    - Key agreement algorithm: X25519 key agreement <5786097a>
+    - Encryption public key: 32 bytes 44d0a7f386891388fb272032ccdb0c8a9942c4a10b61a13919f7eef153a6e366
+    - Prior service keys: []
+  semantic 151d31d3-6fc6-5734-b8e5-2b442705ff49
+    pattern Service capability pattern <b1d90f15>
+    on      Golden language service <b4734e30>
+    - Service kind: Language service <01a7dc4f>
+    - Handled topic: Mail triage <7fc53d33>
+    - Admissible moves: {Refine move <404d5994>, Assert move <a51ccec9>, Retract move <e74645b3>}
+    - Match priority: 3
+    - Delivery locator: "file:/var/kourier/golden-language-service/in"
+    - Reads content: true
+    - Coordinate signature: "development latest"
+  concept Golden kernel <4d2efb64>
+  semantic 5df54e1b-a8c9-5e95-b3b4-a781ce23ed83
+    pattern Service key pattern <49255c07>
+    on      Golden kernel <4d2efb64>
+    - Signature algorithm: Ed25519 signature <7e8d51ce>
+    - Public key: 32 bytes 4240a857d0dc41a96d0bb49e893666270714cc7ef6c043b5672c10ed931ea3fb
+    - Key agreement algorithm: X25519 key agreement <5786097a>
+    - Encryption public key: 32 bytes 59d48597ca72950417fe1770c9450188cfbf879c15931d7f8f7ef60072fdc375
+    - Prior service keys: []
+  semantic 6f8a159c-150b-54d3-8357-5a260df678a5
+    pattern Service capability pattern <b1d90f15>
+    on      Golden kernel <4d2efb64>
+    - Service kind: Kernel service <abb80d2a>
+    - Handled topic: Mail triage <7fc53d33>
+    - Admissible moves: {}
+    - Match priority: 4
+    - Delivery locator: "file:/var/kourier/golden-kernel/in"
+    - Reads content: false
+    - Coordinate signature: "development latest"
+  concept Golden curator <1d9b0d52>
+  semantic 4695694e-7008-5aa5-acfe-5b2754db6d69
+    pattern Service key pattern <49255c07>
+    on      Golden curator <1d9b0d52>
+    - Signature algorithm: Ed25519 signature <7e8d51ce>
+    - Public key: 32 bytes 8933b8f475399844545841d205bf03dbd5d1f6ef3822eb2c17c3b6c03261f3cc
+    - Key agreement algorithm: X25519 key agreement <5786097a>
+    - Encryption public key: 32 bytes 964feeb9ec3fd0aeb2420e786ccfef69b59bdf29fb3cdc535fb619c39ec18517
+    - Prior service keys: []
+  semantic 0652296d-d7fd-51c3-8b47-68ae8ff23bdc
+    pattern Service capability pattern <b1d90f15>
+    on      Golden curator <1d9b0d52>
+    - Service kind: Curator service <fd5323c7>
+    - Handled topic: Mail triage <7fc53d33>
+    - Admissible moves: {Challenge move <9363e8ac>, Assert move <a51ccec9>, Retract move <e74645b3>, Concede move <fa7affac>}
+    - Match priority: 5
+    - Delivery locator: "file:/var/kourier/golden-curator/in"
+    - Reads content: true
+    - Coordinate signature: "development latest"

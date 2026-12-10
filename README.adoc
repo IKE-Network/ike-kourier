@@ -8,7 +8,7 @@ It is a draft for review: local only, on branch `kourier-contract-v0`, not pushe
 | `contract/kourier-contract-v0.adoc` | The contract: serialization with the existing Tinkar protobuf, the hash link and signature, delivery semantics, the golden kouriers, the workstream interfaces and the open issues.
 | `contract/proposed-patterns.adoc` | The 15 patterns and their concepts proposed for the starter set. Generated; do not edit.
 | `contract/workstream-briefs.adoc` | One ready-to-start brief for each parallel workstream.
-| `ike-kourier-core/golden/` | One mail kourier at three points of its life, the station registry, and a readable dump of each.
+| `ike-kourier-core/golden/` | One mail kourier at three points of its life, the service registry, and a readable dump of each.
 | `ike-kourier-core/src/main/java/network/ike/kourier` | The contract in code: identities, canonical hash, signature, kourier file, proposed terms.
 | `src/main/java/network/ike/kourier/api` | The interface each workstream implements.
 |===
@@ -23,9 +23,9 @@ The proposed patterns are a proposal until their wording is settled and they are
 mvn verify
 ----
 
-The tests verify the golden kouriers, the refusals a node must make, and that the committed golden files and proposal tables are what the code writes.
+The tests verify the golden kouriers, the refusals a station must make, and that the committed golden files and proposal tables are what the code writes.
 
 To regenerate the golden files and the proposal tables after a change to `KourierTerm`, `KourierPattern` or the golden scenario, run the class `network.ike.kourier.golden.GoldenKouriers` from the `ike-kourier-core` folder with two arguments, `golden` and `../contract/proposed-patterns.adoc`, and review the difference.
 
-The station keys in `golden/` are test keys derived from seeds in the source.
+The service keys in `golden/` are test keys derived from seeds in the source.
 They protect nothing.

@@ -7,7 +7,7 @@ import dev.ikm.tinkar.schema.SemanticChronology;
 import dev.ikm.tinkar.schema.SemanticVersion;
 import dev.ikm.tinkar.schema.TinkarMsg;
 import network.ike.kourier.api.CapabilityRegistry;
-import network.ike.kourier.api.StationKeys;
+import network.ike.kourier.api.ServiceKeys;
 import network.ike.kourier.golden.GoldenKouriers;
 import org.junit.jupiter.api.Test;
 
@@ -24,13 +24,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Exercises the chain on the golden kouriers: verification, the two-headed round, merging, and
- * the refusals a node must make.
+ * the refusals a station must make.
  */
 class KourierChainTest {
 
     private static final RegistryFile REGISTRY = RegistryFile.read(GoldenKouriers.registry(), UUID::equals);
 
-    private static KourierException refused(List<Commit> commits, StationKeys keys) {
+    private static KourierException refused(List<Commit> commits, ServiceKeys keys) {
         return assertThrows(KourierException.class, () -> KourierFile.verify(commits, keys));
     }
 
@@ -151,21 +151,21 @@ class KourierChainTest {
     }
 
     @Test
-    void anUntrustedKeyAndAnotherStationsKeyAreRefused() {
-        StationKeys none = keySemantic -> Optional.empty();
-        assertTrue(refused(GoldenKouriers.fresh(), none).getMessage().contains("not a trusted station key"));
-        StationKey kernel = GoldenKouriers.key("Golden kernel");
-        StationKeys wrong = keySemantic -> Optional.of(kernel);
-        assertTrue(refused(GoldenKouriers.fresh(), wrong).getMessage().contains("another station"));
+    void anUntrustedKeyAndAnotherServicesKeyAreRefused() {
+        ServiceKeys none = keySemantic -> Optional.empty();
+        assertTrue(refused(GoldenKouriers.fresh(), none).getMessage().contains("not a trusted service key"));
+        ServiceKey kernel = GoldenKouriers.key("Golden kernel");
+        ServiceKeys wrong = keySemantic -> Optional.of(kernel);
+        assertTrue(refused(GoldenKouriers.fresh(), wrong).getMessage().contains("another service"));
     }
 
     @Test
     void aLaunchCommitWithoutTheEnvelopeIsRefused() {
-        StationKey adapter = GoldenKouriers.key("Golden mail adapter");
+        ServiceKey adapter = GoldenKouriers.key("Golden mail adapter");
         UUID kourier = MailKourier.kourierId("no-envelope@mail.example.org");
         UUID topic = KourierTerm.MAIL_TRIAGE.id();
         UUID request = MailKourier.requestId(kourier, topic);
-        Commit launch = new CommitBuilder(kourier, adapter.station(), KourierTerm.KOURIER_MODULE.id(), 1L, List.of())
+        Commit launch = new CommitBuilder(kourier, adapter.service(), KourierTerm.KOURIER_MODULE.id(), 1L, List.of())
                 .semantic(request, KourierPattern.KOURIER_REQUEST, kourier, topic,
                         MailKourier.requestTree(request, topic), KourierTerm.REQUEST_OUTSTANDING.id(), "")
                 .seal(adapter);
@@ -173,18 +173,18 @@ class KourierChainTest {
     }
 
     @Test
-    void aGrantedStationReadsTheWholeMessage() {
+    void aGrantedServiceReadsTheWholeMessage() {
         List<Commit> fresh = GoldenKouriers.fresh();
         byte[] content = GoldenKouriers.message().messageContent();
-        assertArrayEquals(content, MailKourier.messageContent(fresh, GoldenKouriers.key("Golden language station")));
+        assertArrayEquals(content, MailKourier.messageContent(fresh, GoldenKouriers.key("Golden language service")));
         assertArrayEquals(content, MailKourier.messageContent(fresh, GoldenKouriers.key("Golden curator")));
     }
 
     @Test
-    void aStationWithoutAGrantCannotReadTheMessage() {
+    void aServiceWithoutAGrantCannotReadTheMessage() {
         List<Commit> fresh = GoldenKouriers.fresh();
         assertThrows(KourierException.class,
-                () -> MailKourier.messageContent(fresh, GoldenKouriers.key("Golden scoring station")));
+                () -> MailKourier.messageContent(fresh, GoldenKouriers.key("Golden scoring service")));
         String file = new String(KourierFile.bytes(fresh), java.nio.charset.StandardCharsets.ISO_8859_1);
         assertTrue(file.contains("Draft agenda for Thursday"), "the subject line is a header field, in the clear");
         assertTrue(!file.contains("Open items from last week"), "the body is not in the file in the clear");
@@ -195,7 +195,7 @@ class KourierChainTest {
         List<Commit> settled = GoldenKouriers.settled();
         KourierView.Entry byLanguage = null;
         for (KourierView.Entry entry : KourierView.of(settled).latest(KourierPattern.RECOMMENDATION)) {
-            if (entry.author().equals(GoldenKouriers.station("Golden language station"))) {
+            if (entry.author().equals(GoldenKouriers.service("Golden language service"))) {
                 byLanguage = entry;
             }
         }
@@ -216,17 +216,17 @@ class KourierChainTest {
 
     @Test
     void theRegistryNamesTheReaders() {
-        List<StationKey> readers = REGISTRY.readersFor(KourierTerm.MAIL_TRIAGE.id());
+        List<ServiceKey> readers = REGISTRY.readersFor(KourierTerm.MAIL_TRIAGE.id());
         assertEquals(2, readers.size());
-        assertTrue(readers.stream().noneMatch(k -> k.station().equals(GoldenKouriers.station("Golden scoring station"))));
+        assertTrue(readers.stream().noneMatch(k -> k.service().equals(GoldenKouriers.service("Golden scoring service"))));
     }
 
-    /** The golden registry with further Station key semantics for the language station appended. */
+    /** The golden registry with further Service key semantics for the language service appended. */
     private static RegistryFile registryWith(Object[]... keysAndPriors) {
         java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
         out.writeBytes(GoldenKouriers.registry());
         for (Object[] entry : keysAndPriors) {
-            StationKey key = (StationKey) entry[0];
+            ServiceKey key = (ServiceKey) entry[0];
             List<?> priors = (List<?>) entry[1];
             SemanticVersion.Builder version = SemanticVersion.newBuilder()
                     .setStampChronologyPublicId(Ids.pb(UUID.nameUUIDFromBytes(new byte[] {1})))
@@ -238,8 +238,8 @@ class KourierChainTest {
             try {
                 TinkarMsg.newBuilder().setSemanticChronology(SemanticChronology.newBuilder()
                         .setPublicId(Ids.pb(key.keySemantic()))
-                        .setReferencedComponentPublicId(Ids.pb(key.station()))
-                        .setPatternForSemanticPublicId(Ids.pb(KourierPattern.STATION_KEY.id()))
+                        .setReferencedComponentPublicId(Ids.pb(key.service()))
+                        .setPatternForSemanticPublicId(Ids.pb(KourierPattern.SERVICE_KEY.id()))
                         .addSemanticVersions(version)).build().writeDelimitedTo(out);
             } catch (java.io.IOException e) {
                 throw new IllegalStateException(e);
@@ -250,10 +250,10 @@ class KourierChainTest {
 
     @Test
     void theCurrentKeyIsTheOneNoOtherKeyReplaces() {
-        UUID language = GoldenKouriers.station("Golden language station");
-        UUID keyOne = StationKey.keySemanticId(language, 1);
-        StationKey keyTwo = StationKey.testKeyFromSeed(language, 2, "rotation test 2");
-        StationKey keyThree = StationKey.testKeyFromSeed(language, 3, "rotation test 3");
+        UUID language = GoldenKouriers.service("Golden language service");
+        UUID keyOne = ServiceKey.keySemanticId(language, 1);
+        ServiceKey keyTwo = ServiceKey.testKeyFromSeed(language, 2, "rotation test 2");
+        ServiceKey keyThree = ServiceKey.testKeyFromSeed(language, 3, "rotation test 3");
         assertEquals(keyOne, REGISTRY.currentKey(language).orElseThrow().keySemantic());
 
         RegistryFile rotated = registryWith(new Object[] {keyTwo, List.of(keyOne)});
@@ -272,11 +272,11 @@ class KourierChainTest {
     }
 
     @Test
-    void aGrantOpensOnlyForItsStationAndKourier() {
-        StationKey language = GoldenKouriers.key("Golden language station");
-        StationKey scoring = GoldenKouriers.key("Golden scoring station");
+    void aGrantOpensOnlyForItsServiceAndKourier() {
+        ServiceKey language = GoldenKouriers.key("Golden language service");
+        ServiceKey scoring = GoldenKouriers.key("Golden scoring service");
         UUID kourier = GoldenKouriers.fresh().getFirst().kourier();
-        java.security.SecureRandom random = StationKey.testRandom("grant test");
+        java.security.SecureRandom random = ServiceKey.testRandom("grant test");
         byte[] contentKey = ContentCrypto.newContentKey(random);
         ContentCrypto.Grant grant = ContentCrypto.grant(contentKey, kourier, language, random);
         assertArrayEquals(contentKey, ContentCrypto.open(grant, kourier, language));
@@ -287,25 +287,25 @@ class KourierChainTest {
     }
 
     @Test
-    void aStationThatReadsCanGrantAnotherStation() {
+    void aServiceThatReadsCanGrantAnotherService() {
         List<Commit> fresh = GoldenKouriers.fresh();
-        StationKey curator = GoldenKouriers.key("Golden curator");
-        StationKey scoring = GoldenKouriers.key("Golden scoring station");
+        ServiceKey curator = GoldenKouriers.key("Golden curator");
+        ServiceKey scoring = GoldenKouriers.key("Golden scoring service");
         UUID kourier = fresh.getFirst().kourier();
         UUID message = MailKourier.singleton(kourier, "mail-message");
-        CommitBuilder builder = new CommitBuilder(kourier, curator.station(), KourierTerm.KOURIER_MODULE.id(),
+        CommitBuilder builder = new CommitBuilder(kourier, curator.service(), KourierTerm.KOURIER_MODULE.id(),
                 fresh.getFirst().time() + 5, fresh);
         MailKourier.grant(builder, kourier, message, MailKourier.contentKey(fresh, curator),
-                REGISTRY.key(scoring.keySemantic()).orElseThrow(), StationKey.testRandom("regrant"));
+                REGISTRY.key(scoring.keySemantic()).orElseThrow(), ServiceKey.testRandom("regrant"));
         List<Commit> granted = KourierFile.order(List.of(fresh.getFirst(), builder.seal(curator)));
         KourierFile.verify(granted, REGISTRY);
         assertArrayEquals(GoldenKouriers.message().messageContent(), MailKourier.messageContent(granted, scoring));
     }
 
     @Test
-    void aStationCannotSignAnotherStationsCommit() {
+    void aServiceCannotSignAnotherServicesCommit() {
         Commit launch = GoldenKouriers.fresh().getFirst();
-        CommitBuilder builder = new CommitBuilder(launch.kourier(), GoldenKouriers.station("Golden kernel"),
+        CommitBuilder builder = new CommitBuilder(launch.kourier(), GoldenKouriers.service("Golden kernel"),
                 KourierTerm.KOURIER_MODULE.id(), launch.time() + 5, List.of(launch));
         assertThrows(KourierException.class, () -> builder.seal(GoldenKouriers.key("Golden curator")));
     }
@@ -325,11 +325,11 @@ class KourierChainTest {
     }
 
     @Test
-    void theRegistryMatchesStationsToTheTopicInOrderOfPreference() {
-        List<CapabilityRegistry.Capability> stations = REGISTRY.stationsFor(KourierTerm.MAIL_TRIAGE.id());
-        assertEquals(5, stations.size());
-        assertEquals(GoldenKouriers.station("Golden mail adapter"), stations.getFirst().station());
-        assertEquals(0, REGISTRY.stationsFor(KourierTerm.MAIL_DISPOSITION.id()).size());
+    void theRegistryMatchesServicesToTheTopicInOrderOfPreference() {
+        List<CapabilityRegistry.Capability> services = REGISTRY.servicesFor(KourierTerm.MAIL_TRIAGE.id());
+        assertEquals(5, services.size());
+        assertEquals(GoldenKouriers.service("Golden mail adapter"), services.getFirst().service());
+        assertEquals(0, REGISTRY.servicesFor(KourierTerm.MAIL_DISPOSITION.id()).size());
     }
 
     private static PublicId text(PublicId id) {

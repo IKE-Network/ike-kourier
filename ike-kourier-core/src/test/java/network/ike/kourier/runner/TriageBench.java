@@ -8,24 +8,24 @@ import network.ike.kourier.KourierPattern;
 import network.ike.kourier.KourierTerm;
 import network.ike.kourier.KourierView;
 import network.ike.kourier.MailKourier;
-import network.ike.kourier.StationKey;
+import network.ike.kourier.ServiceKey;
 import network.ike.kourier.effect.DispositionEffects;
-import network.ike.kourier.effect.EffectorStation;
+import network.ike.kourier.effect.EffectorService;
 import network.ike.kourier.effect.ImapEffector;
 import network.ike.kourier.kernel.Kernel;
 import network.ike.kourier.keys.FileKeyVault;
 import network.ike.kourier.mail.imap.ImapMailAdapter;
 import network.ike.kourier.mail.imap.ImapSettings;
-import network.ike.kourier.mail.imap.MailLaunchStation;
-import network.ike.kourier.node.file.FileKourierNode;
+import network.ike.kourier.mail.imap.MailLaunchService;
+import network.ike.kourier.station.file.FileKourierStation;
 import network.ike.kourier.policy.EvreteTurnPolicy;
 import network.ike.kourier.registry.LiveRegistry;
 import network.ike.kourier.registry.RegistryFileWriter;
-import network.ike.kourier.registry.StationDeclaration;
-import network.ike.kourier.station.language.ClaudeDispositionModel;
-import network.ike.kourier.station.language.LanguageStation;
-import network.ike.kourier.station.scoring.ScoringHistory;
-import network.ike.kourier.station.scoring.ScoringStation;
+import network.ike.kourier.registry.ServiceDeclaration;
+import network.ike.kourier.service.language.ClaudeDispositionModel;
+import network.ike.kourier.service.language.LanguageService;
+import network.ike.kourier.service.scoring.ScoringHistory;
+import network.ike.kourier.service.scoring.ScoringService;
 import network.ike.kourier.transport.FileKourierTransport;
 
 import java.io.IOException;
@@ -42,20 +42,20 @@ import java.util.UUID;
 /**
  * What the runner tests share: the IMAP server and the stand-in for the model on 127.0.0.1, one
  * invented message, a key vault and a registry file under the test's temporary folder, and the
- * real stations of mail triage. It is set up as the end-to-end test sets its pieces up. Nothing
+ * real services of mail triage. It is set up as the end-to-end test sets its pieces up. Nothing
  * leaves this machine.
  *
- * <p>The stations are declared on one node or on two. With two, node A hosts the mail adapter
- * and the scoring station, and node B hosts the language station, the kernel, the effector and
- * the curator. One vault holds every station's key, to keep the tests short: no test depends on
+ * <p>The services are declared on one station or on two. With two, station A hosts the mail adapter
+ * and the scoring service, and station B hosts the language service, the kernel, the effector and
+ * the curator. One vault holds every service's key, to keep the tests short: no test depends on
  * where a private key rests.
  */
 final class TriageBench implements AutoCloseable {
 
-    private static final UUID NAMESPACE = Ids.t5(Ids.STARTER_SET, "Station runner test stations");
+    private static final UUID NAMESPACE = Ids.t5(Ids.STARTER_SET, "Service runner test services");
     static final UUID MAIL_ADAPTER = Ids.t5(NAMESPACE, "Test mail adapter");
-    static final UUID SCORING = Ids.t5(NAMESPACE, "Test scoring station");
-    static final UUID LANGUAGE = Ids.t5(NAMESPACE, "Test language station");
+    static final UUID SCORING = Ids.t5(NAMESPACE, "Test scoring service");
+    static final UUID LANGUAGE = Ids.t5(NAMESPACE, "Test language service");
     static final UUID KERNEL = Ids.t5(NAMESPACE, "Test kernel");
     static final UUID CURATOR = Ids.t5(NAMESPACE, "Test curator");
     static final UUID EFFECTOR = Ids.t5(NAMESPACE, "Test effector");
@@ -92,21 +92,21 @@ final class TriageBench implements AutoCloseable {
     final Path folderB;
     final String locatorA;
     final String locatorB;
-    final ScoringStation scoring;
-    final LanguageStation language;
+    final ScoringService scoring;
+    final LanguageService language;
     final Kernel kernel;
-    final EffectorStation effector;
+    final EffectorService effector;
     private final long hopBudget;
 
     /**
      * Starts the servers, puts the one message in the INBOX, and makes the keys, the registry
-     * file and the stations.
+     * file and the services.
      *
      * @param folder    the test's temporary folder
-     * @param twoNodes  whether the stations are declared on two nodes
+     * @param twoStations  whether the services are declared on two stations
      * @param hopBudget the hop budget of the kouriers the launcher launches
      */
-    TriageBench(Path folder, boolean twoNodes, long hopBudget) throws Exception {
+    TriageBench(Path folder, boolean twoStations, long hopBudget) throws Exception {
         this.hopBudget = hopBudget;
         mail = new LocalMailServer();
         mail.deliver("INBOX", RAW, RECEIVED);
@@ -114,37 +114,37 @@ final class TriageBench implements AutoCloseable {
         api.answerTool(KourierTerm.REPLY_NEEDED.termName(), REASON);
 
         vault = new FileKeyVault(folder.resolve("vault"));
-        Map<UUID, List<StationKey>> histories = new LinkedHashMap<>();
-        for (UUID station : List.of(MAIL_ADAPTER, SCORING, LANGUAGE, KERNEL, CURATOR, EFFECTOR)) {
-            vault.enroll(station);
-            histories.put(station, vault.history(station));
+        Map<UUID, List<ServiceKey>> histories = new LinkedHashMap<>();
+        for (UUID service : List.of(MAIL_ADAPTER, SCORING, LANGUAGE, KERNEL, CURATOR, EFFECTOR)) {
+            vault.enroll(service);
+            histories.put(service, vault.history(service));
         }
-        language = LanguageStation.of(vault, LANGUAGE, new ClaudeDispositionModel(api.baseUrl(),
+        language = LanguageService.of(vault, LANGUAGE, new ClaudeDispositionModel(api.baseUrl(),
                 ClaudeDispositionModel.DEFAULT_MODEL, () -> "dummy-key-for-the-local-stand-in"));
 
-        folderA = folder.resolve("node-a");
-        folderB = folder.resolve("node-b");
-        locatorA = folderA.resolve(FileKourierNode.DELIVERY_FOLDER).toUri().toString();
-        locatorB = twoNodes ? folderB.resolve(FileKourierNode.DELIVERY_FOLDER).toUri().toString() : locatorA;
+        folderA = folder.resolve("station-a");
+        folderB = folder.resolve("station-b");
+        locatorA = folderA.resolve(FileKourierStation.DELIVERY_FOLDER).toUri().toString();
+        locatorB = twoStations ? folderB.resolve(FileKourierStation.DELIVERY_FOLDER).toUri().toString() : locatorA;
         Set<UUID> assertOnly = Set.of(KourierTerm.ASSERT_MOVE.id(), KourierTerm.RETRACT_MOVE.id(),
                 KourierTerm.REFINE_MOVE.id());
         Set<UUID> curatorMoves = Set.of(KourierTerm.ASSERT_MOVE.id(), KourierTerm.CHALLENGE_MOVE.id(),
                 KourierTerm.CONCEDE_MOVE.id(), KourierTerm.RETRACT_MOVE.id());
         String view = "development latest";
-        List<StationDeclaration> declarations = List.of(
-                new StationDeclaration(MAIL_ADAPTER, KourierTerm.MAIL_ADAPTER_STATION.id(), TOPIC, Set.of(), 1,
+        List<ServiceDeclaration> declarations = List.of(
+                new ServiceDeclaration(MAIL_ADAPTER, KourierTerm.MAIL_ADAPTER_SERVICE.id(), TOPIC, Set.of(), 1,
                         locatorA, false, view),
-                new StationDeclaration(SCORING, KourierTerm.SCORING_STATION.id(), TOPIC, assertOnly, 2,
+                new ServiceDeclaration(SCORING, KourierTerm.SCORING_SERVICE.id(), TOPIC, assertOnly, 2,
                         locatorA, false, view),
-                new StationDeclaration(LANGUAGE, KourierTerm.LANGUAGE_STATION.id(), TOPIC, assertOnly, 3,
+                new ServiceDeclaration(LANGUAGE, KourierTerm.LANGUAGE_SERVICE.id(), TOPIC, assertOnly, 3,
                         locatorB, true, language.coordinateSignature()),
-                new StationDeclaration(KERNEL, KourierTerm.KERNEL_STATION.id(), TOPIC, Set.of(), 4,
+                new ServiceDeclaration(KERNEL, KourierTerm.KERNEL_SERVICE.id(), TOPIC, Set.of(), 4,
                         locatorB, false, view),
-                new StationDeclaration(CURATOR, KourierTerm.CURATOR_STATION.id(), TOPIC, curatorMoves, 5,
+                new ServiceDeclaration(CURATOR, KourierTerm.CURATOR_SERVICE.id(), TOPIC, curatorMoves, 5,
                         locatorB, true, view),
-                new StationDeclaration(EFFECTOR, KourierTerm.EFFECTOR_STATION.id(), TOPIC, Set.of(), 6,
+                new ServiceDeclaration(EFFECTOR, KourierTerm.EFFECTOR_SERVICE.id(), TOPIC, Set.of(), 6,
                         locatorB, false, view));
-        Path registryFile = folder.resolve("stations.registry.pb");
+        Path registryFile = folder.resolve("services.registry.pb");
         RegistryFileWriter.write(registryFile, declarations, histories, CURATOR,
                 Instant.parse("2026-12-01T00:00:00Z").toEpochMilli());
         registry = new LiveRegistry(registryFile, UUID::equals);
@@ -153,9 +153,9 @@ final class TriageBench implements AutoCloseable {
         }
 
         policy = new EvreteTurnPolicy(Set.of(CURATOR));
-        scoring = ScoringStation.of(vault, SCORING, ScoringHistory.empty());
-        kernel = new Kernel(vault.stationKey(KERNEL), policy, registry);
-        effector = new EffectorStation(vault.stationKey(EFFECTOR),
+        scoring = ScoringService.of(vault, SCORING, ScoringHistory.empty());
+        kernel = new Kernel(vault.serviceKey(KERNEL), policy, registry);
+        effector = new EffectorService(vault.serviceKey(EFFECTOR),
                 new ImapEffector(new network.ike.kourier.effect.ImapSettings(LocalMailServer.ACCOUNT, "127.0.0.1",
                         mail.port(), network.ike.kourier.effect.ImapSettings.Security.LOOPBACK_PLAINTEXT,
                         LocalMailServer.USER).withEnabled(true), mail.password(),
@@ -164,37 +164,37 @@ final class TriageBench implements AutoCloseable {
     }
 
     /**
-     * A launcher that scans the INBOX and launches into a node.
+     * A launcher that scans the INBOX and launches into a station.
      *
-     * @param node the node the kouriers are launched into
-     * @return the launcher, to register with the mail adapter's station
+     * @param station the station the kouriers are launched into
+     * @return the launcher, to register with the mail adapter's service
      */
-    Launcher launcher(FileKourierNode node) {
-        MailLaunchStation station = new MailLaunchStation(new ImapMailAdapter(new ImapSettings(
+    Launcher launcher(FileKourierStation station) {
+        MailLaunchService service = new MailLaunchService(new ImapMailAdapter(new ImapSettings(
                 LocalMailServer.ACCOUNT, "127.0.0.1", mail.port(), ImapSettings.Security.NONE, LocalMailServer.USER,
-                List.of("INBOX"), "Sent"), mail.password()), registry, vault.stationKey(MAIL_ADAPTER),
-                policy.policy(), hopBudget, node);
-        return now -> station.scan(Instant.EPOCH);
+                List.of("INBOX"), "Sent"), mail.password()), registry, vault.serviceKey(MAIL_ADAPTER),
+                policy.policy(), hopBudget, station);
+        return now -> service.scan(Instant.EPOCH);
     }
 
     /**
-     * A runner with every station of mail triage on node A.
+     * A runner with every service of mail triage on station A.
      *
-     * @param node node A
+     * @param station station A
      * @return the builder, for a test to add to
      */
-    StationRunner.Builder allOn(FileKourierNode node) {
-        return StationRunner.on(node, registry)
-                .launcher(MAIL_ADAPTER, launcher(node))
-                .station(Phase.CONTRIBUTE, scoring)
-                .station(Phase.CONTRIBUTE, language)
-                .station(Phase.CLOSE, kernel)
-                .station(Phase.EFFECT, effector)
+    StationRunner.Builder allOn(FileKourierStation station) {
+        return StationRunner.on(station, registry)
+                .launcher(MAIL_ADAPTER, launcher(station))
+                .service(Phase.CONTRIBUTE, scoring)
+                .service(Phase.CONTRIBUTE, language)
+                .service(Phase.CLOSE, kernel)
+                .service(Phase.EFFECT, effector)
                 .transport(transport);
     }
 
     /**
-     * The curator's ratification of the language station's recommendation, built as the
+     * The curator's ratification of the language service's recommendation, built as the
      * end-to-end test builds it: a Concede move on the Reply needed recommendation, with the
      * kourier's one head as its prior commit.
      *
@@ -219,11 +219,11 @@ final class TriageBench implements AutoCloseable {
                         concede, choose, KourierTerm.CONCEPT_SELECTION.id(), reply,
                         KourierTerm.GROUND_NOT_APPLICABLE.id(), KourierTerm.AES_256_GCM_CIPHER.id(), new byte[0],
                         List.of(head.id()), List.of())
-                .seal(vault.stationKey(CURATOR));
+                .seal(vault.serviceKey(CURATOR));
     }
 
     /**
-     * The curator's retraction of every assertion the stations made: one Retract move on each
+     * The curator's retraction of every assertion the services made: one Retract move on each
      * Assert move in the kourier, in one bundle, with the kourier's one head as its prior
      * commit.
      *
@@ -252,7 +252,7 @@ final class TriageBench implements AutoCloseable {
                     KourierTerm.GROUND_NOT_APPLICABLE.id(), KourierTerm.AES_256_GCM_CIPHER.id(), new byte[0],
                     List.of(head.id()), List.of());
         }
-        return builder.seal(vault.stationKey(CURATOR));
+        return builder.seal(vault.serviceKey(CURATOR));
     }
 
     /**
@@ -267,16 +267,16 @@ final class TriageBench implements AutoCloseable {
     }
 
     /**
-     * The commits of a kourier that a station wrote, in canonical order.
+     * The commits of a kourier that a service wrote, in canonical order.
      *
      * @param commits the kourier's commits
-     * @param station the station
-     * @return the station's commits
+     * @param service the service
+     * @return the service's commits
      */
-    static List<Commit> by(List<Commit> commits, UUID station) {
+    static List<Commit> by(List<Commit> commits, UUID service) {
         List<Commit> result = new ArrayList<>();
         for (Commit commit : KourierFile.order(commits)) {
-            if (commit.author().equals(station)) {
+            if (commit.author().equals(service)) {
                 result.add(commit);
             }
         }

@@ -73,7 +73,7 @@ public final class Fleet {
      * {@code .local}.
      *
      * @param machine a machine of this fleet
-     * @return the name a fleet's configuration gives for the nodes on that machine
+     * @return the name a fleet's configuration gives for the stations on that machine
      */
     public String hostForOthers(Machine machine) {
         String host = machine.host();

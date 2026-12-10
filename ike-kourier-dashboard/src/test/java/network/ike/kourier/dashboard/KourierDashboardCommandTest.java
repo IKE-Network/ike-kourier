@@ -27,7 +27,7 @@ class KourierDashboardCommandTest {
 
     private StandIns standIns;
     private Fleet fleet;
-    private NodeClient client;
+    private StationClient client;
     private FleetMembers members;
     private ByteArrayOutputStream out;
     private ByteArrayOutputStream err;
@@ -37,7 +37,7 @@ class KourierDashboardCommandTest {
         standIns = new StandIns(work);
         Path peers = Files.writeString(work.resolve("peers.conf"), "kec-studio.local\ngraphlet.local\n");
         fleet = new Fleet(peers, () -> "this-mac");
-        client = new NodeClient(standIns.access());
+        client = new StationClient(standIns.access());
         members = new FleetMembers(standIns.membersFile());
     }
 
@@ -58,7 +58,7 @@ class KourierDashboardCommandTest {
     }
 
     @Test
-    void theTestFleetIsCreatedAndListedWithItsNodesInTheFleet() {
+    void theTestFleetIsCreatedAndListedWithItsStationsInTheFleet() {
         standIns.software(fleet.local());
         standIns.unreachable("graphlet.local", true);
         assertEquals(0, run("create-test-fleet"), err());
@@ -70,7 +70,7 @@ class KourierDashboardCommandTest {
         assertTrue(listing.contains("Unreachable"), listing);
         assertTrue(listing.contains("Not installed"), listing);
 
-        assertEquals(0, run("nodes", "local"), err());
+        assertEquals(0, run("stations", "local"), err());
         assertTrue(out().contains("test-1") && out().contains("test-2"), out());
         assertEquals(0, run("status", "local", "test-2"), err());
         assertTrue(out().contains("test-2"), out());
@@ -84,10 +84,10 @@ class KourierDashboardCommandTest {
     }
 
     @Test
-    void aNodeIsAddedOnAnotherMachineTakenOutPutBackAndRemovedOnlyWithYes() throws NodeException {
+    void aStationIsAddedOnAnotherMachineTakenOutPutBackAndRemovedOnlyWithYes() throws StationException {
         Machine studio = fleet.find("kec-studio.local").orElseThrow();
         standIns.software(studio);
-        assertEquals(0, run("add-node", "kec-studio.local", "studio-1", "kernel", "curator"), err());
+        assertEquals(0, run("add-station", "kec-studio.local", "studio-1", "kernel", "curator"), err());
         assertEquals(List.of("kernel", "curator"), standIns.roles(studio, "studio-1"));
         assertTrue(standIns.running(studio, "studio-1"));
         assertEquals(1, members.read().size());
@@ -102,9 +102,9 @@ class KourierDashboardCommandTest {
         assertFalse(standIns.running(studio, "studio-1"));
         assertEquals(0, run("start", "kec-studio.local", "studio-1"), err());
 
-        assertEquals(2, run("remove-node", "kec-studio.local", "studio-1"));
+        assertEquals(2, run("remove-station", "kec-studio.local", "studio-1"));
         assertTrue(standIns.exists(studio, "studio-1"));
-        assertEquals(0, run("remove-node", "kec-studio.local", "studio-1", "--yes"), err());
+        assertEquals(0, run("remove-station", "kec-studio.local", "studio-1", "--yes"), err());
         assertFalse(standIns.exists(studio, "studio-1"));
         assertEquals(0, members.read().size());
     }
@@ -114,12 +114,12 @@ class KourierDashboardCommandTest {
         assertEquals(2, run());
         assertEquals(2, run("dance"));
         assertEquals(2, run("status", "local"));
-        assertEquals(2, run("nodes", "nowhere.example.org"));
+        assertEquals(2, run("stations", "nowhere.example.org"));
         assertTrue(err().contains("No machine named nowhere.example.org"), err());
-        assertEquals(1, run("add-node", "local", "Bad Name", "kernel"));
-        assertEquals(1, run("add-node", "local", "fine", "juggler"));
+        assertEquals(1, run("add-station", "local", "Bad Name", "kernel"));
+        assertEquals(1, run("add-station", "local", "fine", "juggler"));
         standIns.unreachable("graphlet.local", true);
-        assertEquals(1, run("nodes", "graphlet.local"));
+        assertEquals(1, run("stations", "graphlet.local"));
         assertEquals(0, run("apply"), err());
         assertEquals(0, run("fleet"), err());
     }
@@ -127,14 +127,14 @@ class KourierDashboardCommandTest {
     @Test
     void updateFleetReinstallsAndRestartsAndSelfUpdateOnlyChecks() {
         Machine local = fleet.local();
-        standIns.node(local, "here", true, NodeRole.KERNEL);
+        standIns.station(local, "here", true, ServiceKind.KERNEL);
         standIns.installScript(local, false);
         standIns.unreachable("graphlet.local", true);
         Machine studio = fleet.find("kec-studio.local").orElseThrow();
         standIns.installScript(studio, false);
-        standIns.node(studio, "studio-1", false, NodeRole.SCORING);
+        standIns.station(studio, "studio-1", false, ServiceKind.SCORING);
         assertEquals(1, run("update-fleet"), "graphlet.local could not be reached");
-        assertTrue(out().contains("this-mac: Installed the node"), out());
+        assertTrue(out().contains("this-mac: Installed the station"), out());
         assertTrue(err().contains("restarted here"), err());
         assertTrue(err().contains("graphlet.local: not updated."), err());
         standIns.unreachable("graphlet.local", false);
@@ -149,7 +149,7 @@ class KourierDashboardCommandTest {
         Machine studio = fleet.find("kec-studio.local").orElseThrow();
         standIns.installScript(studio, false);
         assertEquals(0, run("install", "kec-studio.local"), err());
-        assertTrue(out().contains("Building the node"), out());
-        assertTrue(out().contains("The node software was installed on kec-studio.local."), out());
+        assertTrue(out().contains("Building the station"), out());
+        assertTrue(out().contains("The station software was installed on kec-studio.local."), out());
     }
 }

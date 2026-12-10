@@ -5,29 +5,29 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * What one reading of a machine found: its state, the status of each node on it when the node
+ * What one reading of a machine found: its state, the status of each station on it when the station
  * software answered, and the failure in plain words when the reading failed.
  *
  * @param machine the machine
  * @param state   the machine's state
- * @param nodes   the status of each node on the machine, in the software's order; empty unless it
+ * @param stations   the status of each station on the machine, in the software's order; empty unless it
  *                answered, or answered before and now fails to
  * @param failure why the reading failed, in plain words; null when it did not
  */
-public record MachineReading(Machine machine, MachineState state, List<NodeStatus> nodes, String failure) {
+public record MachineReading(Machine machine, MachineState state, List<StationStatus> stations, String failure) {
 
     /**
      * Checks the machine and state and keeps the list unchangeable.
      *
      * @param machine the machine
      * @param state   the machine's state
-     * @param nodes   the status of each node, or null for none
+     * @param stations   the status of each station, or null for none
      * @param failure the failure, or null
      */
     public MachineReading {
         Objects.requireNonNull(machine, "machine");
         Objects.requireNonNull(state, "state");
-        nodes = nodes == null ? List.of() : List.copyOf(nodes);
+        stations = stations == null ? List.of() : List.copyOf(stations);
     }
 
     /**
@@ -41,22 +41,22 @@ public record MachineReading(Machine machine, MachineState state, List<NodeStatu
     }
 
     /**
-     * The status of one node on the machine.
+     * The status of one station on the machine.
      *
-     * @param node the node's name
-     * @return the status, empty when the machine has no node of that name
+     * @param station the station's name
+     * @return the status, empty when the machine has no station of that name
      */
-    public Optional<NodeStatus> node(String node) {
-        return nodes.stream().filter(status -> node.equals(status.node())).findFirst();
+    public Optional<StationStatus> station(String station) {
+        return stations.stream().filter(status -> station.equals(status.station())).findFirst();
     }
 
     /**
-     * The version of the node software, as the machine's nodes report it.
+     * The version of the station software, as the machine's stations report it.
      *
-     * @return the version, empty when no node said
+     * @return the version, empty when no station said
      */
     public String version() {
-        return nodes.stream().map(NodeStatus::version).filter(version -> version != null && !version.isBlank())
+        return stations.stream().map(StationStatus::version).filter(version -> version != null && !version.isBlank())
                 .findFirst().orElse("");
     }
 }

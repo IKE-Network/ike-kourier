@@ -5,7 +5,7 @@ import java.util.HexFormat;
 import java.util.UUID;
 
 /**
- * Moves a kourier file to a station's delivery locator. Workstream: scp transport.
+ * Moves a kourier file to a service's delivery locator. Workstream: scp transport.
  *
  * <p>Delivery is at-least-once. The transport writes the bytes under a temporary name in the
  * destination folder and renames the file to its final name when the write is complete, so a
@@ -15,9 +15,9 @@ public interface KourierTransport {
 
     /**
      * Delivers a kourier file. Returning normally means the file is at its final name at the
-     * locator. It does not mean a station has read it.
+     * locator. It does not mean a service has read it.
      *
-     * @param locator     the Delivery locator of the receiving station
+     * @param locator     the Delivery locator of the receiving service
      * @param kourier     the kourier's UUID
      * @param headHash    the commit hash of the last head in canonical order
      * @param kourierFile the bytes of the kourier file

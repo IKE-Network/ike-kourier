@@ -16,19 +16,19 @@ public enum KourierTerm {
     KOURIER_MODEL("Kourier model", "IKE base model concept",
             "The parts of a kourier and of the dialog held on it: the envelope, the requests and"
                     + " performances, the recommendations, the round and disposition records, the"
-                    + " station records and the seal of each commit."),
+                    + " service records and the seal of each commit."),
     KOURIER("Kourier", "Kourier model",
-            "A work item that travels between stations with its own history. A mail message"
+            "A work item that travels between services with its own history. A mail message"
                     + " awaiting triage is one kourier. A kourier is identified by its envelope,"
                     + " and every other pattern in this model is on an envelope or on something"
                     + " that is."),
 
     KOURIER_ENVELOPE("Kourier envelope", "Kourier model",
-            "What identifies a kourier and what a node reads to route it without reading the"
+            "What identifies a kourier and what a station reads to route it without reading the"
                     + " rest: the subject, the classification cache, the policy and the hop budget."
                     + " This is the meaning of the Kourier envelope pattern."),
     KOURIER_DISPATCH("Kourier dispatch", "Kourier model",
-            "The purpose of choosing the next station for a kourier. This is the purpose of the"
+            "The purpose of choosing the next service for a kourier. This is the purpose of the"
                     + " Kourier envelope pattern and of its fields."),
     KOURIER_KIND("Kourier kind", "Kourier model",
             "What sort of work a kourier is, such as the triage of one mail message. A"
@@ -39,7 +39,7 @@ public enum KourierTerm {
             "The component a kourier is about. For a mail triage kourier it is the mail message"
                     + " record."),
     CLASSIFICATION_CACHE("Classification cache", "Kourier model",
-            "The concepts a node matches a kourier's outstanding requests by, copied from the"
+            "The concepts a station matches a kourier's outstanding requests by, copied from the"
                     + " requests so that routing reads the envelope alone. It can always be"
                     + " recomputed from the requests."),
     GOVERNING_POLICY("Governing policy", "Kourier model",
@@ -56,8 +56,8 @@ public enum KourierTerm {
             "The purpose of knowing which requests on a kourier are still outstanding. This is"
                     + " the purpose of the Kourier request pattern and of its fields."),
     REQUEST_TOPIC("Request topic", "Kourier model",
-            "The topic concept of a request, repeated outside the statement tree so that a node"
-                    + " can match a station to the request by subsumption."),
+            "The topic concept of a request, repeated outside the statement tree so that a station"
+                    + " can match a service to the request by subsumption."),
     REQUEST_STATE("Request state", "Kourier model",
             "Where a request stands: outstanding, satisfied or unsatisfiable."),
     REQUEST_OUTSTANDING("Request outstanding", "Request state",
@@ -65,7 +65,7 @@ public enum KourierTerm {
     REQUEST_SATISFIED("Request satisfied", "Request state",
             "A request state: a performance statement is attached to the request."),
     REQUEST_UNSATISFIABLE("Request unsatisfiable", "Request state",
-            "A request state: a station or a person recorded that the request cannot be met,"
+            "A request state: a service or a person recorded that the request cannot be met,"
                     + " with the reason."),
     REQUEST_STATE_REASON("Request state reason", "Kourier model",
             "Why a request has its state, in words. It is empty for an outstanding or satisfied"
@@ -79,33 +79,33 @@ public enum KourierTerm {
                     + " Kourier performance pattern and of its field."),
 
     RECOMMENDATION("Recommendation", "Kourier model",
-            "One move by one station in the dialog on a kourier, about a target component. An"
+            "One move by one service in the dialog on a kourier, about a target component. An"
                     + " assertion that a message should be archived is one. This is the meaning of"
                     + " the Recommendation pattern."),
     DIALOG_CONTRIBUTION("Dialog contribution", "Kourier model",
-            "The purpose of recording a station's move so the kernel can check it and count it."
+            "The purpose of recording a service's move so the kernel can check it and count it."
                     + " This is the purpose of the Recommendation pattern and of its fields."),
     DIALOG_MOVE("Dialog move", "Kourier model",
             "The kind of step a recommendation is in the dialog."),
     ASSERT_MOVE("Assert move", "Dialog move",
-            "A dialog move: the station puts a value forward for the target."),
+            "A dialog move: the service puts a value forward for the target."),
     CHALLENGE_MOVE("Challenge move", "Dialog move",
-            "A dialog move: the station disputes the target recommendation, with grounds. Only"
+            "A dialog move: the service disputes the target recommendation, with grounds. Only"
                     + " the challenger closes a challenge, by retracting it or conceding."),
     DEFEND_MOVE("Defend move", "Dialog move",
-            "A dialog move: the station answers a challenge to the target recommendation, with"
+            "A dialog move: the service answers a challenge to the target recommendation, with"
                     + " grounds."),
     RETRACT_MOVE("Retract move", "Dialog move",
-            "A dialog move: the station withdraws the target recommendation, which was its own."
-                    + " A curator station may also withdraw a recommendation of another station."),
+            "A dialog move: the service withdraws the target recommendation, which was its own."
+                    + " A curator service may also withdraw a recommendation of another service."),
     CONCEDE_MOVE("Concede move", "Dialog move",
-            "A dialog move: the station accepts the target recommendation. A person's"
+            "A dialog move: the service accepts the target recommendation. A person's"
                     + " ratification is a concede move."),
     REFINE_MOVE("Refine move", "Dialog move",
-            "A dialog move: the station replaces one of its recommendations with a better one, a"
+            "A dialog move: the service replaces one of its recommendations with a better one, a"
                     + " retraction and an assertion linked in one bundle."),
     CLARIFY_MOVE("Clarify move", "Dialog move",
-            "A dialog move: the station asks or answers a question about the target without"
+            "A dialog move: the service asks or answers a question about the target without"
                     + " changing what is asserted."),
     RECOMMENDED_OPERATION("Recommended operation", "Kourier model",
             "What a recommendation would do to its target if cast."),
@@ -144,17 +144,17 @@ public enum KourierTerm {
             "A ground class: the reason is a standing instruction the owner gave."),
     GROUNDS_TEXT("Grounds text", "Kourier model",
             "The reason for a move in words a person can read, encrypted with the content cipher"
-                    + " under the kourier's content key. It is empty when the station gives no"
+                    + " under the kourier's content key. It is empty when the service gives no"
                     + " reason or holds no content grant."),
     READ_BINDING("Read binding", "Kourier model",
             "The commits a recommendation was computed against: the heads of the kourier the"
-                    + " station read."),
+                    + " service read."),
     SUPERSEDED_RECOMMENDATIONS("Superseded recommendations", "Kourier model",
             "The earlier recommendations a refine move replaces. It is empty for every other"
                     + " move."),
 
     RECOMMENDATION_SCORE("Recommendation score", "Kourier model",
-            "A number a scoring station computed for a recommendation. This is the meaning of"
+            "A number a scoring service computed for a recommendation. This is the meaning of"
                     + " the Recommendation score pattern."),
     RECOMMENDATION_RANKING("Recommendation ranking", "Kourier model",
             "The purpose of ordering recommendations for the turn policy. This is the purpose of"
@@ -181,14 +181,14 @@ public enum KourierTerm {
     ROUND_NUMBER("Round number", "Kourier model",
             "The position of a round in the dialog, counted from one."),
     CAST_BUNDLES("Cast bundles", "Kourier model",
-            "The commits a round accepted, each one station's bundle."),
+            "The commits a round accepted, each one service's bundle."),
     SIDE_LOGGED_BUNDLES("Side-logged bundles", "Kourier model",
             "The commits a round refused as not legal. They stay on the chain and have no"
                     + " effect."),
     ROUTING_DECISION("Routing decision", "Kourier model",
             "What the turn policy chose at the close of a round."),
     ANOTHER_ROUND("Another round", "Routing decision",
-            "A routing decision: the stations are asked again."),
+            "A routing decision: the services are asked again."),
     SURFACE_TO_CURATOR("Surface to curator", "Routing decision",
             "A routing decision: the kourier is shown to the person who decides."),
     SETTLE_THREAD("Settle thread", "Routing decision",
@@ -239,58 +239,58 @@ public enum KourierTerm {
             "What the effect touched, in the outside system's own terms, such as the folder a"
                     + " message was moved to."),
 
-    KOURIER_STATION("Kourier station", "Kourier model",
-            "A participant that reads kouriers and writes commits on them. Each station is an"
+    KOURIER_SERVICE("Kourier service", "Kourier model",
+            "A participant that reads kouriers and writes commits on them. Each service is an"
                     + " author, and its commits have it as the STAMP author."),
-    MAIL_ADAPTER_STATION("Mail adapter station", "Kourier station",
-            "A kourier station that reads a mail store and launches a kourier for each message."),
-    LANGUAGE_STATION("Language station", "Kourier station",
-            "A kourier station that reads a message's text and proposes recommendations from"
+    MAIL_ADAPTER_SERVICE("Mail adapter service", "Kourier service",
+            "A kourier service that reads a mail store and launches a kourier for each message."),
+    LANGUAGE_SERVICE("Language service", "Kourier service",
+            "A kourier service that reads a message's text and proposes recommendations from"
                     + " it."),
-    SCORING_STATION("Scoring station", "Kourier station",
-            "A kourier station that scores recommendations and proposes the likeliest."),
-    TURN_POLICY_STATION("Turn policy station", "Kourier station",
-            "A kourier station that orders the proposals of a round and chooses what comes"
+    SCORING_SERVICE("Scoring service", "Kourier service",
+            "A kourier service that scores recommendations and proposes the likeliest."),
+    TURN_POLICY_SERVICE("Turn policy service", "Kourier service",
+            "A kourier service that orders the proposals of a round and chooses what comes"
                     + " next. It never writes the record."),
-    KERNEL_STATION("Kernel station", "Kourier station",
-            "A kourier station that checks each bundle, closes each round and writes the"
+    KERNEL_SERVICE("Kernel service", "Kourier service",
+            "A kourier service that checks each bundle, closes each round and writes the"
                     + " disposition."),
-    CURATOR_STATION("Curator station", "Kourier station",
-            "A kourier station that is a person: the owner of the mail, who ratifies, directs"
+    CURATOR_SERVICE("Curator service", "Kourier service",
+            "A kourier service that is a person: the owner of the mail, who ratifies, directs"
                     + " another round or closes the dialog."),
-    EFFECTOR_STATION("Effector station", "Kourier station",
-            "A kourier station that carries out a disposition in the mail store."),
+    EFFECTOR_SERVICE("Effector service", "Kourier service",
+            "A kourier service that carries out a disposition in the mail store."),
 
-    STATION_CAPABILITY("Station capability", "Kourier model",
-            "What one station can be given: its kind, the topic it handles, the moves it may make"
-                    + " and how to reach it. This is the meaning of the Station capability"
+    SERVICE_CAPABILITY("Service capability", "Kourier model",
+            "What one service can be given: its kind, the topic it handles, the moves it may make"
+                    + " and how to reach it. This is the meaning of the Service capability"
                     + " pattern."),
-    STATION_KIND("Station kind", "Kourier model",
-            "Which sort of kourier station a station is, such as a scoring station."),
-    STATION_MATCHING("Station matching", "Kourier model",
-            "The purpose of finding the stations for a kourier's outstanding requests. This is"
-                    + " the purpose of the Station capability pattern and of its fields."),
+    SERVICE_KIND("Service kind", "Kourier model",
+            "Which sort of kourier service a service is, such as a scoring service."),
+    SERVICE_MATCHING("Service matching", "Kourier model",
+            "The purpose of finding the services for a kourier's outstanding requests. This is"
+                    + " the purpose of the Service capability pattern and of its fields."),
     HANDLED_TOPIC("Handled topic", "Kourier model",
-            "The request topic a station handles. A station that handles a topic also handles"
+            "The request topic a service handles. A service that handles a topic also handles"
                     + " every kind of it."),
     ADMISSIBLE_MOVES("Admissible moves", "Kourier model",
-            "The dialog moves a station is allowed to make."),
+            "The dialog moves a service is allowed to make."),
     MATCH_PRIORITY("Match priority", "Kourier model",
-            "The order in which stations that handle the same topic are preferred. The lower"
+            "The order in which services that handle the same topic are preferred. The lower"
                     + " number is preferred."),
     DELIVERY_LOCATOR("Delivery locator", "Kourier model",
-            "Where a kourier for a station is delivered, such as a folder on a host."),
+            "Where a kourier for a service is delivered, such as a folder on a host."),
     READS_CONTENT("Reads content", "Kourier model",
-            "Whether a station is granted the content key of the kouriers it handles."),
+            "Whether a service is granted the content key of the kouriers it handles."),
     COORDINATE_SIGNATURE("Coordinate signature", "Kourier model",
-            "The view a station computes with, written down so that a replay uses the same."),
+            "The view a service computes with, written down so that a replay uses the same."),
 
-    STATION_KEY("Station key", "Kourier model",
-            "The public keys of a station: the key its signatures are checked with and the key"
-                    + " content is granted to. This is the meaning of the Station key pattern."),
-    STATION_AUTHENTICATION("Station authentication", "Kourier model",
-            "The purpose of checking that a commit was written by the station named as its"
-                    + " author. This is the purpose of the Station key pattern and of its fields."),
+    SERVICE_KEY("Service key", "Kourier model",
+            "The public keys of a service: the key its signatures are checked with and the key"
+                    + " content is granted to. This is the meaning of the Service key pattern."),
+    SERVICE_AUTHENTICATION("Service authentication", "Kourier model",
+            "The purpose of checking that a commit was written by the service named as its"
+                    + " author. This is the purpose of the Service key pattern and of its fields."),
     SIGNATURE_ALGORITHM("Signature algorithm", "Kourier model",
             "The method a signature was made with."),
     ED25519_SIGNATURE("Ed25519 signature", "Signature algorithm",
@@ -307,28 +307,28 @@ public enum KourierTerm {
             "The bytes of the public key that content keys are granted to, in the plain form of"
                     + " its key agreement algorithm."),
     CONTENT_GRANT("Content grant", "Kourier model",
-            "A content key wrapped for one station key, so that its station can read encrypted"
+            "A content key wrapped for one service key, so that its service can read encrypted"
                     + " content. This is the meaning of the Content grant pattern."),
     CONTENT_CONFIDENTIALITY("Content confidentiality", "Kourier model",
-            "The purpose of keeping content unreadable except by the stations it is granted to."
+            "The purpose of keeping content unreadable except by the services it is granted to."
                     + " This is the purpose of the Content grant pattern and of its fields."),
-    GRANTED_STATION_KEY("Granted station key", "Kourier model",
-            "The station key a content grant is made to."),
+    GRANTED_SERVICE_KEY("Granted service key", "Kourier model",
+            "The service key a content grant is made to."),
     ONE_TIME_PUBLIC_KEY("One-time public key", "Kourier model",
             "The bytes of a public key made for one grant and used for nothing else."),
     WRAPPED_CONTENT_KEY("Wrapped content key", "Kourier model",
-            "A content key encrypted for one station key."),
+            "A content key encrypted for one service key."),
     CONTENT_CIPHER("Content cipher", "Kourier model",
             "The method content was encrypted with."),
     AES_256_GCM_CIPHER("AES-256-GCM cipher", "Content cipher",
             "A content cipher: AES with a 256 bit key in Galois/Counter Mode, written as a 12"
                     + " byte nonce followed by the ciphertext and its 16 byte tag."),
-    PRIOR_STATION_KEYS("Prior station keys", "Kourier model",
-            "The station keys this key replaces. It is empty for a station's first key."),
+    PRIOR_SERVICE_KEYS("Prior service keys", "Kourier model",
+            "The service keys this key replaces. It is empty for a service's first key."),
 
     COMMIT_SEAL("Commit seal", "Kourier model",
             "The link and signature of one commit on a kourier: the commits before it, the hash"
-                    + " of what it wrote and the author station's signature. This is the meaning"
+                    + " of what it wrote and the author service's signature. This is the meaning"
                     + " of the Commit seal pattern."),
     CHAIN_INTEGRITY("Chain integrity", "Kourier model",
             "The purpose of detecting any change to a kourier's history. This is the purpose of"
@@ -337,7 +337,7 @@ public enum KourierTerm {
             "The STAMP of the commit a seal is for."),
     PRIOR_COMMITS("Prior commits", "Kourier model",
             "The STAMPs of the commits a commit was written after. The launch commit has none, a"
-                    + " station's bundle has the heads it read, and a round close has the bundles"
+                    + " service's bundle has the heads it read, and a round close has the bundles"
                     + " it joins."),
     PRIOR_COMMIT_HASHES("Prior commit hashes", "Kourier model",
             "The commit hashes of the prior commits, joined end to end in the order of the prior"
@@ -352,9 +352,9 @@ public enum KourierTerm {
             "The hash of a commit's STAMP values, its prior commit hashes and its content hash."
                     + " It is what the next commit links to and what the signature covers."),
     SIGNING_KEY("Signing key", "Kourier model",
-            "The station key record a signature is checked with."),
+            "The service key record a signature is checked with."),
     SIGNATURE("Signature", "Kourier model",
-            "The bytes of the author station's signature over the commit hash."),
+            "The bytes of the author service's signature over the commit hash."),
 
     KOURIER_MODULE("Kourier module", "Local module",
             "A local module: the module of the commits on kouriers. Kourier content is instance"

@@ -14,9 +14,9 @@
 
     <name>IKE Kourier Dashboard</name>
     <description>
-        The Kourier Dashboard window: the machines of the fleet, whether a kourier node is
-        installed and running on each, the kouriers each node holds, and the chain of a chosen
-        kourier. It installs, starts and stops a node on a machine, over SSH for the other
+        The Kourier Dashboard window: the machines of the fleet, whether a kourier station is
+        installed and running on each, the kouriers each station holds, and the chain of a chosen
+        kourier. It installs, starts and stops a station on a machine, over SSH for the other
         machines. Also a headless command for the same.
     </description>
 
@@ -33,7 +33,7 @@
             <artifactId>javafx-controls</artifactId>
             <version>${javafx.version}</version>
         </dependency>
-        <!-- JSON, to read what a node's command answers. -->
+        <!-- JSON, to read what a station's command answers. -->
         <dependency>
             <groupId>tools.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>

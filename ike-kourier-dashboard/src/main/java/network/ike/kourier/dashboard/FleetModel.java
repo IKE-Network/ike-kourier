@@ -22,14 +22,14 @@ import java.util.function.Supplier;
 
 /**
  * What the window shows, kept current without JavaFX: the state of every machine and of every
- * node on it, which nodes are in the fleet, the kouriers of the chosen node, and the chain of the
+ * station on it, which stations are in the fleet, the kouriers of the chosen station, and the chain of the
  * chosen kourier.
  *
- * <p>Each machine is read on a thread of its own, with one run of {@code nodes}, so a slow or
+ * <p>Each machine is read on a thread of its own, with one run of {@code stations}, so a slow or
  * unreachable machine delays no other, and nothing here blocks its caller. A machine that was
  * unreachable is tried again no sooner than {@link #UNREACHABLE_RETRY} after the last try. Only
- * the chosen node is asked for its kouriers, and the chosen kourier's chain is read again when its
- * count of commits changes. Everything done to a machine, a node or the fleet is done off the
+ * the chosen station is asked for its kouriers, and the chosen kourier's chain is read again when its
+ * count of commits changes. Everything done to a machine, a station or the fleet is done off the
  * caller's thread and followed by a reading. Listeners are told of every change, on whichever
  * thread made it.
  */
@@ -60,8 +60,8 @@ public final class FleetModel implements AutoCloseable {
         private final List<String> installOutput = new ArrayList<>();
         private volatile MachineReading reading;
         private volatile Instant lastAttempt;
-        private volatile NodeAction underWay;
-        private volatile String underWayNode;
+        private volatile StationAction underWay;
+        private volatile String underWayStation;
         private volatile String lastAnswer = "";
         private CompletableFuture<Void> inFlight;
         private boolean again;
@@ -73,7 +73,7 @@ public final class FleetModel implements AutoCloseable {
     }
 
     private final Fleet fleet;
-    private final NodeClient client;
+    private final StationClient client;
     private final FleetMembers members;
     private final FleetOperations operations;
     private final InstantSource clock;
@@ -83,7 +83,7 @@ public final class FleetModel implements AutoCloseable {
     private final Object choice = new Object();
     private final Object actions = new Object();
     private Machine chosenMachine;
-    private String chosenNode;
+    private String chosenStation;
     private String chosenKourier;
     private List<KourierRow> kouriers = List.of();
     private String chain = "";
@@ -100,10 +100,10 @@ public final class FleetModel implements AutoCloseable {
      * Creates the model of a fleet, on the system's clock.
      *
      * @param fleet   the machines
-     * @param client  asks their nodes
-     * @param members which nodes the fleet has
+     * @param client  asks their stations
+     * @param members which stations the fleet has
      */
-    public FleetModel(Fleet fleet, NodeClient client, FleetMembers members) {
+    public FleetModel(Fleet fleet, StationClient client, FleetMembers members) {
         this(fleet, client, members, InstantSource.system());
     }
 
@@ -111,11 +111,11 @@ public final class FleetModel implements AutoCloseable {
      * Creates the model of a fleet.
      *
      * @param fleet   the machines
-     * @param client  asks their nodes
-     * @param members which nodes the fleet has
+     * @param client  asks their stations
+     * @param members which stations the fleet has
      * @param clock   tells the time, for leaving an unreachable machine alone
      */
-    public FleetModel(Fleet fleet, NodeClient client, FleetMembers members, InstantSource clock) {
+    public FleetModel(Fleet fleet, StationClient client, FleetMembers members, InstantSource clock) {
         this.fleet = Objects.requireNonNull(fleet, "fleet");
         this.client = Objects.requireNonNull(client, "client");
         this.members = Objects.requireNonNull(members, "members");
@@ -188,29 +188,29 @@ public final class FleetModel implements AutoCloseable {
     }
 
     /**
-     * What was last read of a node.
+     * What was last read of a station.
      *
-     * @param node the node
-     * @return its status, empty when its machine has no node of that name as far as is known
+     * @param station the station
+     * @return its status, empty when its machine has no station of that name as far as is known
      */
-    public Optional<NodeStatus> status(NodeRef node) {
-        return entry(node.machine()).reading.node(node.node());
+    public Optional<StationStatus> status(StationRef station) {
+        return entry(station.machine()).reading.station(station.station());
     }
 
     /**
-     * Whether a node is in the fleet, as the dashboard's list of the fleet's nodes has it.
+     * Whether a station is in the fleet, as the dashboard's list of the fleet's stations has it.
      *
-     * @param node the node
+     * @param station the station
      * @return whether the list names it
      */
-    public boolean inFleet(NodeRef node) {
-        return memberList.stream().anyMatch(member -> member.is(node.machine().host(), node.node()));
+    public boolean inFleet(StationRef station) {
+        return memberList.stream().anyMatch(member -> member.is(station.machine().host(), station.station()));
     }
 
     /**
-     * The nodes of the fleet, as last read from the dashboard's list.
+     * The stations of the fleet, as last read from the dashboard's list.
      *
-     * @return the nodes
+     * @return the stations
      */
     public List<FleetMembers.Member> members() {
         return memberList;
@@ -220,17 +220,17 @@ public final class FleetModel implements AutoCloseable {
         try {
             memberList = members.read();
             membersFailure = "";
-        } catch (NodeException e) {
+        } catch (StationException e) {
             membersFailure = e.getMessage();
         }
     }
 
     /**
-     * The machines a node can be added to now: those whose node software answered.
+     * The machines a station can be added to now: those whose station software answered.
      *
      * @return the machines, in the fleet's order
      */
-    public List<Machine> machinesForANewNode() {
+    public List<Machine> machinesForANewStation() {
         List<Machine> ready = new ArrayList<>();
         for (Entry entry : entries.values()) {
             if (entry.reading.state() == MachineState.INSTALLED) {
@@ -241,25 +241,25 @@ public final class FleetModel implements AutoCloseable {
     }
 
     /**
-     * What is being done to a machine, or to a node on it, now.
+     * What is being done to a machine, or to a station on it, now.
      *
      * @param machine the machine
      * @return the action under way, empty when none is
      */
-    public Optional<NodeAction> underWay(Machine machine) {
+    public Optional<StationAction> underWay(Machine machine) {
         return Optional.ofNullable(entry(machine).underWay);
     }
 
     /**
-     * What is being done to one node now.
+     * What is being done to one station now.
      *
-     * @param node the node
-     * @return the action under way on that node, empty when none is
+     * @param station the station
+     * @return the action under way on that station, empty when none is
      */
-    public Optional<NodeAction> underWay(NodeRef node) {
-        Entry entry = entry(node.machine());
-        NodeAction action = entry.underWay;
-        return action != null && node.node().equals(entry.underWayNode) ? Optional.of(action) : Optional.empty();
+    public Optional<StationAction> underWay(StationRef station) {
+        Entry entry = entry(station.machine());
+        StationAction action = entry.underWay;
+        return action != null && station.station().equals(entry.underWayStation) ? Optional.of(action) : Optional.empty();
     }
 
     /**
@@ -277,41 +277,41 @@ public final class FleetModel implements AutoCloseable {
      *
      * @param machine the machine
      * @param action  the action
-     * @return whether it may be offered; never for an action on a node
+     * @return whether it may be offered; never for an action on a station
      */
-    public boolean allowed(Machine machine, NodeAction action) {
+    public boolean allowed(Machine machine, StationAction action) {
         Entry entry = entry(machine);
-        if (action == NodeAction.REFRESH) {
+        if (action == StationAction.REFRESH) {
             return true;
         }
         return entry.underWay == null && fleetUnderWay == null && action.allowedOn(entry.reading.state());
     }
 
     /**
-     * Whether an action on a node may be offered now: the node is there, the action makes sense
+     * Whether an action on a station may be offered now: the station is there, the action makes sense
      * for it, and nothing else is being done to its machine or to the fleet.
      *
-     * @param node   the node
+     * @param station   the station
      * @param action the action
      * @return whether it may be offered
      */
-    public boolean allowed(NodeRef node, NodeAction action) {
-        Entry entry = entry(node.machine());
-        if (action == NodeAction.REFRESH) {
+    public boolean allowed(StationRef station, StationAction action) {
+        Entry entry = entry(station.machine());
+        if (action == StationAction.REFRESH) {
             return true;
         }
         if (action.ofMachine() || entry.underWay != null || fleetUnderWay != null
                 || entry.reading.state() != MachineState.INSTALLED) {
             return false;
         }
-        Optional<NodeStatus> status = entry.reading.node(node.node());
-        return status.isPresent() && action.allowedFor(status.get(), inFleet(node));
+        Optional<StationStatus> status = entry.reading.station(station.station());
+        return status.isPresent() && action.allowedFor(status.get(), inFleet(station));
     }
 
     /**
      * Whether an action on the fleet may be offered now: nothing else is being done, and there is
-     * something for it to act on. The test fleet is offered when this Mac has the node software,
-     * a new node when any machine has, and the configuration when the fleet has a node.
+     * something for it to act on. The test fleet is offered when this Mac has the station software,
+     * a new station when any machine has, and the configuration when the fleet has a station.
      *
      * @param action the action
      * @return whether it may be offered
@@ -322,7 +322,7 @@ public final class FleetModel implements AutoCloseable {
         }
         return switch (action) {
             case CREATE_TEST_FLEET -> entry(fleet.local()).reading.state() == MachineState.INSTALLED;
-            case ADD_NODE -> !machinesForANewNode().isEmpty();
+            case ADD_STATION -> !machinesForANewStation().isEmpty();
             case APPLY -> !memberList.isEmpty();
             case UPDATE_FLEET -> entries.values().stream()
                     .anyMatch(entry -> entry.reading.state() == MachineState.INSTALLED);
@@ -330,8 +330,8 @@ public final class FleetModel implements AutoCloseable {
     }
 
     /**
-     * The last failure of a machine that still stands: of reading it, of listing a node's kouriers,
-     * of reading a chain, or of something done to it or to a node on it. A failure is forgotten
+     * The last failure of a machine that still stands: of reading it, of listing a station's kouriers,
+     * of reading a chain, or of something done to it or to a station on it. A failure is forgotten
      * when the same thing next succeeds.
      *
      * @param machine the machine
@@ -365,7 +365,7 @@ public final class FleetModel implements AutoCloseable {
     }
 
     /**
-     * What the last thing done to a machine or to a node on it answered, such as the line
+     * What the last thing done to a machine or to a station on it answered, such as the line
      * {@code start} printed.
      *
      * @param machine the machine
@@ -376,7 +376,7 @@ public final class FleetModel implements AutoCloseable {
     }
 
     /**
-     * What the last thing done to the fleet answered: what was created, which nodes were given the
+     * What the last thing done to the fleet answered: what was created, which stations were given the
      * configuration, and so on.
      *
      * @return the answer, empty when nothing was done or it failed
@@ -387,7 +387,7 @@ public final class FleetModel implements AutoCloseable {
 
     /**
      * Why the last thing done to the fleet failed, with what was done before it failed; and why
-     * the dashboard's list of the fleet's nodes cannot be read, when it cannot.
+     * the dashboard's list of the fleet's stations cannot be read, when it cannot.
      *
      * @return the failure in full, empty when there is none
      */
@@ -411,7 +411,7 @@ public final class FleetModel implements AutoCloseable {
     }
 
     /**
-     * The chosen machine: the one chosen itself, or the one the chosen node is on.
+     * The chosen machine: the one chosen itself, or the one the chosen station is on.
      *
      * @return the machine, empty when nothing is chosen
      */
@@ -422,19 +422,19 @@ public final class FleetModel implements AutoCloseable {
     }
 
     /**
-     * The chosen node.
+     * The chosen station.
      *
-     * @return the node, empty when a machine or nothing is chosen
+     * @return the station, empty when a machine or nothing is chosen
      */
-    public Optional<NodeRef> chosenNode() {
+    public Optional<StationRef> chosenStation() {
         synchronized (choice) {
-            return chosenMachine == null || chosenNode == null ? Optional.empty()
-                    : Optional.of(new NodeRef(chosenMachine, chosenNode));
+            return chosenMachine == null || chosenStation == null ? Optional.empty()
+                    : Optional.of(new StationRef(chosenMachine, chosenStation));
         }
     }
 
     /**
-     * Chooses a machine and none of its nodes: no kouriers are listed, and the machine is read at
+     * Chooses a machine and none of its stations: no kouriers are listed, and the machine is read at
      * once.
      *
      * @param machine the machine, or null for nothing
@@ -444,24 +444,24 @@ public final class FleetModel implements AutoCloseable {
     }
 
     /**
-     * Chooses a node: its kouriers are listed from now on, and its machine is read at once.
+     * Chooses a station: its kouriers are listed from now on, and its machine is read at once.
      *
-     * @param node the node, or null for nothing
+     * @param station the station, or null for nothing
      */
-    public void chooseNode(NodeRef node) {
-        choose(node == null ? null : node.machine(), node == null ? null : node.node());
+    public void chooseStation(StationRef station) {
+        choose(station == null ? null : station.machine(), station == null ? null : station.station());
     }
 
-    private void choose(Machine machine, String node) {
+    private void choose(Machine machine, String station) {
         if (machine != null) {
             entry(machine);
         }
         synchronized (choice) {
-            if (Objects.equals(chosenMachine, machine) && Objects.equals(chosenNode, node)) {
+            if (Objects.equals(chosenMachine, machine) && Objects.equals(chosenStation, station)) {
                 return;
             }
             chosenMachine = machine;
-            chosenNode = node;
+            chosenStation = station;
             kouriers = List.of();
             chosenKourier = null;
             chain = "";
@@ -475,9 +475,9 @@ public final class FleetModel implements AutoCloseable {
     }
 
     /**
-     * The kouriers of the chosen node.
+     * The kouriers of the chosen station.
      *
-     * @return the kouriers, empty when no node is chosen or it holds none
+     * @return the kouriers, empty when no station is chosen or it holds none
      */
     public List<KourierRow> kouriers() {
         synchronized (choice) {
@@ -497,7 +497,7 @@ public final class FleetModel implements AutoCloseable {
     }
 
     /**
-     * Chooses a kourier of the chosen node: its chain is read now, and again whenever its count of
+     * Chooses a kourier of the chosen station: its chain is read now, and again whenever its count of
      * commits changes.
      *
      * @param kourier the kourier's UUID, or null for none
@@ -505,7 +505,7 @@ public final class FleetModel implements AutoCloseable {
      */
     public CompletableFuture<Void> chooseKourier(String kourier) {
         Machine machine;
-        String node;
+        String station;
         synchronized (choice) {
             if (Objects.equals(chosenKourier, kourier)) {
                 return CompletableFuture.completedFuture(null);
@@ -517,17 +517,17 @@ public final class FleetModel implements AutoCloseable {
                 chainCommits = -1;
             }
             machine = chosenMachine;
-            node = chosenNode;
+            station = chosenStation;
         }
         changed();
-        if (machine == null || node == null || kourier == null) {
+        if (machine == null || station == null || kourier == null) {
             return CompletableFuture.completedFuture(null);
         }
         Entry entry = entry(machine);
         CompletableFuture<Void> done = new CompletableFuture<>();
         Thread.ofVirtual().name("kourier-chain-" + machine.host()).start(() -> {
             try {
-                readChain(entry, node);
+                readChain(entry, station);
             } finally {
                 done.complete(null);
                 changed();
@@ -537,7 +537,7 @@ public final class FleetModel implements AutoCloseable {
     }
 
     /**
-     * The chain of the chosen kourier, as its node printed it.
+     * The chain of the chosen kourier, as its station printed it.
      *
      * @return the text, empty when no kourier is chosen or its chain has not been read
      */
@@ -550,7 +550,7 @@ public final class FleetModel implements AutoCloseable {
     /**
      * Reads, once, every machine that is due: all of them, but for one being read already and one
      * that was unreachable less than {@link #UNREACHABLE_RETRY} ago. The dashboard's list of the
-     * fleet's nodes is read again as well. It returns at once.
+     * fleet's stations is read again as well. It returns at once.
      *
      * @return completes when every reading this call started has ended
      */
@@ -634,19 +634,19 @@ public final class FleetModel implements AutoCloseable {
         entry.lastAttempt = clock.instant();
         MachineReading reading = client.read(entry.machine);
         entry.lastAttempt = clock.instant();
-        if (reading.state() == MachineState.FAILED && !entry.reading.nodes().isEmpty()) {
-            // The nodes last seen stay listed, as not answering, while the software there fails to answer.
-            reading = new MachineReading(entry.machine, MachineState.FAILED, entry.reading.nodes(), reading.failure());
+        if (reading.state() == MachineState.FAILED && !entry.reading.stations().isEmpty()) {
+            // The stations last seen stay listed, as not answering, while the software there fails to answer.
+            reading = new MachineReading(entry.machine, MachineState.FAILED, entry.reading.stations(), reading.failure());
         }
         entry.reading = reading;
         fail(entry, Source.READING, reading.failure());
-        String node = chosenNodeOn(entry.machine);
-        if (node == null) {
+        String station = chosenStationOn(entry.machine);
+        if (station == null) {
             return;
         }
-        if (reading.state() != MachineState.INSTALLED || reading.node(node).isEmpty()) {
+        if (reading.state() != MachineState.INSTALLED || reading.station(station).isEmpty()) {
             synchronized (choice) {
-                if (isChosen(entry.machine, node)) {
+                if (isChosen(entry.machine, station)) {
                     kouriers = List.of();
                 }
             }
@@ -654,37 +654,37 @@ public final class FleetModel implements AutoCloseable {
             return;
         }
         try {
-            List<KourierRow> rows = client.kouriers(entry.machine, node);
+            List<KourierRow> rows = client.kouriers(entry.machine, station);
             synchronized (choice) {
-                if (isChosen(entry.machine, node)) {
+                if (isChosen(entry.machine, station)) {
                     kouriers = rows;
                 }
             }
             fail(entry, Source.KOURIERS, null);
-        } catch (NodeException e) {
+        } catch (StationException e) {
             fail(entry, Source.KOURIERS, e.getMessage());
             return;
         }
-        readChain(entry, node);
+        readChain(entry, station);
     }
 
-    private String chosenNodeOn(Machine machine) {
+    private String chosenStationOn(Machine machine) {
         synchronized (choice) {
-            return machine.equals(chosenMachine) ? chosenNode : null;
+            return machine.equals(chosenMachine) ? chosenStation : null;
         }
     }
 
-    /** Whether a node is the chosen one; call it holding {@link #choice}. */
-    private boolean isChosen(Machine machine, String node) {
-        return machine.equals(chosenMachine) && node.equals(chosenNode);
+    /** Whether a station is the chosen one; call it holding {@link #choice}. */
+    private boolean isChosen(Machine machine, String station) {
+        return machine.equals(chosenMachine) && station.equals(chosenStation);
     }
 
     /** Reads the chosen kourier's chain when it has not been read, or its commits have changed. */
-    private void readChain(Entry entry, String node) {
+    private void readChain(Entry entry, String station) {
         String kourier;
         int commits = -1;
         synchronized (choice) {
-            if (!isChosen(entry.machine, node) || chosenKourier == null) {
+            if (!isChosen(entry.machine, station) || chosenKourier == null) {
                 return;
             }
             kourier = chosenKourier;
@@ -698,16 +698,16 @@ public final class FleetModel implements AutoCloseable {
             }
         }
         try {
-            String text = client.show(entry.machine, node, kourier);
+            String text = client.show(entry.machine, station, kourier);
             synchronized (choice) {
-                if (isChosen(entry.machine, node) && kourier.equals(chosenKourier)) {
+                if (isChosen(entry.machine, station) && kourier.equals(chosenKourier)) {
                     chain = text;
                     chainOf = kourier;
                     chainCommits = commits;
                 }
             }
             fail(entry, Source.CHAIN, null);
-        } catch (NodeException e) {
+        } catch (StationException e) {
             fail(entry, Source.CHAIN, e.getMessage());
         }
     }
@@ -717,7 +717,7 @@ public final class FleetModel implements AutoCloseable {
     }
 
     /** Marks an action as under way, or says why it cannot be; fleetWords is null unless it changes the fleet. */
-    private boolean begin(Entry entry, NodeAction action, String node, String fleetWords) {
+    private boolean begin(Entry entry, StationAction action, String station, String fleetWords) {
         synchronized (actions) {
             String busy = fleetUnderWay;
             boolean there = false;
@@ -735,11 +735,11 @@ public final class FleetModel implements AutoCloseable {
                 return false;
             }
             entry.underWay = action;
-            entry.underWayNode = node;
+            entry.underWayStation = station;
             entry.lastAnswer = "";
             synchronized (entry.lock) {
                 entry.failures.remove(Source.ACTION);
-                if (action == NodeAction.INSTALL) {
+                if (action == StationAction.INSTALL) {
                     entry.installOutput.clear();
                 }
             }
@@ -755,7 +755,7 @@ public final class FleetModel implements AutoCloseable {
     /** What is being done to some machine, in words; null when nothing is. Call it holding {@link #actions}. */
     private String busyElsewhere() {
         for (Entry other : entries.values()) {
-            NodeAction action = other.underWay;
+            StationAction action = other.underWay;
             if (action != null) {
                 return action.underWay() + " on " + other.machine.host();
             }
@@ -766,7 +766,7 @@ public final class FleetModel implements AutoCloseable {
     private void end(Entry entry, boolean ofFleet) {
         synchronized (actions) {
             entry.underWay = null;
-            entry.underWayNode = null;
+            entry.underWayStation = null;
             if (ofFleet) {
                 fleetUnderWay = null;
             }
@@ -779,17 +779,17 @@ public final class FleetModel implements AutoCloseable {
      * to the fleet.
      *
      * @param machine the machine
-     * @param action  what to do: {@link NodeAction#INSTALL} or {@link NodeAction#REFRESH}
+     * @param action  what to do: {@link StationAction#INSTALL} or {@link StationAction#REFRESH}
      * @return completes with whether it succeeded, once the machine has been read again
-     * @throws IllegalArgumentException for an action that acts on a node
+     * @throws IllegalArgumentException for an action that acts on a station
      */
-    public CompletableFuture<Boolean> perform(Machine machine, NodeAction action) {
+    public CompletableFuture<Boolean> perform(Machine machine, StationAction action) {
         Entry entry = entry(machine);
-        if (action == NodeAction.REFRESH) {
+        if (action == StationAction.REFRESH) {
             return refresh(machine).thenApply(nothing -> Boolean.TRUE);
         }
-        if (action != NodeAction.INSTALL) {
-            throw new IllegalArgumentException(action + " acts on a node, not on a machine");
+        if (action != StationAction.INSTALL) {
+            throw new IllegalArgumentException(action + " acts on a station, not on a machine");
         }
         if (!begin(entry, action, null, null)) {
             changed();
@@ -801,9 +801,9 @@ public final class FleetModel implements AutoCloseable {
             boolean succeeded = false;
             try {
                 client.install(machine, line -> installLine(entry, line));
-                entry.lastAnswer = "The node software was installed on " + machine.host() + ".";
+                entry.lastAnswer = "The station software was installed on " + machine.host() + ".";
                 succeeded = true;
-            } catch (NodeException e) {
+            } catch (StationException e) {
                 fail(entry, Source.ACTION, e.getMessage());
             } catch (RuntimeException e) {
                 fail(entry, Source.ACTION, "The install failed on " + machine.host() + ": " + e);
@@ -818,25 +818,25 @@ public final class FleetModel implements AutoCloseable {
     }
 
     /**
-     * Does something to a node, off the caller's thread, then reads its machine again; after an
-     * action that changes which nodes the fleet has, every machine is read again. It is refused,
-     * as a failure of the node's machine, while something else is being done there or to the fleet.
+     * Does something to a station, off the caller's thread, then reads its machine again; after an
+     * action that changes which stations the fleet has, every machine is read again. It is refused,
+     * as a failure of the station's machine, while something else is being done there or to the fleet.
      *
-     * <p>{@link NodeAction#REMOVE} deletes the node with its keys and kouriers; ask the person
+     * <p>{@link StationAction#REMOVE} deletes the station with its keys and kouriers; ask the person
      * before calling.
      *
-     * @param node   the node
+     * @param station   the station
      * @param action what to do
      * @return completes with whether it succeeded, once what it changed has been read again
      */
-    public CompletableFuture<Boolean> perform(NodeRef node, NodeAction action) {
-        Machine machine = node.machine();
+    public CompletableFuture<Boolean> perform(StationRef station, StationAction action) {
+        Machine machine = station.machine();
         Entry entry = entry(machine);
         if (action.ofMachine()) {
             return perform(machine, action);
         }
         boolean ofFleet = action.ofFleet();
-        if (!begin(entry, action, node.node(), ofFleet ? action.underWay() + " " + node.label() : null)) {
+        if (!begin(entry, action, station.station(), ofFleet ? action.underWay() + " " + station.label() : null)) {
             changed();
             return CompletableFuture.completedFuture(Boolean.FALSE);
         }
@@ -848,25 +848,25 @@ public final class FleetModel implements AutoCloseable {
                     try {
                         if (ofFleet) {
                             FleetOperations.Outcome outcome = switch (action) {
-                                case JOIN -> operations.join(node);
-                                case LEAVE -> operations.leave(node);
-                                case REMOVE -> operations.removeNode(node);
+                                case JOIN -> operations.join(station);
+                                case LEAVE -> operations.leave(station);
+                                case REMOVE -> operations.removeStation(station);
                                 default -> throw new IllegalStateException(action.name());
                             };
                             succeeded = told(outcome);
                         } else {
                             entry.lastAnswer = switch (action) {
-                                case START -> client.start(machine, node.node());
-                                case STOP -> client.stop(machine, node.node());
+                                case START -> client.start(machine, station.station());
+                                case STOP -> client.stop(machine, station.station());
                                 case LAUNCH_FAILSAFE, LAUNCH_APPROVAL, LAUNCH_INFORMATION, LAUNCH_JUNK,
-                                     LAUNCH_CRITICAL -> action.label() + " launched into " + node.label()
+                                     LAUNCH_CRITICAL -> action.label() + " launched into " + station.label()
                                         + " as kourier "
-                                        + client.launchTest(machine, node.node(), action.testAgent().orElseThrow());
+                                        + client.launchTest(machine, station.station(), action.testAgent().orElseThrow());
                                 default -> throw new IllegalStateException(action.name());
                             };
                             succeeded = true;
                         }
-                    } catch (NodeException e) {
+                    } catch (StationException e) {
                         fail(entry, Source.ACTION, e.getMessage());
                     } catch (RuntimeException e) {
                         fail(entry, Source.ACTION, plain(action.label()) + " failed on " + machine.host() + ": " + e);
@@ -895,7 +895,7 @@ public final class FleetModel implements AutoCloseable {
 
     /**
      * Creates the test fleet on this Mac, off the caller's thread, then reads every machine again:
-     * two nodes that between them play every role, added to the fleet, given the fleet's
+     * two stations that between them play every role, added to the fleet, given the fleet's
      * configuration and started. See {@link FleetOperations#createTestFleet()}.
      *
      * @return completes with whether it succeeded, once every machine has been read again
@@ -905,33 +905,33 @@ public final class FleetModel implements AutoCloseable {
     }
 
     /**
-     * Creates a node on a machine, adds it to the fleet, gives the fleet its configuration and
-     * starts the node, off the caller's thread, then reads every machine again. See
-     * {@link FleetOperations#addNode(Machine, String, Collection)}.
+     * Creates a station on a machine, adds it to the fleet, gives the fleet its configuration and
+     * starts the station, off the caller's thread, then reads every machine again. See
+     * {@link FleetOperations#addStation(Machine, String, Collection)}.
      *
      * @param machine the machine
-     * @param name    the new node's name
-     * @param roles   the roles its stations play, one or more
+     * @param name    the new station's name
+     * @param roles   the roles its services play, one or more
      * @return completes with whether it succeeded, once every machine has been read again
      */
-    public CompletableFuture<Boolean> addNode(Machine machine, String name, Collection<NodeRole> roles) {
+    public CompletableFuture<Boolean> addStation(Machine machine, String name, Collection<ServiceKind> roles) {
         entry(machine);
-        List<NodeRole> played = List.copyOf(roles);
-        return ofFleet(FleetAction.ADD_NODE, () -> operations.addNode(machine, name, played));
+        List<ServiceKind> played = List.copyOf(roles);
+        return ofFleet(FleetAction.ADD_STATION, () -> operations.addStation(machine, name, played));
     }
 
     /**
-     * Gives every node of the fleet the fleet's configuration, off the caller's thread, then reads
+     * Gives every station of the fleet the fleet's configuration, off the caller's thread, then reads
      * every machine again.
      *
-     * @return completes with whether every node was given it, once every machine has been read again
+     * @return completes with whether every station was given it, once every machine has been read again
      */
     public CompletableFuture<Boolean> applyConfiguration() {
         return ofFleet(FleetAction.APPLY, operations::apply);
     }
 
     /**
-     * Updates the node software of every machine that has it and restarts the nodes that were
+     * Updates the station software of every machine that has it and restarts the stations that were
      * running, off the caller's thread, then reads every machine again. What each install prints
      * is kept with its machine. See {@link FleetOperations#updateFleet(java.util.function.BiConsumer)}.
      *

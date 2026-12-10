@@ -118,7 +118,7 @@ public final class Canonical {
     }
 
     /**
-     * The message a station signs: the domain text and the commit hash.
+     * The message a service signs: the domain text and the commit hash.
      *
      * @param commitHash the commit hash
      * @return the bytes to sign

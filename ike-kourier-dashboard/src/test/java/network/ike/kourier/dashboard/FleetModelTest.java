@@ -47,7 +47,7 @@ class FleetModelTest {
         Path peers = Files.writeString(work.resolve("peers.conf"), "kec-studio.local\ngraphlet.local\n");
         fleet = new Fleet(peers, () -> "this-mac");
         members = new FleetMembers(standIns.membersFile());
-        model = new FleetModel(fleet, new NodeClient(standIns.access(Duration.ofSeconds(3))), members, clock);
+        model = new FleetModel(fleet, new StationClient(standIns.access(Duration.ofSeconds(3))), members, clock);
         local = fleet.local();
         studio = fleet.find("kec-studio.local").orElseThrow();
         graphlet = fleet.find("graphlet.local").orElseThrow();
@@ -63,15 +63,15 @@ class FleetModelTest {
     }
 
     @Test
-    void eachMachineIsReadWithItsNodesAndAnUnreachableOneWaitsBeforeItIsTriedAgain() throws Exception {
-        standIns.node(local, "test-1", true, NodeRole.MAIL_ADAPTER, NodeRole.SCORING);
+    void eachMachineIsReadWithItsStationsAndAnUnreachableOneWaitsBeforeItIsTriedAgain() throws Exception {
+        standIns.station(local, "test-1", true, ServiceKind.MAIL_ADAPTER, ServiceKind.SCORING);
         standIns.software(studio);
         standIns.unreachable("graphlet.local", true);
         poll();
         assertEquals(MachineState.INSTALLED, model.reading(local).state());
-        assertEquals(List.of("test-1"), model.reading(local).nodes().stream().map(NodeStatus::node).toList());
+        assertEquals(List.of("test-1"), model.reading(local).stations().stream().map(StationStatus::station).toList());
         assertEquals(MachineState.INSTALLED, model.reading(studio).state());
-        assertEquals(List.of(), model.reading(studio).nodes());
+        assertEquals(List.of(), model.reading(studio).stations());
         assertEquals(MachineState.UNREACHABLE, model.reading(graphlet).state());
 
         int calls = standIns.sshLog().size();
@@ -88,7 +88,7 @@ class FleetModelTest {
 
     @Test
     void aMachineThatHangsDoesNotHoldUpTheOthers() throws Exception {
-        standIns.node(local, "test-1", false, NodeRole.KERNEL);
+        standIns.station(local, "test-1", false, ServiceKind.KERNEL);
         standIns.software(studio);
         standIns.hanging("graphlet.local", true);
         model.poll();
@@ -103,11 +103,11 @@ class FleetModelTest {
     }
 
     @Test
-    void choosingANodeReadsItsKouriersAndTheChosenKouriersChain() throws Exception {
-        standIns.node(local, "test-2", true, NodeRole.KERNEL, NodeRole.CURATOR);
+    void choosingAStationReadsItsKouriersAndTheChosenKouriersChain() throws Exception {
+        standIns.station(local, "test-2", true, ServiceKind.KERNEL, ServiceKind.CURATOR);
         poll();
-        NodeRef node = new NodeRef(local, "test-2");
-        model.chooseNode(node);
+        StationRef station = new StationRef(local, "test-2");
+        model.chooseStation(station);
         poll();
         long started = System.nanoTime();
         while (model.kouriers().isEmpty()) {
@@ -123,8 +123,8 @@ class FleetModelTest {
     void theFleetsActionsAreOfferedWhenTheyMakeSenseAndDoWhatTheySay() throws Exception {
         standIns.unreachable("graphlet.local", true);
         poll();
-        assertFalse(model.allowed(FleetAction.CREATE_TEST_FLEET), "this Mac has no node software");
-        assertFalse(model.allowed(FleetAction.APPLY), "the fleet has no node");
+        assertFalse(model.allowed(FleetAction.CREATE_TEST_FLEET), "this Mac has no station software");
+        assertFalse(model.allowed(FleetAction.APPLY), "the fleet has no station");
 
         standIns.software(local);
         poll();
@@ -132,28 +132,28 @@ class FleetModelTest {
         assertTrue(model.createTestFleet().get(60, TimeUnit.SECONDS), model.fleetFailure());
         poll();
         assertTrue(model.allowed(FleetAction.APPLY));
-        NodeRef first = new NodeRef(local, "test-1");
-        NodeRef second = new NodeRef(local, "test-2");
+        StationRef first = new StationRef(local, "test-1");
+        StationRef second = new StationRef(local, "test-2");
         assertTrue(model.inFleet(first));
         assertTrue(model.status(second).orElseThrow().running());
 
-        assertTrue(model.allowed(first, NodeAction.LAUNCH_JUNK), "test-1 has the mail adapter");
-        assertFalse(model.allowed(second, NodeAction.LAUNCH_JUNK), "test-2 has none");
-        assertTrue(model.allowed(second, NodeAction.STOP));
-        assertFalse(model.allowed(second, NodeAction.START));
-        assertFalse(model.allowed(second, NodeAction.JOIN));
-        assertTrue(model.allowed(second, NodeAction.LEAVE));
-        assertFalse(model.allowed(second, NodeAction.INSTALL), "install is the machine's");
+        assertTrue(model.allowed(first, StationAction.LAUNCH_JUNK), "test-1 has the mail adapter");
+        assertFalse(model.allowed(second, StationAction.LAUNCH_JUNK), "test-2 has none");
+        assertTrue(model.allowed(second, StationAction.STOP));
+        assertFalse(model.allowed(second, StationAction.START));
+        assertFalse(model.allowed(second, StationAction.JOIN));
+        assertTrue(model.allowed(second, StationAction.LEAVE));
+        assertFalse(model.allowed(second, StationAction.INSTALL), "install is the machine's");
 
         standIns.software(studio);
         poll();
-        assertTrue(model.machinesForANewNode().contains(studio));
-        assertFalse(model.machinesForANewNode().contains(graphlet));
-        assertTrue(model.addNode(studio, "studio-1", Set.of(NodeRole.SCORING)).get(60, TimeUnit.SECONDS),
+        assertTrue(model.machinesForANewStation().contains(studio));
+        assertFalse(model.machinesForANewStation().contains(graphlet));
+        assertTrue(model.addStation(studio, "studio-1", Set.of(ServiceKind.SCORING)).get(60, TimeUnit.SECONDS),
                 model.fleetFailure());
         assertEquals(3, members.read().size());
 
-        assertTrue(model.perform(first, NodeAction.REMOVE).get(60, TimeUnit.SECONDS), model.failure(local));
+        assertTrue(model.perform(first, StationAction.REMOVE).get(60, TimeUnit.SECONDS), model.failure(local));
         assertFalse(standIns.exists(local, "test-1"));
         assertEquals(2, members.read().size());
     }

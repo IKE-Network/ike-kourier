@@ -12,7 +12,7 @@ import network.ike.kourier.KourierPattern;
 import network.ike.kourier.KourierTerm;
 import network.ike.kourier.MailKourier;
 import network.ike.kourier.RegistryFile;
-import network.ike.kourier.StationKey;
+import network.ike.kourier.ServiceKey;
 import network.ike.kourier.golden.GoldenKouriers;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -51,9 +51,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class FileKeyVaultTest {
 
-    private static final UUID NAMESPACE = Ids.t5(Ids.STARTER_SET, "File key vault test stations");
+    private static final UUID NAMESPACE = Ids.t5(Ids.STARTER_SET, "File key vault test services");
     private static final UUID ADAPTER = Ids.t5(NAMESPACE, "Vault mail adapter");
-    private static final UUID READER = Ids.t5(NAMESPACE, "Vault language station");
+    private static final UUID READER = Ids.t5(NAMESPACE, "Vault language service");
     private static final UUID CURATOR = Ids.t5(NAMESPACE, "Vault curator");
     private static final UUID POLICY = Ids.t5(NAMESPACE, "Vault turn policy rules");
     private static final UUID TOPIC = KourierTerm.MAIL_TRIAGE.id();
@@ -70,18 +70,18 @@ class FileKeyVaultTest {
     /** A registry of the vault's published keys, with the adapter and the reader handling mail triage. */
     private static RegistryFile registry(FileKeyVault vault) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        for (UUID station : vault.stations()) {
-            out.writeBytes(StationKeyPublication.bytes(
-                    StationKeyPublication.messages(vault.history(station), CURATOR, PUBLISHED)));
+        for (UUID service : vault.services()) {
+            out.writeBytes(ServiceKeyPublication.bytes(
+                    ServiceKeyPublication.messages(vault.history(service), CURATOR, PUBLISHED)));
         }
-        out.writeBytes(StationKeyPublication.bytes(List.of(
-                capability(ADAPTER, KourierTerm.MAIL_ADAPTER_STATION, 1L, false),
-                capability(READER, KourierTerm.LANGUAGE_STATION, 2L, true))));
+        out.writeBytes(ServiceKeyPublication.bytes(List.of(
+                capability(ADAPTER, KourierTerm.MAIL_ADAPTER_SERVICE, 1L, false),
+                capability(READER, KourierTerm.LANGUAGE_SERVICE, 2L, true))));
         return RegistryFile.read(out.toByteArray(), UUID::equals);
     }
 
-    private static TinkarMsg capability(UUID station, KourierTerm kind, long priority, boolean readsContent) {
-        KourierPattern pattern = KourierPattern.STATION_CAPABILITY;
+    private static TinkarMsg capability(UUID service, KourierTerm kind, long priority, boolean readsContent) {
+        KourierPattern pattern = KourierPattern.SERVICE_CAPABILITY;
         Object[] values = {kind.id(), TOPIC, Set.of(KourierTerm.ASSERT_MOVE.id()), priority,
                 "file:/var/kourier/in", readsContent, "development latest"};
         SemanticVersion.Builder version = SemanticVersion.newBuilder().setStampChronologyPublicId(
@@ -90,13 +90,13 @@ class FileKeyVaultTest {
             version.addFields(CommitBuilder.field(pattern.fields().get(i).type(), values[i]));
         }
         return TinkarMsg.newBuilder().setSemanticChronology(SemanticChronology.newBuilder()
-                .setPublicId(Ids.pb(Ids.t5(station, "station-capability|" + TOPIC)))
-                .setReferencedComponentPublicId(Ids.pb(station))
+                .setPublicId(Ids.pb(Ids.t5(service, "service-capability|" + TOPIC)))
+                .setReferencedComponentPublicId(Ids.pb(service))
                 .setPatternForSemanticPublicId(Ids.pb(pattern.id()))
                 .addSemanticVersions(version)).build();
     }
 
-    private static Commit launch(StationKey adapterKey, RegistryFile registry) {
+    private static Commit launch(ServiceKey adapterKey, RegistryFile registry) {
         return MailKourier.launch(GoldenKouriers.message(), POLICY, 16L, adapterKey,
                 registry.readersFor(TOPIC), new SecureRandom());
     }
@@ -105,8 +105,8 @@ class FileKeyVaultTest {
         return PosixFilePermissions.toString(Files.getPosixFilePermissions(path));
     }
 
-    private static void assertSameKeys(StationKey expected, StationKey actual) {
-        assertEquals(expected.station(), actual.station());
+    private static void assertSameKeys(ServiceKey expected, ServiceKey actual) {
+        assertEquals(expected.service(), actual.service());
         assertEquals(expected.keySemantic(), actual.keySemantic());
         assertArrayEquals(expected.publicKey(), actual.publicKey());
         assertArrayEquals(expected.encryptionPublicKey(), actual.encryptionPublicKey());
@@ -117,21 +117,21 @@ class FileKeyVaultTest {
     @Test
     void enrollGeneratesKeyOneOnFirstUseAndOnlyThen() {
         FileKeyVault vault = new FileKeyVault(keys());
-        StationKey first = vault.enroll(ADAPTER);
-        assertEquals(ADAPTER, first.station());
-        assertEquals(StationKey.keySemanticId(ADAPTER, 1), first.keySemantic());
+        ServiceKey first = vault.enroll(ADAPTER);
+        assertEquals(ADAPTER, first.service());
+        assertEquals(ServiceKey.keySemanticId(ADAPTER, 1), first.keySemantic());
         assertNotNull(first.privateKey());
         assertNotNull(first.encryptionPrivateKey());
         assertSameKeys(first, vault.enroll(ADAPTER));
-        assertSameKeys(first, vault.stationKey(ADAPTER));
+        assertSameKeys(first, vault.serviceKey(ADAPTER));
         assertEquals(1, vault.history(ADAPTER).size());
-        assertEquals(List.of(ADAPTER), vault.stations());
+        assertEquals(List.of(ADAPTER), vault.services());
     }
 
     @Test
-    void stationKeyReturnsBothPrivateHalvesAfterARestart() {
-        StationKey first = new FileKeyVault(keys()).enroll(ADAPTER);
-        StationKey reopened = new FileKeyVault(keys()).stationKey(ADAPTER);
+    void serviceKeyReturnsBothPrivateHalvesAfterARestart() {
+        ServiceKey first = new FileKeyVault(keys()).enroll(ADAPTER);
+        ServiceKey reopened = new FileKeyVault(keys()).serviceKey(ADAPTER);
         assertSameKeys(first, reopened);
         byte[] hash = Ids.digest("SHA-256").digest(new byte[] {1, 2, 3});
         assertTrue(first.verify(hash, reopened.sign(hash)));
@@ -142,11 +142,11 @@ class FileKeyVaultTest {
         FileKeyVault vault = new FileKeyVault(keys());
         vault.enroll(ADAPTER);
         vault.rotate(ADAPTER);
-        Path station = keys().resolve(ADAPTER.toString());
+        Path service = keys().resolve(ADAPTER.toString());
         assertEquals("rwx------", mode(keys()));
-        assertEquals("rwx------", mode(station));
+        assertEquals("rwx------", mode(service));
         Set<String> names = new HashSet<>();
-        try (Stream<Path> files = Files.list(station)) {
+        try (Stream<Path> files = Files.list(service)) {
             for (Path file : files.toList()) {
                 names.add(file.getFileName().toString());
                 assertEquals("rw-------", mode(file), file.toString());
@@ -155,10 +155,10 @@ class FileKeyVaultTest {
         assertEquals(Set.of("key-1.signing.pk8", "key-1.encryption.pk8", "key-1.pub",
                 "key-2.signing.pk8", "key-2.encryption.pk8", "key-2.pub"), names);
         assertEquals("PKCS#8", KeyFactory.getInstance("Ed25519").generatePrivate(new PKCS8EncodedKeySpec(
-                Files.readAllBytes(station.resolve("key-1.signing.pk8")))).getFormat());
+                Files.readAllBytes(service.resolve("key-1.signing.pk8")))).getFormat());
         assertEquals("PKCS#8", KeyFactory.getInstance("X25519").generatePrivate(new PKCS8EncodedKeySpec(
-                Files.readAllBytes(station.resolve("key-1.encryption.pk8")))).getFormat());
-        assertEquals(64, Files.size(station.resolve("key-1.pub")));
+                Files.readAllBytes(service.resolve("key-1.encryption.pk8")))).getFormat());
+        assertEquals(64, Files.size(service.resolve("key-1.pub")));
         try (Stream<Path> files = Files.list(keys())) {
             for (Path file : files.toList()) {
                 assertTrue(mode(file).endsWith("------"), file.toString());
@@ -167,13 +167,13 @@ class FileKeyVaultTest {
     }
 
     @Test
-    void aStationWithNoKeyIsRefused() {
+    void aServiceWithNoKeyIsRefused() {
         FileKeyVault vault = new FileKeyVault(keys());
-        assertThrows(KourierException.class, () -> vault.stationKey(ADAPTER));
+        assertThrows(KourierException.class, () -> vault.serviceKey(ADAPTER));
         assertThrows(KourierException.class, () -> vault.rotate(ADAPTER));
         assertTrue(vault.history(ADAPTER).isEmpty());
-        assertTrue(vault.key(StationKey.keySemanticId(ADAPTER, 1)).isEmpty());
-        assertTrue(vault.stations().isEmpty());
+        assertTrue(vault.key(ServiceKey.keySemanticId(ADAPTER, 1)).isEmpty());
+        assertTrue(vault.services().isEmpty());
         assertFalse(Files.exists(keys().resolve(ADAPTER.toString())));
     }
 
@@ -215,7 +215,7 @@ class FileKeyVaultTest {
         vault.enroll(ADAPTER);
         Path signing = keys().resolve(ADAPTER.toString()).resolve("key-1.signing.pk8");
         Files.setPosixFilePermissions(signing, PosixFilePermissions.fromString("rw-r--r--"));
-        KourierException refused = assertThrows(KourierException.class, () -> vault.stationKey(ADAPTER));
+        KourierException refused = assertThrows(KourierException.class, () -> vault.serviceKey(ADAPTER));
         assertTrue(refused.getMessage().contains("mode 600"), refused.getMessage());
     }
 
@@ -228,43 +228,43 @@ class FileKeyVaultTest {
         Path reader = keys().resolve(READER.toString());
         Files.copy(reader.resolve("key-1.signing.pk8"), adapter.resolve("key-1.signing.pk8"),
                 StandardCopyOption.REPLACE_EXISTING);
-        assertThrows(KourierException.class, () -> vault.stationKey(ADAPTER));
+        assertThrows(KourierException.class, () -> vault.serviceKey(ADAPTER));
         Files.write(reader.resolve("key-1.encryption.pk8"), new byte[] {1, 2, 3});
-        assertThrows(KourierException.class, () -> vault.stationKey(READER));
+        assertThrows(KourierException.class, () -> vault.serviceKey(READER));
     }
 
     @Test
     void aKeyWithoutItsPublicFileDoesNotExistAndIsGeneratedAgain() throws IOException {
         FileKeyVault vault = new FileKeyVault(keys());
-        StationKey first = vault.enroll(ADAPTER);
+        ServiceKey first = vault.enroll(ADAPTER);
         Files.delete(keys().resolve(ADAPTER.toString()).resolve("key-1.pub"));
-        assertThrows(KourierException.class, () -> vault.stationKey(ADAPTER));
-        StationKey second = vault.enroll(ADAPTER);
+        assertThrows(KourierException.class, () -> vault.serviceKey(ADAPTER));
+        ServiceKey second = vault.enroll(ADAPTER);
         assertEquals(first.keySemantic(), second.keySemantic());
         assertFalse(java.util.Arrays.equals(first.publicKey(), second.publicKey()));
-        assertSameKeys(second, vault.stationKey(ADAPTER));
+        assertSameKeys(second, vault.serviceKey(ADAPTER));
     }
 
     @Test
     void concurrentEnrollmentsAndRotationsLoseNoKey() throws Exception {
         ExecutorService pool = Executors.newFixedThreadPool(8);
         try {
-            List<Callable<StationKey>> enrollments = new ArrayList<>();
+            List<Callable<ServiceKey>> enrollments = new ArrayList<>();
             for (int i = 0; i < 16; i++) {
                 enrollments.add(() -> new FileKeyVault(keys()).enroll(ADAPTER));
             }
             Set<String> publicKeys = new HashSet<>();
-            for (Future<StationKey> enrolled : pool.invokeAll(enrollments)) {
+            for (Future<ServiceKey> enrolled : pool.invokeAll(enrollments)) {
                 publicKeys.add(java.util.HexFormat.of().formatHex(enrolled.get().publicKey()));
             }
             assertEquals(1, publicKeys.size());
 
-            List<Callable<StationKey>> rotations = new ArrayList<>();
+            List<Callable<ServiceKey>> rotations = new ArrayList<>();
             for (int i = 0; i < 8; i++) {
                 rotations.add(() -> new FileKeyVault(keys()).rotate(ADAPTER));
             }
             Set<UUID> semantics = new HashSet<>();
-            for (Future<StationKey> rotated : pool.invokeAll(rotations)) {
+            for (Future<ServiceKey> rotated : pool.invokeAll(rotations)) {
                 semantics.add(rotated.get().keySemantic());
             }
             assertEquals(8, semantics.size());
@@ -277,14 +277,14 @@ class FileKeyVaultTest {
     @Test
     void thePublishedMessagesHoldPublicKeysOnlyAndNameTheKeyEachReplaces() {
         FileKeyVault vault = new FileKeyVault(keys());
-        StationKey one = vault.enroll(ADAPTER);
-        StationKey two = vault.rotate(ADAPTER);
-        List<StationKey> history = vault.history(ADAPTER);
-        List<TinkarMsg> messages = StationKeyPublication.messages(history, CURATOR, PUBLISHED);
+        ServiceKey one = vault.enroll(ADAPTER);
+        ServiceKey two = vault.rotate(ADAPTER);
+        List<ServiceKey> history = vault.history(ADAPTER);
+        List<TinkarMsg> messages = ServiceKeyPublication.messages(history, CURATOR, PUBLISHED);
         assertEquals(3, messages.size());
         assertTrue(messages.get(0).hasStampChronology());
-        KourierPattern pattern = KourierPattern.STATION_KEY;
-        int prior = pattern.indexOf("Prior station keys");
+        KourierPattern pattern = KourierPattern.SERVICE_KEY;
+        int prior = pattern.indexOf("Prior service keys");
         SemanticChronology first = messages.get(1).getSemanticChronology();
         SemanticChronology second = messages.get(2).getSemanticChronology();
         assertEquals(one.keySemantic(), Ids.uuid(first.getPublicId()));
@@ -294,11 +294,11 @@ class FileKeyVaultTest {
         assertEquals(two.keySemantic(), Ids.uuid(second.getPublicId()));
         assertEquals(List.of(one.keySemantic()), List.of(Ids.uuid(
                 second.getSemanticVersions(0).getFields(prior).getPublicIds().getPublicIds(0))));
-        assertEquals(List.of(), StationKeyPublication.priorKeys(history, one));
-        assertEquals(List.of(one.keySemantic()), StationKeyPublication.priorKeys(history, two));
+        assertEquals(List.of(), ServiceKeyPublication.priorKeys(history, one));
+        assertEquals(List.of(one.keySemantic()), ServiceKeyPublication.priorKeys(history, two));
 
-        String published = java.util.HexFormat.of().formatHex(StationKeyPublication.bytes(messages));
-        for (StationKey key : history) {
+        String published = java.util.HexFormat.of().formatHex(ServiceKeyPublication.bytes(messages));
+        for (ServiceKey key : history) {
             assertTrue(published.contains(java.util.HexFormat.of().formatHex(key.publicKey())));
             assertTrue(published.contains(java.util.HexFormat.of().formatHex(key.encryptionPublicKey())));
             assertFalse(published.contains(java.util.HexFormat.of().formatHex(key.privateKey().getEncoded())));
@@ -311,9 +311,9 @@ class FileKeyVaultTest {
             assertFalse(published.contains(java.util.HexFormat.of().formatHex(
                     java.util.Arrays.copyOfRange(encryption, encryption.length - 32, encryption.length))));
         }
-        assertThrows(KourierException.class, () -> StationKeyPublication.messages(List.of(), CURATOR, PUBLISHED));
+        assertThrows(KourierException.class, () -> ServiceKeyPublication.messages(List.of(), CURATOR, PUBLISHED));
         assertThrows(KourierException.class,
-                () -> StationKeyPublication.priorKeys(history, StationKey.generate(READER, 1)));
+                () -> ServiceKeyPublication.priorKeys(history, ServiceKey.generate(READER, 1)));
     }
 
     @Test
@@ -322,18 +322,18 @@ class FileKeyVaultTest {
         vault.enroll(ADAPTER);
         vault.enroll(READER);
         RegistryFile registry = registry(vault);
-        StationKey published = registry.key(StationKey.keySemanticId(ADAPTER, 1)).orElseThrow();
+        ServiceKey published = registry.key(ServiceKey.keySemanticId(ADAPTER, 1)).orElseThrow();
         assertEquals(null, published.privateKey());
         assertEquals(null, published.encryptionPrivateKey());
 
-        Commit launch = launch(vault.stationKey(ADAPTER), registry);
+        Commit launch = launch(vault.serviceKey(ADAPTER), registry);
         assertEquals(launch.kourier(), KourierFile.verify(List.of(launch), registry));
         assertEquals(launch.kourier(),
                 KourierFile.verify(KourierFile.read(KourierFile.bytes(List.of(launch))), registry));
 
         FileKeyVault other = new FileKeyVault(temp.resolve("other-keys"));
         other.enroll(ADAPTER);
-        Commit forged = launch(other.stationKey(ADAPTER), registry);
+        Commit forged = launch(other.serviceKey(ADAPTER), registry);
         assertThrows(KourierException.class, () -> KourierFile.verify(List.of(forged), registry));
     }
 
@@ -343,49 +343,49 @@ class FileKeyVaultTest {
         vault.enroll(ADAPTER);
         vault.enroll(READER);
         RegistryFile registry = registry(vault);
-        assertEquals(List.of(StationKey.keySemanticId(READER, 1)),
-                registry.readersFor(TOPIC).stream().map(StationKey::keySemantic).toList());
-        List<Commit> commits = List.of(launch(vault.stationKey(ADAPTER), registry));
+        assertEquals(List.of(ServiceKey.keySemanticId(READER, 1)),
+                registry.readersFor(TOPIC).stream().map(ServiceKey::keySemantic).toList());
+        List<Commit> commits = List.of(launch(vault.serviceKey(ADAPTER), registry));
 
         FileKeyVault reopened = new FileKeyVault(keys());
         assertArrayEquals(GoldenKouriers.message().messageContent(),
-                MailKourier.messageContent(commits, reopened.stationKey(READER)));
+                MailKourier.messageContent(commits, reopened.serviceKey(READER)));
         assertThrows(KourierException.class,
-                () -> MailKourier.messageContent(commits, reopened.stationKey(ADAPTER)));
+                () -> MailKourier.messageContent(commits, reopened.serviceKey(ADAPTER)));
     }
 
     @Test
     void afterARotationOldSignaturesVerifyAndOldGrantsOpen() {
         FileKeyVault vault = new FileKeyVault(keys());
-        StationKey adapterOne = vault.enroll(ADAPTER);
-        StationKey readerOne = vault.enroll(READER);
+        ServiceKey adapterOne = vault.enroll(ADAPTER);
+        ServiceKey readerOne = vault.enroll(READER);
         Commit launch = launch(adapterOne, registry(vault));
         UUID kourier = launch.kourier();
         long time = launch.time();
 
-        StationKey adapterTwo = vault.rotate(ADAPTER);
-        StationKey readerTwo = vault.rotate(READER);
-        assertEquals(StationKey.keySemanticId(ADAPTER, 2), adapterTwo.keySemantic());
-        assertEquals(StationKey.keySemanticId(READER, 2), readerTwo.keySemantic());
+        ServiceKey adapterTwo = vault.rotate(ADAPTER);
+        ServiceKey readerTwo = vault.rotate(READER);
+        assertEquals(ServiceKey.keySemanticId(ADAPTER, 2), adapterTwo.keySemantic());
+        assertEquals(ServiceKey.keySemanticId(READER, 2), readerTwo.keySemantic());
         assertFalse(java.util.Arrays.equals(adapterOne.publicKey(), adapterTwo.publicKey()));
         assertFalse(java.util.Arrays.equals(readerOne.encryptionPublicKey(), readerTwo.encryptionPublicKey()));
 
         FileKeyVault reopened = new FileKeyVault(keys());
-        assertSameKeys(adapterTwo, reopened.stationKey(ADAPTER));
-        assertSameKeys(readerTwo, reopened.stationKey(READER));
+        assertSameKeys(adapterTwo, reopened.serviceKey(ADAPTER));
+        assertSameKeys(readerTwo, reopened.serviceKey(READER));
         assertSameKeys(adapterOne, reopened.key(adapterOne.keySemantic()).orElseThrow());
         assertSameKeys(readerOne, reopened.key(readerOne.keySemantic()).orElseThrow());
         assertEquals(2, reopened.history(READER).size());
 
         // The adapter announces its new key in a commit sealed with the old one, then seals with the new one.
-        Commit announced = StationKeyPublication.write(
+        Commit announced = ServiceKeyPublication.write(
                 new CommitBuilder(kourier, ADAPTER, MODULE, time + 1, List.of(launch)), adapterTwo,
-                StationKeyPublication.priorKeys(reopened.history(ADAPTER), adapterTwo))
+                ServiceKeyPublication.priorKeys(reopened.history(ADAPTER), adapterTwo))
                 .seal(reopened.key(adapterOne.keySemantic()).orElseThrow());
         Commit resealed = new CommitBuilder(kourier, ADAPTER, MODULE, time + 2, List.of(announced))
                 .semantic(MailKourier.singleton(kourier, "mail-reply-state"), KourierPattern.MAIL_REPLY_STATE,
                         MailKourier.singleton(kourier, "mail-message"), true, "")
-                .seal(reopened.stationKey(ADAPTER));
+                .seal(reopened.serviceKey(ADAPTER));
         List<Commit> commits = List.of(launch, announced, resealed);
         assertEquals(adapterOne.keySemantic(), announced.signingKey());
         assertEquals(adapterTwo.keySemantic(), resealed.signingKey());
@@ -394,19 +394,19 @@ class FileKeyVaultTest {
         assertEquals(kourier, KourierFile.verify(commits, rotated));
         assertEquals(kourier, KourierFile.verify(List.of(launch), rotated));
         assertEquals(List.of(readerTwo.keySemantic()),
-                rotated.readersFor(TOPIC).stream().map(StationKey::keySemantic).toList());
+                rotated.readersFor(TOPIC).stream().map(ServiceKey::keySemantic).toList());
 
         // The grant of the launch commit was made to the reader's first key: only that key opens it.
         assertArrayEquals(GoldenKouriers.message().messageContent(),
                 MailKourier.messageContent(commits, reopened.key(readerOne.keySemantic()).orElseThrow()));
         assertThrows(KourierException.class,
-                () -> MailKourier.messageContent(commits, reopened.stationKey(READER)));
+                () -> MailKourier.messageContent(commits, reopened.serviceKey(READER)));
 
         // A launch after the rotation is granted to the reader's second key and sealed with the adapter's.
-        Commit later = launch(reopened.stationKey(ADAPTER), rotated);
+        Commit later = launch(reopened.serviceKey(ADAPTER), rotated);
         assertEquals(adapterTwo.keySemantic(), later.signingKey());
         assertEquals(later.kourier(), KourierFile.verify(List.of(later), rotated));
         assertArrayEquals(GoldenKouriers.message().messageContent(),
-                MailKourier.messageContent(List.of(later), reopened.stationKey(READER)));
+                MailKourier.messageContent(List.of(later), reopened.serviceKey(READER)));
     }
 }

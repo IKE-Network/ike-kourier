@@ -9,7 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * An effector that reports each action of a disposition separately, so that a station writes
+ * An effector that reports each action of a disposition separately, so that a service writes
  * one Effect record for each. A disposition such as Reply needed has two actions, and
  * {@link Effector#apply} has room to report one.
  */

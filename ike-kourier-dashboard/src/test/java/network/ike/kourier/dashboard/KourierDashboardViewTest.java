@@ -29,8 +29,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The window over a model on stand-in programs, built headless with Monocle and never shown on a
- * display: the fleet's buttons, creating the test fleet, adding a node on another machine through
- * the form, that removing a node asks first, and a picture of the window in
+ * display: the fleet's buttons, creating the test fleet, adding a station on another machine through
+ * the form, that removing a station asks first, and a picture of the window in
  * {@code target/kourier-dashboard.png}.
  */
 class KourierDashboardViewTest {
@@ -45,7 +45,7 @@ class KourierDashboardViewTest {
     private Machine studio;
     private final List<String> asked = new ArrayList<>();
     private volatile boolean answer = true;
-    private volatile AddNodeForm.Request toAdd;
+    private volatile AddStationForm.Request toAdd;
 
     @BeforeAll
     static void startHeadless() throws Exception {
@@ -71,7 +71,7 @@ class KourierDashboardViewTest {
         standIns.software(local);
         standIns.software(studio);
         standIns.unreachable("graphlet.local", true);
-        model = new FleetModel(fleet, new NodeClient(standIns.access()), new FleetMembers(standIns.membersFile()));
+        model = new FleetModel(fleet, new StationClient(standIns.access()), new FleetMembers(standIns.membersFile()));
         view = onFx(() -> {
             KourierDashboardView made = new KourierDashboardView(model, ZoneId.of("America/Los_Angeles"),
                     (heading, text, yes) -> {
@@ -139,9 +139,9 @@ class KourierDashboardViewTest {
     }
 
     @Test
-    void theTestFleetIsCreatedFromItsButtonAndANodeIsAddedOnAnotherMachine() throws Exception {
+    void theTestFleetIsCreatedFromItsButtonAndAStationIsAddedOnAnotherMachine() throws Exception {
         assertFalse(onFx(() -> view.fleetButtons.get(FleetAction.CREATE_TEST_FLEET).isDisable()));
-        assertTrue(onFx(() -> view.fleetButtons.get(FleetAction.APPLY).isDisable()), "the fleet has no node yet");
+        assertTrue(onFx(() -> view.fleetButtons.get(FleetAction.APPLY).isDisable()), "the fleet has no station yet");
 
         onFx(() -> view.fleetButtons.get(FleetAction.CREATE_TEST_FLEET).fire());
         settle(() -> model.fleetUnderWay().isEmpty() && standIns.running(local, "test-2"));
@@ -150,8 +150,8 @@ class KourierDashboardViewTest {
         assertTrue(rows.contains(new KourierDashboardView.FleetRow(local, "test-2")), rows.toString());
         assertFalse(onFx(() -> view.fleetButtons.get(FleetAction.APPLY).isDisable()));
 
-        toAdd = new AddNodeForm.Request(studio, "studio-1", EnumSet.of(NodeRole.SCORING));
-        onFx(() -> view.fleetButtons.get(FleetAction.ADD_NODE).fire());
+        toAdd = new AddStationForm.Request(studio, "studio-1", EnumSet.of(ServiceKind.SCORING));
+        onFx(() -> view.fleetButtons.get(FleetAction.ADD_STATION).fire());
         settle(() -> model.fleetUnderWay().isEmpty() && standIns.running(studio, "studio-1"));
         assertTrue(rows().contains(new KourierDashboardView.FleetRow(studio, "studio-1")));
         assertEquals(3, new FleetMembers(standIns.membersFile()).read().size());
@@ -166,9 +166,9 @@ class KourierDashboardViewTest {
     }
 
     @Test
-    void updatingEveryNodeAsksFirstAndTheDashboardOffersNoUpdateWithoutARelease() throws Exception {
+    void updatingEveryStationAsksFirstAndTheDashboardOffersNoUpdateWithoutARelease() throws Exception {
         assertFalse(onFx(() -> view.updateDashboard.isVisible()), "no newer dashboard is on offer");
-        standIns.node(local, "here", true, NodeRole.KERNEL);
+        standIns.station(local, "here", true, ServiceKind.KERNEL);
         standIns.installScript(local, false);
         readAll();
         assertFalse(onFx(() -> view.fleetButtons.get(FleetAction.UPDATE_FLEET).isDisable()));
@@ -176,7 +176,7 @@ class KourierDashboardViewTest {
         answer = false;
         onFx(() -> view.fleetButtons.get(FleetAction.UPDATE_FLEET).fire());
         assertEquals(1, asked.size());
-        assertTrue(asked.getFirst().startsWith("Update every node of the fleet?"), asked.getFirst());
+        assertTrue(asked.getFirst().startsWith("Update every station of the fleet?"), asked.getFirst());
         assertTrue(standIns.installLog().isEmpty());
 
         answer = true;
@@ -186,23 +186,23 @@ class KourierDashboardViewTest {
     }
 
     @Test
-    void removingANodeAsksFirstAndNothingHappensOnNo() throws Exception {
-        standIns.node(local, "doomed", false, NodeRole.KERNEL);
+    void removingAStationAsksFirstAndNothingHappensOnNo() throws Exception {
+        standIns.station(local, "doomed", false, ServiceKind.KERNEL);
         readAll();
         KourierDashboardView.FleetRow row = new KourierDashboardView.FleetRow(local, "doomed");
         onFx(() -> view.rows.getSelectionModel().select(row));
         onFx(view::update);
-        assertFalse(onFx(() -> view.buttons.get(NodeAction.REMOVE).isDisable()));
+        assertFalse(onFx(() -> view.buttons.get(StationAction.REMOVE).isDisable()));
 
         answer = false;
-        onFx(() -> view.buttons.get(NodeAction.REMOVE).fire());
+        onFx(() -> view.buttons.get(StationAction.REMOVE).fire());
         assertEquals(1, asked.size());
         assertTrue(asked.getFirst().contains("doomed"), asked.getFirst());
         Thread.sleep(200);
         assertTrue(standIns.exists(local, "doomed"));
 
         answer = true;
-        onFx(() -> view.buttons.get(NodeAction.REMOVE).fire());
+        onFx(() -> view.buttons.get(StationAction.REMOVE).fire());
         settle(() -> !standIns.exists(local, "doomed"));
         assertFalse(rows().contains(row));
     }

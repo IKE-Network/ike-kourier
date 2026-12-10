@@ -16,7 +16,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * A station's sending side: delivers a kourier through a transport, keeps the bytes it sent,
+ * A service's sending side: delivers a kourier through a transport, keeps the bytes it sent,
  * and sends those same bytes again when the failsafe says a head has gone unanswered. Rules D2
  * and D7.
  *
@@ -31,7 +31,7 @@ public final class FailsafeSender {
     private record Sent(UUID head, byte[] headHash, byte[] bytes) {
     }
 
-    private final UUID station;
+    private final UUID service;
     private final KourierTransport transport;
     private final ResendFailsafe failsafe;
     private final Clock clock;
@@ -40,13 +40,13 @@ public final class FailsafeSender {
     /**
      * Creates the sender.
      *
-     * @param station   the station that sends, whose own heads are watched
+     * @param service   the service that sends, whose own heads are watched
      * @param transport how a file is delivered
      * @param failsafe  what remembers the deliveries
      * @param clock     the time source
      */
-    public FailsafeSender(UUID station, KourierTransport transport, ResendFailsafe failsafe, Clock clock) {
-        this.station = Objects.requireNonNull(station, "station");
+    public FailsafeSender(UUID service, KourierTransport transport, ResendFailsafe failsafe, Clock clock) {
+        this.service = Objects.requireNonNull(service, "service");
         this.transport = Objects.requireNonNull(transport, "transport");
         this.failsafe = Objects.requireNonNull(failsafe, "failsafe");
         this.clock = Objects.requireNonNull(clock, "clock");
@@ -54,14 +54,14 @@ public final class FailsafeSender {
 
     /**
      * Delivers the whole kourier file for a set of commits. When one of the heads is the
-     * station's own commit, the head is recorded with the failsafe and the bytes are kept for a
+     * service's own commit, the head is recorded with the failsafe and the bytes are kept for a
      * resend before the delivery is tried. A first delivery that fails is therefore sent again
      * on the failsafe's schedule, like one that was delivered and never answered.
      *
-     * @param locator the Delivery locator of the receiving station
-     * @param commits every commit the station has for the kourier
+     * @param locator the Delivery locator of the receiving service
+     * @param commits every commit the service has for the kourier
      * @return the bytes that were delivered
-     * @throws IOException if the file could not be delivered; a head of the station's own is
+     * @throws IOException if the file could not be delivered; a head of the service's own is
      *                     still recorded and will be sent again when due
      */
     public synchronized byte[] send(String locator, Collection<Commit> commits) throws IOException {
@@ -74,7 +74,7 @@ public final class FailsafeSender {
         byte[] bytes = KourierFile.bytes(commits);
         Commit own = null;
         for (Commit head : heads) {
-            if (head.author().equals(station)) {
+            if (head.author().equals(service)) {
                 own = head;
             }
         }

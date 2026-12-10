@@ -4,7 +4,7 @@ import network.ike.kourier.Commit;
 import network.ike.kourier.KourierException;
 import network.ike.kourier.KourierFile;
 import network.ike.kourier.api.ReplayHarness;
-import network.ike.kourier.api.Station;
+import network.ike.kourier.api.Service;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -20,16 +20,16 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Replays a recorded kourier against stations, one recorded commit at a time.
+ * Replays a recorded kourier against services, one recorded commit at a time.
  *
  * <p>The launch commit is taken as recorded, because its content key, nonce and one-time keys are
- * random and no station could write it twice. Every later commit is asked of its authoring
- * station again. The station is shown the commits the recorded commit names as prior commits,
+ * random and no service could write it twice. Every later commit is asked of its authoring
+ * service again. The service is shown the commits the recorded commit names as prior commits,
  * with their ancestors, and nothing else: not a commit written beside it in the same round, and
  * not a later one. What it returns is compared with the recorded commit by content hash, so a
- * replay needs no station's signing private key to judge equality.
+ * replay needs no service's signing private key to judge equality.
  *
- * <p>Each station is always shown recorded commits, never replayed ones. A commit that comes out
+ * <p>Each service is always shown recorded commits, never replayed ones. A commit that comes out
  * differently is reported and the replay goes on along the recorded chain, so one difference does
  * not hide a later one and does not cause one either.
  *
@@ -44,33 +44,33 @@ public final class KourierReplay implements ReplayHarness {
     }
 
     /**
-     * Replays a recorded kourier against stations.
+     * Replays a recorded kourier against services.
      *
      * <p>The recorded commits are put in canonical order first. A commit without prior commits,
-     * the launch commit, is not replayed. A commit whose authoring station is not among the
-     * stations is not replayed either and is not reported: {@link #unreplayed} names those
-     * commits. A station that returns no commit is reported as a difference whose replayed
+     * the launch commit, is not replayed. A commit whose authoring service is not among the
+     * services is not replayed either and is not reported: {@link #unreplayed} names those
+     * commits. A service that returns no commit is reported as a difference whose replayed
      * commit is {@code null}.
      *
      * @param recorded the recorded kourier's commits
-     * @param stations the stations to run, each matched by {@link Station#station()} to the
+     * @param services the services to run, each matched by {@link Service#service()} to the
      *                 recorded commits it authored
      * @return the differences in canonical order of their recorded commits, empty when the
      *         replay matches
      * @throws KourierException if a prior commit is missing from the recorded commits, or two
-     *                          stations have the same identity
+     *                          services have the same identity
      */
     @Override
-    public List<Difference> replay(List<Commit> recorded, List<Station> stations) {
-        Map<UUID, Station> byIdentity = byIdentity(stations);
+    public List<Difference> replay(List<Commit> recorded, List<Service> services) {
+        Map<UUID, Service> byIdentity = byIdentity(services);
         List<Commit> ordered = KourierFile.order(recorded);
         List<Difference> differences = new ArrayList<>();
         for (Commit commit : ordered) {
-            Station station = byIdentity.get(commit.author());
-            if (commit.priors().isEmpty() || station == null) {
+            Service service = byIdentity.get(commit.author());
+            if (commit.priors().isEmpty() || service == null) {
                 continue;
             }
-            Optional<Commit> replayed = station.contribute(shown(ordered, commit));
+            Optional<Commit> replayed = service.contribute(shown(ordered, commit));
             if (replayed.isEmpty()) {
                 differences.add(new Difference(commit, null));
             } else if (!Arrays.equals(commit.hash(), replayed.get().hash())) {
@@ -81,18 +81,18 @@ public final class KourierReplay implements ReplayHarness {
     }
 
     /**
-     * The recorded commits a replay with these stations does not run: every commit after the
-     * launch commit whose authoring station is not among the stations. A replay that reports no
+     * The recorded commits a replay with these services does not run: every commit after the
+     * launch commit whose authoring service is not among the services. A replay that reports no
      * difference has checked the whole kourier only when this is empty.
      *
      * @param recorded the recorded kourier's commits
-     * @param stations the stations a replay would run
-     * @return the commits no station would be asked for, in canonical order
+     * @param services the services a replay would run
+     * @return the commits no service would be asked for, in canonical order
      * @throws KourierException if a prior commit is missing from the recorded commits, or two
-     *                          stations have the same identity
+     *                          services have the same identity
      */
-    public List<Commit> unreplayed(List<Commit> recorded, List<Station> stations) {
-        Map<UUID, Station> byIdentity = byIdentity(stations);
+    public List<Commit> unreplayed(List<Commit> recorded, List<Service> services) {
+        Map<UUID, Service> byIdentity = byIdentity(services);
         List<Commit> result = new ArrayList<>();
         for (Commit commit : KourierFile.order(recorded)) {
             if (!commit.priors().isEmpty() && !byIdentity.containsKey(commit.author())) {
@@ -103,7 +103,7 @@ public final class KourierReplay implements ReplayHarness {
     }
 
     /**
-     * The commits a station is shown when one recorded commit is replayed: the commits that
+     * The commits a service is shown when one recorded commit is replayed: the commits that
      * commit names as prior commits, and their ancestors back to the launch commit.
      *
      * @param recorded the recorded kourier's commits
@@ -136,11 +136,11 @@ public final class KourierReplay implements ReplayHarness {
         return KourierFile.order(ancestors);
     }
 
-    private static Map<UUID, Station> byIdentity(List<Station> stations) {
-        Map<UUID, Station> byIdentity = new LinkedHashMap<>();
-        for (Station station : stations) {
-            if (byIdentity.putIfAbsent(station.station(), station) != null) {
-                throw new KourierException("Two stations to replay have the identity " + station.station()
+    private static Map<UUID, Service> byIdentity(List<Service> services) {
+        Map<UUID, Service> byIdentity = new LinkedHashMap<>();
+        for (Service service : services) {
+            if (byIdentity.putIfAbsent(service.service(), service) != null) {
+                throw new KourierException("Two services to replay have the identity " + service.service()
                         + ".");
             }
         }

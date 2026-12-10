@@ -68,8 +68,8 @@ public final class RunnerLoop implements AutoCloseable {
     }
 
     /**
-     * The latest exception a pass or the listener threw. The runner reports what its stations
-     * and transports throw in its pass report, so this is something else, such as a node whose
+     * The latest exception a pass or the listener threw. The runner reports what its services
+     * and transports throw in its pass report, so this is something else, such as a station whose
      * folder cannot be read.
      *
      * @return the exception, or empty when no pass has thrown

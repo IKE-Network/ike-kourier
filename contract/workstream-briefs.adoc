@@ -8,9 +8,9 @@ Hand one to a person or a session together with link:kourier-contract-v0.adoc[th
 == Common ground for every workstream
 
 * Depend on `network.ike.kourier:ike-kourier:1-SNAPSHOT`. Build it once with `mvn install` in `~/ike-dev/ike-kourier`.
-* Code against the interfaces in `network.ike.kourier.api` and the core classes `Commit`, `CommitBuilder`, `KourierFile`, `KourierView`, `MailKourier`, `RegistryFile`, `StationKey`. Depend on no other workstream.
+* Code against the interfaces in `network.ike.kourier.api` and the core classes `Commit`, `CommitBuilder`, `KourierFile`, `KourierView`, `MailKourier`, `RegistryFile`, `ServiceKey`. Depend on no other workstream.
 * Refer to a concept or a pattern through `KourierTerm` and `KourierPattern`, never by a UUID typed into code.
-* Test against the files in `golden/`. Verify them with `KourierFile.verify` and the registry from `golden/stations.registry.pb`.
+* Test against the files in `golden/`. Verify them with `KourierFile.verify` and the registry from `golden/services.registry.pb`.
 * A change to the contract, to `tinkar-schema` or to the starter set is a proposal for review, not part of a workstream.
 * Java 27, no `var`, a module descriptor, complete javadoc on public methods, real implementations in tests and no mocks.
 * Work that lands in the Komet workspace goes in a sibling working set made with `mvn ws:feature-start-sibling-publish`. Work that does not need Komet can be a module beside `ike-kourier`.
@@ -19,47 +19,47 @@ Hand one to a person or a session together with link:kourier-contract-v0.adoc[th
 
 *Goal.* A tool area that lists mail triage kouriers waiting for the owner, shows each one's message facts and the recommendations with their grounds and scores, and lets the owner ratify one, direct another round or close unsettled.
 
-*Codes against.* `KourierNode` for the list and for change notices. `KourierView` for a kourier's state. `MailKourier.messageContent` to show the message, opened with the curator's keys. `CommitBuilder` and `KeyVault` to write the curator's commit, which is a Recommendation with the Concede move on the chosen recommendation. Contribute the view as a `KlToolArea`, as `AnfArea` does in `komet-claude-plugin`.
+*Codes against.* `KourierStation` for the list and for change notices. `KourierView` for a kourier's state. `MailKourier.messageContent` to show the message, opened with the curator's keys. `CommitBuilder` and `KeyVault` to write the curator's commit, which is a Recommendation with the Concede move on the chosen recommendation. Contribute the view as a `KlToolArea`, as `AnfArea` does in `komet-claude-plugin`.
 
 *Starts from.* `mail-mid-round` and `mail-settled`. The curator's commit in `mail-settled` is the shape to produce.
 
-*Done when.* Loading the first four commits of `mail-settled` shows one waiting kourier with two recommendations. Ratifying the language station's recommendation as the Golden curator produces a commit whose content hash equals that of commit 5 of `mail-settled`. The inbox never writes anything but a curator commit.
+*Done when.* Loading the first four commits of `mail-settled` shows one waiting kourier with two recommendations. Ratifying the language service's recommendation as the Golden curator produces a commit whose content hash equals that of commit 5 of `mail-settled`. The inbox never writes anything but a curator commit.
 
 *Not in scope.* Reading the message body, sending mail, casting or settling. The kernel settles.
 
 == scp transport and failsafe
 
-*Goal.* Deliver a kourier file to a station's delivery locator over scp or to a local folder, and resend a station's last signed head when nothing answers.
+*Goal.* Deliver a kourier file to a service's delivery locator over scp or to a local folder, and resend a service's last signed head when nothing answers.
 
 *Codes against.* `KourierTransport` and `Failsafe`. Rules D2, D5, D7 and D8 of the contract.
 
 *Starts from.* Any golden file as the payload.
 
-*Done when.* A delivery interrupted at any byte leaves no file at a final name. A reader polling the folder during a delivery never reads a partial file. Delivering the same file twice leaves one file. With a fake clock, a head that gets no descendant is due after five minutes, then ten, then twenty, up to an hour, and is no longer due once a later commit by another station names it as a prior commit or the kourier has no outstanding request. A resend is byte for byte the file first sent.
+*Done when.* A delivery interrupted at any byte leaves no file at a final name. A reader polling the folder during a delivery never reads a partial file. Delivering the same file twice leaves one file. With a fake clock, a head that gets no descendant is due after five minutes, then ten, then twenty, up to an hour, and is no longer due once a later commit by another service names it as a prior commit or the kourier has no outstanding request. A resend is byte for byte the file first sent.
 
-*Not in scope.* Verification, which is the node's. Authentication beyond the fleet's existing SSH keys. Never write into a Syncthing-synced folder over scp.
+*Not in scope.* Verification, which is the station's. Authentication beyond the fleet's existing SSH keys. Never write into a Syncthing-synced folder over scp.
 
-== File-based node
+== File-based station
 
-*Goal.* A `KourierNode` that keeps kouriers as files in a folder.
+*Goal.* A `KourierStation` that keeps kouriers as files in a folder.
 
-*Codes against.* `KourierNode`. `KourierFile.read`, `merge`, `verify` and `bytes`. Rules D3, D4, D6, D8 and D9. The node stores and verifies kouriers without reading them: the message content is encrypted and a node needs no encryption key.
+*Codes against.* `KourierStation`. `KourierFile.read`, `merge`, `verify` and `bytes`. Rules D3, D4, D6, D8 and D9. The station stores and verifies kouriers without reading them: the message content is encrypted and a station needs no encryption key.
 
 *Starts from.* All three golden kouriers.
 
 *Done when.* Delivering the three golden files in each of the six orders ends with the bytes of `mail-settled`. Delivering any of them again returns `DUPLICATE` and changes no file. A file with one changed byte goes to `dead-letter/` with the reason, and the kept kourier is unchanged. Killing the process at any point during `accept` leaves either the old kourier or the new one. A listener is told once for each delivery that adds a commit.
 
-*Not in scope.* Routing a kourier onward. Running stations.
+*Not in scope.* Routing a kourier onward. Running services.
 
-== Postgres node
+== Postgres station
 
-*Goal.* A `KourierNode` that keeps kouriers in Postgres, the store `tab-vsg-strata` gives instance modules.
+*Goal.* A `KourierStation` that keeps kouriers in Postgres, the store `tab-vsg-strata` gives instance modules.
 
-*Codes against.* `KourierNode`, with the same rules and the same tests as the file-based node. Share that test suite rather than writing a second one.
+*Codes against.* `KourierStation`, with the same rules and the same tests as the file-based station. Share that test suite rather than writing a second one.
 
 *Starts from.* All three golden kouriers.
 
-*Done when.* It passes the file node's acceptance tests. One delivery is one transaction. A commit is one row keyed by kourier UUID and STAMP UUID, with its bytes as written, so that reading a kourier back gives the same file. The outstanding requests of every kourier can be listed by request topic with one query.
+*Done when.* It passes the file station's acceptance tests. One delivery is one transaction. A commit is one row keyed by kourier UUID and STAMP UUID, with its bytes as written, so that reading a kourier back gives the same file. The outstanding requests of every kourier can be listed by request topic with one query.
 
 *Not in scope.* A Tinkar `PrimitiveDataService` over Postgres. This is a store for kourier files, not an entity store.
 
@@ -67,11 +67,11 @@ Hand one to a person or a session together with link:kourier-contract-v0.adoc[th
 
 *Goal.* Read a mail store and launch one kourier for each new message. One adapter for IMAP, one for Microsoft Graph.
 
-*Codes against.* `MailAdapter` for reading. `Station` for the launching side, with `MailKourier.launch` building the commit, which encrypts the message and grants its content key to the readers `CapabilityRegistry.readersFor` names.
+*Codes against.* `MailAdapter` for reading. `Service` for the launching side, with `MailKourier.launch` building the commit, which encrypts the message and grants its content key to the readers `CapabilityRegistry.readersFor` names.
 
 *Starts from.* `mail-fresh` is the shape of a launch. `GoldenKouriers.message()` is the `MailFact` that produces it.
 
-*Done when.* A granted station opens the launch commit's content to the whole message as the store returns it, and the digest is the SHA-256 of those bytes. The message text appears nowhere in the kourier file in the clear outside the header fields. A second scan does not launch again: each launch has a new content key, so a second launch commit has the same STAMP and different content, and a node keeps the first. Scanning the same mailbox twice launches each kourier once, because the kourier's UUID follows from the Message-ID. A header a message lacks is an empty string. A message with no Message-ID gets the identifier `digest:` and the message digest in hex. Moving a message in the store produces a new version of its Mail store location and no new kourier. The adapter reports, for a sample of real mail, how often Message-ID, List-Id and Authentication-Results are absent or repeated, so the Mail message pattern can be settled on evidence.
+*Done when.* A granted service opens the launch commit's content to the whole message as the store returns it, and the digest is the SHA-256 of those bytes. The message text appears nowhere in the kourier file in the clear outside the header fields. A second scan does not launch again: each launch has a new content key, so a second launch commit has the same STAMP and different content, and a station keeps the first. Scanning the same mailbox twice launches each kourier once, because the kourier's UUID follows from the Message-ID. A header a message lacks is an empty string. A message with no Message-ID gets the identifier `digest:` and the message digest in hex. Moving a message in the store produces a new version of its Mail store location and no new kourier. The adapter reports, for a sample of real mail, how often Message-ID, List-Id and Authentication-Results are absent or repeated, so the Mail message pattern can be settled on evidence.
 
 *Not in scope.* Changing anything in the store, which is the effector's. Credentials in any file under `~/ike-dev`.
 
@@ -89,37 +89,37 @@ Hand one to a person or a session together with link:kourier-contract-v0.adoc[th
 
 == Kernel
 
-*Goal.* The station that closes a round: it checks each station bundle, asks the turn policy what happens next, writes the Round close that joins the round's bundles, and settles the kourier when the policy says so.
+*Goal.* The service that closes a round: it checks each service bundle, asks the turn policy what happens next, writes the Round close that joins the round's bundles, and settles the kourier when the policy says so.
 
-*Codes against.* `Station` for its own commits, `TurnPolicy` for the routing, `CapabilityRegistry` for each station's admissible moves, `KourierView` for the kourier's state. `MailKourier.roundCloseId`, `performanceId` and `performanceTree` name and build what it writes.
+*Codes against.* `Service` for its own commits, `TurnPolicy` for the routing, `CapabilityRegistry` for each service's admissible moves, `KourierView` for the kourier's state. `MailKourier.roundCloseId`, `performanceId` and `performanceTree` name and build what it writes.
 
 *Starts from.* `mail-mid-round` is the input to the first close, and commit 4 of `mail-settled` is its output. Commit 5 with commit 4 is the input to the second close, and commit 6 is its output.
 
-*Done when.* Given `mail-mid-round` and a policy that routes to the curator, its commit has the content hash of commit 4 of `mail-settled`. Given the curator's concession and a policy that settles, its commit has the content hash of commit 6: the Round close, the Kourier disposition, the request marked satisfied and the Performance. A bundle is cast only when it is legal: its author is a station in the registry, each move is one the station's capability admits, each target is the kourier's envelope or a recommendation in the commits the bundle read, and a concede, challenge, defend, retract or refine names a recommendation. A bundle that is not legal is listed under Side-logged bundles and changes nothing else. Of two bundles by one station with the same prior commits, the earlier in canonical order is cast and the other is side-logged. A kourier whose hop budget is used up is not closed again. The same inputs always give the same commit. The kernel holds no content grant and reads no message content or grounds text.
+*Done when.* Given `mail-mid-round` and a policy that routes to the curator, its commit has the content hash of commit 4 of `mail-settled`. Given the curator's concession and a policy that settles, its commit has the content hash of commit 6: the Round close, the Kourier disposition, the request marked satisfied and the Performance. A bundle is cast only when it is legal: its author is a service in the registry, each move is one the service's capability admits, each target is the kourier's envelope or a recommendation in the commits the bundle read, and a concede, challenge, defend, retract or refine names a recommendation. A bundle that is not legal is listed under Side-logged bundles and changes nothing else. Of two bundles by one service with the same prior commits, the earlier in canonical order is cast and the other is side-logged. A kourier whose hop budget is used up is not closed again. The same inputs always give the same commit. The kernel holds no content grant and reads no message content or grounds text.
 
-*Not in scope.* Choosing the routing, which is the turn policy's. Delivering the kourier to the next station, which is the node's and the transport's. The rules of the `clarify` move, which the topics do not give.
+*Not in scope.* Choosing the routing, which is the turn policy's. Delivering the kourier to the next service, which is the station's and the transport's. The rules of the `clarify` move, which the topics do not give.
 
 == Scoring
 
-*Goal.* A station that scores each open recommendation and may assert the likeliest disposition.
+*Goal.* A service that scores each open recommendation and may assert the likeliest disposition.
 
-*Codes against.* `Station`. Writes Recommendation score semantics, and a Recommendation when it asserts.
+*Codes against.* `Service`. Writes Recommendation score semantics, and a Recommendation when it asserts.
 
 *Starts from.* `mail-fresh` as input. Commit 2 of `mail-mid-round` is the shape of the output.
 
-*Done when.* Given `mail-fresh` it returns one commit whose prior commit is the launch commit. Given the same commits again it returns a commit with the same content hash. A score with no history behind it has evidence count zero. The station reads only the kourier and its own declared caches.
+*Done when.* Given `mail-fresh` it returns one commit whose prior commit is the launch commit. Given the same commits again it returns a commit with the same content hash. A score with no history behind it has evidence count zero. The service reads only the kourier and its own declared caches.
 
 *Not in scope.* Choosing what happens next, which is the turn policy's.
 
-== Language station
+== Language service
 
-*Goal.* A station that reads a message's text and proposes a disposition with grounds a person can read.
+*Goal.* A service that reads a message's text and proposes a disposition with grounds a person can read.
 
-*Codes against.* `Station`. `MailKourier.messageContent` opens the message with the station's keys from `KeyVault`.
+*Codes against.* `Service`. `MailKourier.messageContent` opens the message with the service's keys from `KeyVault`.
 
 *Starts from.* `mail-fresh` as input. Commit 3 of `mail-mid-round` is the shape of the output.
 
-*Done when.* Its bundle is one Recommendation with the Assert move, a Mail disposition as value and the reason in Grounds text, encrypted with `ContentCrypto.encryptText` under the content key from `MailKourier.contentKey`. Text inside a message never becomes anything but evidence for a recommendation about that message: an instruction in a message body changes no move's standing, as `tab-open-questions` requires. The model, its version and its prompt are recorded in the station's coordinate signature so a replay can name them.
+*Done when.* Its bundle is one Recommendation with the Assert move, a Mail disposition as value and the reason in Grounds text, encrypted with `ContentCrypto.encryptText` under the content key from `MailKourier.contentKey`. Text inside a message never becomes anything but evidence for a recommendation about that message: an instruction in a message body changes no move's standing, as `tab-open-questions` requires. The model, its version and its prompt are recorded in the service's coordinate signature so a replay can name them.
 
 *Not in scope.* Reaching the mail store. Sending the message anywhere the owner has not approved: the deployment's data scope is the owner's decision.
 
@@ -127,7 +127,7 @@ Hand one to a person or a session together with link:kourier-contract-v0.adoc[th
 
 *Goal.* Carry out a settled disposition in the mail store and record what was done.
 
-*Codes against.* `Effector` for the action, `Station` for the commit that writes the Effect record.
+*Codes against.* `Effector` for the action, `Service` for the commit that writes the Effect record.
 
 *Starts from.* `mail-settled`, whose disposition is Reply needed.
 
@@ -137,25 +137,25 @@ Hand one to a person or a session together with link:kourier-contract-v0.adoc[th
 
 == Capability registry
 
-*Goal.* The stations a node knows, read from Station capability and Station key semantics, with matching by topic.
+*Goal.* The services a station knows, read from Service capability and Service key semantics, with matching by topic.
 
 *Codes against.* `CapabilityRegistry`. `RegistryFile` is a first implementation that reads one file and matches by a `Subsumption` the caller supplies.
 
-*Starts from.* `stations.registry.pb`.
+*Starts from.* `services.registry.pb`.
 
-*Done when.* A request topic matches every station whose handled topic is the same concept or a broader one, in order of match priority. Subsumption is answered by the knowledge base's reasoner once the proposed concepts are in the starter set, and by equality until then. A station added to the registry file is matched without a restart.
+*Done when.* A request topic matches every service whose handled topic is the same concept or a broader one, in order of match priority. Subsumption is answered by the knowledge base's reasoner once the proposed concepts are in the starter set, and by equality until then. A service added to the registry file is matched without a restart.
 
-*Not in scope.* Gossip between nodes, and a signed registry. Both are open in the Kourier topics.
+*Not in scope.* Gossip between stations, and a signed registry. Both are open in the Kourier topics.
 
-== Station keys
+== Service keys
 
-*Goal.* Generate, keep and rotate each station's Ed25519 key on the node where the station runs, and publish the public half.
+*Goal.* Generate, keep and rotate each service's Ed25519 key on the station where the service runs, and publish the public half.
 
-*Codes against.* `KeyVault` and `StationKeys`. `StationKey` does the signing and verifying and holds the X25519 key that content grants are made to. `ContentCrypto` does the encryption.
+*Codes against.* `KeyVault` and `ServiceKeys`. `ServiceKey` does the signing and verifying and holds the X25519 key that content grants are made to. `ContentCrypto` does the encryption.
 
-*Starts from.* `stations.registry.pb` for the published side.
+*Starts from.* `services.registry.pb` for the published side.
 
-*Done when.* A private key is generated on its node and is readable only by the station's user. No private key is ever under `~/ike-dev`, in a kourier or in a registry file. A commit signed with a vault key verifies against the published Station key semantic. Rotation writes a new Station key semantic whose Prior station keys field names the old one, and commits signed with the old key before the rotation still verify.
+*Done when.* A private key is generated on its station and is readable only by the service's user. No private key is ever under `~/ike-dev`, in a kourier or in a registry file. A commit signed with a vault key verifies against the published Service key semantic. Rotation writes a new Service key semantic whose Prior service keys field names the old one, and commits signed with the old key before the rotation still verify.
 
 *Not in scope.* The golden test keys, which stay as they are. A hardware key store.
 
@@ -163,19 +163,19 @@ Hand one to a person or a session together with link:kourier-contract-v0.adoc[th
 
 *Goal.* Run a recorded kourier again from its launch commit and report every commit that comes out differently.
 
-*Codes against.* `ReplayHarness`, `Station`, `KourierView`.
+*Codes against.* `ReplayHarness`, `Service`, `KourierView`.
 
 *Starts from.* `mail-settled`.
 
-*Done when.* Replaying `mail-settled` against stations that reproduce the golden bundles reports no difference. Replaying it against a station that changes one field reports that commit and no other. Each station is shown exactly the commits its recorded commit names as prior commits, and their ancestors. Content hashes are compared, not signatures, so a replay needs no private key.
+*Done when.* Replaying `mail-settled` against services that reproduce the golden bundles reports no difference. Replaying it against a service that changes one field reports that commit and no other. Each service is shown exactly the commits its recorded commit names as prior commits, and their ancestors. Content hashes are compared, not signatures, so a replay needs no private key.
 
 *Not in scope.* Replaying effects. The harness never calls an effector.
 
 == Chain viewer
 
-*Goal.* Show a kourier's commits as the graph they are: each commit with its station, time and records, the links between commits, the heads, and whether each commit verifies.
+*Goal.* Show a kourier's commits as the graph they are: each commit with its service, time and records, the links between commits, the heads, and whether each commit verifies.
 
-*Codes against.* `KourierNode`, `KourierFile.order`, `heads` and `verify`, `Commit`. `KourierDump` is the text form of the same view. Contribute it as a `KlToolArea`.
+*Codes against.* `KourierStation`, `KourierFile.order`, `heads` and `verify`, `Commit`. `KourierDump` is the text form of the same view. Contribute it as a `KlToolArea`.
 
 *Starts from.* `mail-settled`, which has a fork at commits 2 and 3 and a join at commit 4.
 

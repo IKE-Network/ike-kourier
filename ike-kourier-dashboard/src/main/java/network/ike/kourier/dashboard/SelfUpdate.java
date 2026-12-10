@@ -311,7 +311,7 @@ public final class SelfUpdate {
         JsonNode release;
         try {
             release = Json.parse(response.body(), "the latest release of " + REPOSITORY);
-        } catch (NodeException e) {
+        } catch (StationException e) {
             throw new IOException(e.getMessage(), e);
         }
         String tag = Json.textOrEmpty(release, "tag_name");

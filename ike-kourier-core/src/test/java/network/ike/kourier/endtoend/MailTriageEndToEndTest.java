@@ -9,12 +9,12 @@ import network.ike.kourier.KourierPattern;
 import network.ike.kourier.KourierTerm;
 import network.ike.kourier.KourierView;
 import network.ike.kourier.MailKourier;
-import network.ike.kourier.StationKey;
-import network.ike.kourier.api.KourierNode.Receipt;
+import network.ike.kourier.ServiceKey;
+import network.ike.kourier.api.KourierStation.Receipt;
 import network.ike.kourier.api.ReplayHarness.Difference;
-import network.ike.kourier.api.Station;
+import network.ike.kourier.api.Service;
 import network.ike.kourier.effect.DispositionEffects;
-import network.ike.kourier.effect.EffectorStation;
+import network.ike.kourier.effect.EffectorService;
 import network.ike.kourier.effect.ImapEffector;
 import network.ike.kourier.effect.MailEffector;
 import network.ike.kourier.kernel.Kernel;
@@ -22,17 +22,17 @@ import network.ike.kourier.kernel.Round;
 import network.ike.kourier.keys.FileKeyVault;
 import network.ike.kourier.mail.imap.ImapMailAdapter;
 import network.ike.kourier.mail.imap.ImapSettings;
-import network.ike.kourier.mail.imap.MailLaunchStation;
-import network.ike.kourier.node.file.FileKourierNode;
+import network.ike.kourier.mail.imap.MailLaunchService;
+import network.ike.kourier.station.file.FileKourierStation;
 import network.ike.kourier.policy.EvreteTurnPolicy;
 import network.ike.kourier.registry.LiveRegistry;
 import network.ike.kourier.registry.RegistryFileWriter;
-import network.ike.kourier.registry.StationDeclaration;
+import network.ike.kourier.registry.ServiceDeclaration;
 import network.ike.kourier.replay.KourierReplay;
-import network.ike.kourier.station.language.ClaudeDispositionModel;
-import network.ike.kourier.station.language.LanguageStation;
-import network.ike.kourier.station.scoring.ScoringHistory;
-import network.ike.kourier.station.scoring.ScoringStation;
+import network.ike.kourier.service.language.ClaudeDispositionModel;
+import network.ike.kourier.service.language.LanguageService;
+import network.ike.kourier.service.scoring.ScoringHistory;
+import network.ike.kourier.service.scoring.ScoringService;
 import network.ike.kourier.transport.FileKourierTransport;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -60,10 +60,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * One invented mail message carried from an IMAP server inside the test to a recorded effect,
- * through every built piece: the IMAP mail adapter and its launching station, the key vault,
- * the registry file writer and the live registry, the file transport and the file node, the
- * scoring station, the language station over a local stand-in for the Claude Messages API, the
- * Evrete turn policy, the kernel, the IMAP effector and its station, and the replay harness.
+ * through every built piece: the IMAP mail adapter and its launching service, the key vault,
+ * the registry file writer and the live registry, the file transport and the file station, the
+ * scoring service, the language service over a local stand-in for the Claude Messages API, the
+ * Evrete turn policy, the kernel, the IMAP effector and its service, and the replay harness.
  *
  * <p>Nothing leaves this machine: the IMAP server and the API stand-in listen on 127.0.0.1,
  * there is no SMTP server, and the API key is a dummy string. The keys are generated for the
@@ -71,10 +71,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class MailTriageEndToEndTest {
 
-    private static final UUID NAMESPACE = Ids.t5(Ids.STARTER_SET, "End-to-end mail triage test stations");
+    private static final UUID NAMESPACE = Ids.t5(Ids.STARTER_SET, "End-to-end mail triage test services");
     private static final UUID MAIL_ADAPTER = Ids.t5(NAMESPACE, "Test mail adapter");
-    private static final UUID SCORING = Ids.t5(NAMESPACE, "Test scoring station");
-    private static final UUID LANGUAGE = Ids.t5(NAMESPACE, "Test language station");
+    private static final UUID SCORING = Ids.t5(NAMESPACE, "Test scoring service");
+    private static final UUID LANGUAGE = Ids.t5(NAMESPACE, "Test language service");
     private static final UUID KERNEL = Ids.t5(NAMESPACE, "Test kernel");
     private static final UUID CURATOR = Ids.t5(NAMESPACE, "Test curator");
     private static final UUID EFFECTOR = Ids.t5(NAMESPACE, "Test effector");
@@ -113,17 +113,17 @@ class MailTriageEndToEndTest {
 
     private FileKeyVault vault;
     private LiveRegistry registry;
-    private FileKourierNode node;
+    private FileKourierStation station;
     private FileKourierTransport transport;
-    private String nodeLocator;
+    private String stationLocator;
 
-    private MailLaunchStation launcher;
-    private ScoringStation scoring;
-    private LanguageStation language;
+    private MailLaunchService launcher;
+    private ScoringService scoring;
+    private LanguageService language;
     private Kernel kernel;
-    private EffectorStation effector;
+    private EffectorService effector;
 
-    /** Starts the two local servers, and builds the vault, the registry, the node and the stations. */
+    /** Starts the two local servers, and builds the vault, the registry, the station and the services. */
     @BeforeEach
     void start() throws Exception {
         // Step 1. The servers.
@@ -132,53 +132,53 @@ class MailTriageEndToEndTest {
         api = new LocalMessagesApi();
         api.answerTool(KourierTerm.REPLY_NEEDED.termName(), REASON);
 
-        // Step 1. Freshly generated keys for six stations, in a vault outside any synced folder.
+        // Step 1. Freshly generated keys for six services, in a vault outside any synced folder.
         vault = new FileKeyVault(folder.resolve("vault"));
-        Map<UUID, List<StationKey>> histories = new LinkedHashMap<>();
-        for (UUID station : List.of(MAIL_ADAPTER, SCORING, LANGUAGE, KERNEL, CURATOR, EFFECTOR)) {
-            vault.enroll(station);
-            histories.put(station, vault.history(station));
+        Map<UUID, List<ServiceKey>> histories = new LinkedHashMap<>();
+        for (UUID service : List.of(MAIL_ADAPTER, SCORING, LANGUAGE, KERNEL, CURATOR, EFFECTOR)) {
+            vault.enroll(service);
+            histories.put(service, vault.history(service));
         }
 
-        // Step 1. The registry file, declared as the golden registry declares its stations, with
+        // Step 1. The registry file, declared as the golden registry declares its services, with
         // the effector added so that its commits verify.
         ClaudeDispositionModel model = model();
-        language = LanguageStation.of(vault, LANGUAGE, model);
-        nodeLocator = folder.resolve("node").resolve(FileKourierNode.DELIVERY_FOLDER).toUri().toString();
+        language = LanguageService.of(vault, LANGUAGE, model);
+        stationLocator = folder.resolve("station").resolve(FileKourierStation.DELIVERY_FOLDER).toUri().toString();
         Set<UUID> assertOnly = Set.of(KourierTerm.ASSERT_MOVE.id(), KourierTerm.RETRACT_MOVE.id(),
                 KourierTerm.REFINE_MOVE.id());
         Set<UUID> curatorMoves = Set.of(KourierTerm.ASSERT_MOVE.id(), KourierTerm.CHALLENGE_MOVE.id(),
                 KourierTerm.CONCEDE_MOVE.id(), KourierTerm.RETRACT_MOVE.id());
         String view = "development latest";
-        List<StationDeclaration> declarations = List.of(
-                new StationDeclaration(MAIL_ADAPTER, KourierTerm.MAIL_ADAPTER_STATION.id(), TOPIC, Set.of(), 1,
-                        nodeLocator, false, view),
-                new StationDeclaration(SCORING, KourierTerm.SCORING_STATION.id(), TOPIC, assertOnly, 2,
-                        nodeLocator, false, view),
-                new StationDeclaration(LANGUAGE, KourierTerm.LANGUAGE_STATION.id(), TOPIC, assertOnly, 3,
-                        nodeLocator, true, language.coordinateSignature()),
-                new StationDeclaration(KERNEL, KourierTerm.KERNEL_STATION.id(), TOPIC, Set.of(), 4,
-                        nodeLocator, false, view),
-                new StationDeclaration(CURATOR, KourierTerm.CURATOR_STATION.id(), TOPIC, curatorMoves, 5,
-                        nodeLocator, true, view),
-                new StationDeclaration(EFFECTOR, KourierTerm.EFFECTOR_STATION.id(), TOPIC, Set.of(), 6,
-                        nodeLocator, false, view));
-        Path registryFile = folder.resolve("stations.registry.pb");
+        List<ServiceDeclaration> declarations = List.of(
+                new ServiceDeclaration(MAIL_ADAPTER, KourierTerm.MAIL_ADAPTER_SERVICE.id(), TOPIC, Set.of(), 1,
+                        stationLocator, false, view),
+                new ServiceDeclaration(SCORING, KourierTerm.SCORING_SERVICE.id(), TOPIC, assertOnly, 2,
+                        stationLocator, false, view),
+                new ServiceDeclaration(LANGUAGE, KourierTerm.LANGUAGE_SERVICE.id(), TOPIC, assertOnly, 3,
+                        stationLocator, true, language.coordinateSignature()),
+                new ServiceDeclaration(KERNEL, KourierTerm.KERNEL_SERVICE.id(), TOPIC, Set.of(), 4,
+                        stationLocator, false, view),
+                new ServiceDeclaration(CURATOR, KourierTerm.CURATOR_SERVICE.id(), TOPIC, curatorMoves, 5,
+                        stationLocator, true, view),
+                new ServiceDeclaration(EFFECTOR, KourierTerm.EFFECTOR_SERVICE.id(), TOPIC, Set.of(), 6,
+                        stationLocator, false, view));
+        Path registryFile = folder.resolve("services.registry.pb");
         RegistryFileWriter.write(registryFile, declarations, histories, CURATOR,
                 Instant.parse("2026-12-01T00:00:00Z").toEpochMilli());
         registry = new LiveRegistry(registryFile, UUID::equals);
         assertEquals(Optional.empty(), registry.lastLoadError());
-        assertEquals(6, registry.stationsFor(TOPIC).size());
+        assertEquals(6, registry.servicesFor(TOPIC).size());
 
-        // Step 1. One file node, and the stations.
-        node = FileKourierNode.open(folder.resolve("node"), registry);
+        // Step 1. One file station, and the services.
+        station = FileKourierStation.open(folder.resolve("station"), registry);
         transport = new FileKourierTransport();
         policy = new EvreteTurnPolicy(Set.of(CURATOR));
-        launcher = new MailLaunchStation(adapter(List.of("INBOX")), registry, vault.stationKey(MAIL_ADAPTER),
-                policy.policy(), HOP_BUDGET, node);
-        scoring = ScoringStation.of(vault, SCORING, ScoringHistory.empty());
-        kernel = new Kernel(vault.stationKey(KERNEL), policy, registry);
-        effector = new EffectorStation(vault.stationKey(EFFECTOR),
+        launcher = new MailLaunchService(adapter(List.of("INBOX")), registry, vault.serviceKey(MAIL_ADAPTER),
+                policy.policy(), HOP_BUDGET, station);
+        scoring = ScoringService.of(vault, SCORING, ScoringHistory.empty());
+        kernel = new Kernel(vault.serviceKey(KERNEL), policy, registry);
+        effector = new EffectorService(vault.serviceKey(EFFECTOR),
                 new ImapEffector(new network.ike.kourier.effect.ImapSettings(LocalMailServer.ACCOUNT, "127.0.0.1",
                         mail.port(), network.ike.kourier.effect.ImapSettings.Security.LOOPBACK_PLAINTEXT,
                         LocalMailServer.USER).withEnabled(true), mail.password(),
@@ -205,27 +205,27 @@ class MailTriageEndToEndTest {
     }
 
     /**
-     * Delivers a whole kourier file (rule D1) the way a station on this machine would: the file
-     * transport writes it into the node's delivery folder, and the node accepts what it finds
+     * Delivers a whole kourier file (rule D1) the way a service on this machine would: the file
+     * transport writes it into the station's delivery folder, and the station accepts what it finds
      * there.
      *
      * @param file the commits of the file
-     * @return what the node did with the delivery
+     * @return what the station did with the delivery
      */
     private Receipt deliver(List<Commit> file) throws Exception {
         List<Commit> ordered = KourierFile.order(file);
-        transport.deliver(nodeLocator, ordered.getFirst().kourier(), KourierFile.heads(ordered).getLast().hash(),
+        transport.deliver(stationLocator, ordered.getFirst().kourier(), KourierFile.heads(ordered).getLast().hash(),
                 KourierFile.bytes(ordered));
-        List<FileKourierNode.Delivered> delivered = node.acceptDelivered();
+        List<FileKourierStation.Delivered> delivered = station.acceptDelivered();
         assertEquals(1, delivered.size());
         assertEquals("", delivered.getFirst().refusal());
         return delivered.getFirst().receipt().orElseThrow();
     }
 
-    /** Delivers the node's kourier with one more commit, and returns the node's commits after it. */
+    /** Delivers the station's kourier with one more commit, and returns the station's commits after it. */
     private List<Commit> deliverOnto(List<Commit> held, Commit commit) throws Exception {
         assertEquals(Receipt.ACCEPTED, deliver(KourierFile.merge(held, List.of(commit))));
-        return node.commits(commit.kourier()).orElseThrow();
+        return station.commits(commit.kourier()).orElseThrow();
     }
 
     private static List<UUID> uuids(dev.ikm.tinkar.schema.Field idList) {
@@ -264,28 +264,28 @@ class MailTriageEndToEndTest {
     @Test
     void aMessageTravelsFromTheMailServerToARecordedEffect() throws Exception {
         UUID kourier = MailKourier.kourierId(MESSAGE_IDENTIFIER);
-        StationKey curatorKey = vault.stationKey(CURATOR);
-        StationKey kernelKey = vault.stationKey(KERNEL);
+        ServiceKey curatorKey = vault.serviceKey(CURATOR);
+        ServiceKey kernelKey = vault.serviceKey(KERNEL);
         List<LocalMailServer.Held> inboxAtStart = mail.held("INBOX");
         assertEquals(1, inboxAtStart.size());
         assertEquals("", inboxAtStart.getFirst().flags());
 
-        // Step 2. The mail adapter scans and launches one kourier. MailLaunchStation.scan hands
-        // the launch to the node itself, through KourierNode.accept: it has no transport. The
-        // same file then goes through the file transport and the delivery folder, where the node
-        // reports it as a duplicate, so both ways into the node are exercised for the launch.
-        MailLaunchStation.ScanOutcome scan = launcher.scan(Instant.EPOCH);
+        // Step 2. The mail adapter scans and launches one kourier. MailLaunchService.scan hands
+        // the launch to the station itself, through KourierStation.accept: it has no transport. The
+        // same file then goes through the file transport and the delivery folder, where the station
+        // reports it as a duplicate, so both ways into the station are exercised for the launch.
+        MailLaunchService.ScanOutcome scan = launcher.scan(Instant.EPOCH);
         assertEquals(List.of(kourier), scan.launched());
         assertEquals(List.of(), scan.relocated());
-        assertEquals(List.of(kourier), node.kouriers());
-        List<Commit> launched = node.commits(kourier).orElseThrow();
+        assertEquals(List.of(kourier), station.kouriers());
+        List<Commit> launched = station.commits(kourier).orElseThrow();
         assertEquals(1, launched.size());
         Commit launch = launched.getFirst();
         assertEquals(MAIL_ADAPTER, launch.author());
         assertEquals(Receipt.DUPLICATE, deliver(launched));
         assertEquals(inboxAtStart, mail.held("INBOX"), "a scan changes nothing in the store");
 
-        // Step 3. The scoring station and the language station each read the launch commit and
+        // Step 3. The scoring service and the language service each read the launch commit and
         // nothing else, so neither sees the other's bundle. Each bundle is delivered as its own
         // file: the launch commit and the bundle.
         Commit scored = scoring.contribute(launched).orElseThrow();
@@ -313,7 +313,7 @@ class MailTriageEndToEndTest {
         assertEquals(List.of(), uuids(closeOne.field(KourierPattern.ROUND_CLOSE, "Side-logged bundles")));
         assertEquals(List.of(roundOne), KourierFile.heads(surfaced));
 
-        // Step 5. The test stands in for the owner: the curator concedes the language station's
+        // Step 5. The test stands in for the owner: the curator concedes the language service's
         // recommendation, built as GoldenKouriers.settled() builds its ratification commit.
         UUID assertMove = KourierTerm.ASSERT_MOVE.id();
         UUID concede = KourierTerm.CONCEDE_MOVE.id();
@@ -321,7 +321,7 @@ class MailTriageEndToEndTest {
         UUID reply = KourierTerm.REPLY_NEEDED.id();
         UUID replyRec = MailKourier.recommendationId(kourier, LANGUAGE, kourier, assertMove, choose, reply);
         assertFalse(KourierView.of(surfaced).history(replyRec).isEmpty(),
-                "the language station recommended Reply needed");
+                "the language service recommended Reply needed");
         UUID ratification = MailKourier.recommendationId(kourier, CURATOR, replyRec, concede, choose, reply);
         Commit ratified = new CommitBuilder(kourier, CURATOR, MODULE, roundOne.time() + 60_000, List.of(roundOne))
                 .semantic(ratification, KourierPattern.RECOMMENDATION, replyRec,
@@ -356,7 +356,7 @@ class MailTriageEndToEndTest {
         assertEquals(KourierPattern.KOURIER_PERFORMANCE.id(), performance.getFirst().patternId());
         assertEquals(request, performance.getFirst().referencedComponent());
 
-        // Step 7. The effector station acts once. The checks read the server's own store.
+        // Step 7. The effector service acts once. The checks read the server's own store.
         assertEquals(inboxAtStart, mail.held("INBOX"), "nothing changes in the store before the effector acts");
         Commit effect = effector.contribute(settled).orElseThrow();
         List<Commit> effected = deliverOnto(settled, effect);
@@ -379,7 +379,7 @@ class MailTriageEndToEndTest {
         for (int action = 0; action < 2; action++) {
             // The records are read in the order of their actions, which their UUIDs follow from.
             KourierView.Entry record = KourierView.of(effected)
-                    .history(EffectorStation.effectRecordId(dispositionId, EFFECTOR, action)).getLast();
+                    .history(EffectorService.effectRecordId(dispositionId, EFFECTOR, action)).getLast();
             assertEquals(KourierPattern.EFFECT_RECORD.id(), record.patternId());
             assertEquals(dispositionId, record.referencedComponent());
             assertEquals(EFFECTOR, record.author());
@@ -390,16 +390,16 @@ class MailTriageEndToEndTest {
         }
         assertEquals(List.of(KourierTerm.SET_MAIL_FLAG.id(), KourierTerm.CREATE_REPLY_DRAFT.id()), kinds);
 
-        // Step 7. A second run of the effector station finds its Effect records and does nothing.
+        // Step 7. A second run of the effector service finds its Effect records and does nothing.
         assertEquals(Optional.empty(), effector.contribute(effected));
         assertEquals(inbox, mail.held("INBOX"));
         assertEquals(drafts, mail.held("Drafts"));
         assertEquals(List.of(), mail.held("Sent"));
         assertEquals(List.of(), mail.held("Archive"));
-        assertEquals(effected, node.commits(kourier).orElseThrow());
+        assertEquals(effected, station.commits(kourier).orElseThrow());
 
         // Step 8. The stored kourier as a whole.
-        Path stateFile = node.file(kourier).orElseThrow();
+        Path stateFile = station.file(kourier).orElseThrow();
         byte[] stored = Files.readAllBytes(stateFile);
         List<Commit> recorded = KourierFile.read(stored);
         assertEquals(kourier, KourierFile.verify(recorded, registry));
@@ -426,36 +426,36 @@ class MailTriageEndToEndTest {
         for (Commit commit : recorded) {
             List<Commit> again = new ArrayList<>(KourierReplay.shown(recorded, commit));
             again.add(commit);
-            assertEquals(Receipt.DUPLICATE, node.accept(KourierFile.bytes(KourierFile.order(again))));
+            assertEquals(Receipt.DUPLICATE, station.accept(KourierFile.bytes(KourierFile.order(again))));
         }
         assertEquals(Receipt.DUPLICATE, deliver(recorded));
-        assertEquals(Optional.of(stateFile), node.file(kourier));
+        assertEquals(Optional.of(stateFile), station.file(kourier));
         assertArrayEquals(stored, Files.readAllBytes(stateFile));
-        assertEquals(List.of(kourier), node.kouriers());
+        assertEquals(List.of(kourier), station.kouriers());
 
-        // Step 9. Replay against the same scoring station and kernel, and a language station made
+        // Step 9. Replay against the same scoring service and kernel, and a language service made
         // anew over the same local API. The launch commit is taken as recorded. The curator's
         // commit and the effector's are left out: the curator's is a person's decision that no
-        // station computes, and a replay never repeats an effect. The harness names both as
+        // service computes, and a replay never repeats an effect. The harness names both as
         // commits it did not run.
-        List<Station> replayStations = List.of(scoring, LanguageStation.of(vault, LANGUAGE, model()), kernel);
+        List<Service> replayServices = List.of(scoring, LanguageService.of(vault, LANGUAGE, model()), kernel);
         KourierReplay replay = new KourierReplay();
-        List<Difference> differences = replay.replay(recorded, replayStations);
+        List<Difference> differences = replay.replay(recorded, replayServices);
         assertEquals(List.of(), differences);
-        assertEquals(List.of(ratified, effect), replay.unreplayed(recorded, replayStations));
-        assertEquals(2, api.requests().size(), "the replayed language station asked the local API again");
+        assertEquals(List.of(ratified, effect), replay.unreplayed(recorded, replayServices));
+        assertEquals(2, api.requests().size(), "the replayed language service asked the local API again");
         assertEquals(asked.body(), api.requests().getLast().body(), "and asked it the same thing");
         assertEquals(drafts, mail.held("Drafts"), "a replay changes nothing in the store");
 
         // Point (b). The hop budget is a count of commits after the launch commit.
         assertEquals(6, recorded.size() - 1);
         assertTrue(recorded.size() - 1 < HOP_BUDGET);
-        assertFalse(node.isSetAside(kourier));
+        assertFalse(station.isSetAside(kourier));
 
         // Point (a). A second scan of the INBOX after the effector has flagged the message and
         // saved a draft: nothing is launched and no relocation commit is written, because the
         // message is where the kourier says it is and a flag is not part of a location.
-        MailLaunchStation.ScanOutcome second = launcher.scan(Instant.EPOCH);
+        MailLaunchService.ScanOutcome second = launcher.scan(Instant.EPOCH);
         assertEquals(List.of(), second.launched());
         assertEquals(List.of(), second.relocated());
         assertEquals(List.of(kourier), second.unchanged());
@@ -467,13 +467,13 @@ class MailTriageEndToEndTest {
         // flag, and the adapter leaves drafts out of every scan, so the draft gets no kourier of
         // its own and the original message's kourier is untouched.
         assertEquals("\\Draft", drafts.getFirst().flags());
-        MailLaunchStation wide = new MailLaunchStation(adapter(List.of("INBOX", "Drafts")), registry,
-                vault.stationKey(MAIL_ADAPTER), policy.policy(), HOP_BUDGET, node);
-        MailLaunchStation.ScanOutcome widened = wide.scan(Instant.EPOCH);
+        MailLaunchService wide = new MailLaunchService(adapter(List.of("INBOX", "Drafts")), registry,
+                vault.serviceKey(MAIL_ADAPTER), policy.policy(), HOP_BUDGET, station);
+        MailLaunchService.ScanOutcome widened = wide.scan(Instant.EPOCH);
         assertEquals(List.of(), widened.launched());
         assertEquals(List.of(), widened.relocated());
         assertEquals(List.of(kourier), widened.unchanged());
-        assertEquals(1, node.kouriers().size());
+        assertEquals(1, station.kouriers().size());
         assertArrayEquals(stored, Files.readAllBytes(stateFile), "the original kourier is as it was");
         assertEquals(drafts, mail.held("Drafts"), "a scan changes nothing in the store");
     }

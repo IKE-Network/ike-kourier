@@ -19,7 +19,7 @@ import java.util.UUID;
 /**
  * The identities and the launch commit of a mail triage kourier.
  *
- * <p>Every UUID here follows from the Message-ID or from the kourier's UUID, so two nodes that
+ * <p>Every UUID here follows from the Message-ID or from the kourier's UUID, so two stations that
  * see the same message launch the same kourier and a second launch is a duplicate.
  */
 public final class MailKourier {
@@ -73,34 +73,34 @@ public final class MailKourier {
     }
 
     /**
-     * The UUID of a recommendation: derived from the station and the idempotence key of the
-     * move, which is the target, the move, the operation and the value. A station that makes
+     * The UUID of a recommendation: derived from the service and the idempotence key of the
+     * move, which is the target, the move, the operation and the value. A service that makes
      * the same move twice writes the same semantic.
      *
      * @param kourier   the kourier's UUID
-     * @param station   the station making the move
+     * @param service   the service making the move
      * @param target    the component the move is about
      * @param move      the Dialog move concept
      * @param operation the Recommended operation concept
      * @param value     the Recommended value
      * @return the Recommendation semantic's UUID
      */
-    public static UUID recommendationId(UUID kourier, UUID station, UUID target, UUID move, UUID operation,
+    public static UUID recommendationId(UUID kourier, UUID service, UUID target, UUID move, UUID operation,
                                         UUID value) {
-        return Ids.t5(kourier, "recommendation|" + station + "|" + target + "|" + move + "|" + operation
+        return Ids.t5(kourier, "recommendation|" + service + "|" + target + "|" + move + "|" + operation
                 + "|" + value);
     }
 
     /**
-     * The UUID of a station's score of a recommendation.
+     * The UUID of a service's score of a recommendation.
      *
      * @param recommendation the Recommendation semantic's UUID
-     * @param station        the scoring station
+     * @param service        the scoring service
      * @param scoreKind      the Score kind concept
      * @return the Recommendation score semantic's UUID
      */
-    public static UUID scoreId(UUID recommendation, UUID station, UUID scoreKind) {
-        return Ids.t5(recommendation, "score|" + station + "|" + scoreKind);
+    public static UUID scoreId(UUID recommendation, UUID service, UUID scoreKind) {
+        return Ids.t5(recommendation, "score|" + service + "|" + scoreKind);
     }
 
     /**
@@ -115,10 +115,10 @@ public final class MailKourier {
     }
 
     /**
-     * The UUID of the grant of a semantic's content key to one station key.
+     * The UUID of the grant of a semantic's content key to one service key.
      *
      * @param content    the UUID of the semantic that holds the encrypted content
-     * @param grantedKey the UUID of the Station key semantic the grant is made to
+     * @param grantedKey the UUID of the Service key semantic the grant is made to
      * @return the Content grant semantic's UUID
      */
     public static UUID grantId(UUID content, UUID grantedKey) {
@@ -134,13 +134,13 @@ public final class MailKourier {
      * @param fact      the message, as the mail adapter reports it
      * @param policy    the UUID of the turn policy's rule source
      * @param hopBudget the number of further commits the kourier may receive
-     * @param key       the mail adapter station's key
-     * @param readers   the published keys of the stations that may read the message content
+     * @param key       the mail adapter service's key
+     * @param readers   the published keys of the services that may read the message content
      * @param random    the random source for the content key, the nonce and the one-time keys
      * @return the signed launch commit
      */
-    public static Commit launch(MailFact fact, UUID policy, long hopBudget, StationKey key,
-                                List<StationKey> readers, SecureRandom random) {
+    public static Commit launch(MailFact fact, UUID policy, long hopBudget, ServiceKey key,
+                                List<ServiceKey> readers, SecureRandom random) {
         UUID kourier = kourierId(fact.messageIdentifier());
         UUID message = singleton(kourier, "mail-message");
         UUID topic = KourierTerm.MAIL_TRIAGE.id();
@@ -148,7 +148,7 @@ public final class MailKourier {
         MailLocation location = fact.location();
         byte[] contentKey = ContentCrypto.newContentKey(random);
         byte[] encrypted = ContentCrypto.encrypt(contentKey, kourier, fact.messageContent(), random);
-        CommitBuilder builder = new CommitBuilder(kourier, key.station(), KourierTerm.KOURIER_MODULE.id(),
+        CommitBuilder builder = new CommitBuilder(kourier, key.service(), KourierTerm.KOURIER_MODULE.id(),
                 fact.receivedTime().toEpochMilli(), List.of())
                 .semantic(kourier, KourierPattern.KOURIER_ENVELOPE, KourierTerm.MAIL_TRIAGE_KOURIER.id(),
                         message, Set.of(topic), policy, hopBudget)
@@ -165,25 +165,25 @@ public final class MailKourier {
                         fact.ownerReplied(), fact.replyMessageIdentifiers())
                 .semantic(request, KourierPattern.KOURIER_REQUEST, kourier,
                         topic, requestTree(request, topic), KourierTerm.REQUEST_OUTSTANDING.id(), "");
-        for (StationKey reader : readers) {
+        for (ServiceKey reader : readers) {
             grant(builder, kourier, message, contentKey, reader, random);
         }
         return builder.seal(key);
     }
 
     /**
-     * Adds to a commit a grant of a content key to one station key. A station that can open
-     * the content uses this to let another station read it.
+     * Adds to a commit a grant of a content key to one service key. A service that can open
+     * the content uses this to let another service read it.
      *
      * @param builder    the commit being built
      * @param kourier    the kourier's UUID
      * @param content    the UUID of the semantic that holds the encrypted content
      * @param contentKey the 32 byte content key
-     * @param reader     the published keys of the station the grant is made to
+     * @param reader     the published keys of the service the grant is made to
      * @param random     the random source for the one-time key
      */
     public static void grant(CommitBuilder builder, UUID kourier, UUID content, byte[] contentKey,
-                             StationKey reader, SecureRandom random) {
+                             ServiceKey reader, SecureRandom random) {
         ContentCrypto.Grant grant = ContentCrypto.grant(contentKey, kourier, reader, random);
         builder.semantic(grantId(content, reader.keySemantic()), KourierPattern.CONTENT_GRANT, content,
                 reader.keySemantic(), KourierTerm.X25519_KEY_AGREEMENT.id(), grant.ephemeralPublicKey(),
@@ -191,15 +191,15 @@ public final class MailKourier {
     }
 
     /**
-     * Reads the grounds text of a recommendation with a station's keys.
+     * Reads the grounds text of a recommendation with a service's keys.
      *
      * @param commits        the kourier's commits
      * @param recommendation the UUID of the Recommendation semantic
-     * @param reader         the station's keys, with the encryption private key
-     * @return the grounds text, empty when the station gave none
-     * @throws KourierException if the kourier has no grant to the station's key
+     * @param reader         the service's keys, with the encryption private key
+     * @return the grounds text, empty when the service gave none
+     * @throws KourierException if the kourier has no grant to the service's key
      */
-    public static String groundsText(Collection<Commit> commits, UUID recommendation, StationKey reader) {
+    public static String groundsText(Collection<Commit> commits, UUID recommendation, ServiceKey reader) {
         KourierPattern p = KourierPattern.RECOMMENDATION;
         UUID kourier = commits.iterator().next().kourier();
         KourierView.Entry entry = KourierView.of(commits).history(recommendation).getLast();
@@ -208,36 +208,36 @@ public final class MailKourier {
     }
 
     /**
-     * Opens the content key of a mail triage kourier with a station's keys.
+     * Opens the content key of a mail triage kourier with a service's keys.
      *
      * @param commits the kourier's commits
-     * @param reader  the station's keys, with the encryption private key
+     * @param reader  the service's keys, with the encryption private key
      * @return the 32 byte content key
-     * @throws KourierException if the kourier has no grant to the station's key
+     * @throws KourierException if the kourier has no grant to the service's key
      */
-    public static byte[] contentKey(Collection<Commit> commits, StationKey reader) {
+    public static byte[] contentKey(Collection<Commit> commits, ServiceKey reader) {
         KourierPattern p = KourierPattern.CONTENT_GRANT;
         for (KourierView.Entry entry : KourierView.of(commits).latest(p)) {
-            if (reader.keySemantic().equals(Ids.uuid(entry.field(p, "Granted station key").getPublicId()))) {
+            if (reader.keySemantic().equals(Ids.uuid(entry.field(p, "Granted service key").getPublicId()))) {
                 return ContentCrypto.open(new ContentCrypto.Grant(
                         entry.field(p, "One-time public key").getBytesValue().toByteArray(),
                         entry.field(p, "Wrapped content key").getBytesValue().toByteArray()),
                         commits.iterator().next().kourier(), reader);
             }
         }
-        throw new KourierException("The kourier has no content grant to this station key.");
+        throw new KourierException("The kourier has no content grant to this service key.");
     }
 
     /**
-     * Reads the whole mail message of a mail triage kourier with a station's keys.
+     * Reads the whole mail message of a mail triage kourier with a service's keys.
      *
      * @param commits the kourier's commits
-     * @param reader  the station's keys, with the encryption private key
+     * @param reader  the service's keys, with the encryption private key
      * @return the message as the store returned it
-     * @throws KourierException if the kourier has no grant to the station's key, or the content
+     * @throws KourierException if the kourier has no grant to the service's key, or the content
      *                          does not match its digest
      */
-    public static byte[] messageContent(Collection<Commit> commits, StationKey reader) {
+    public static byte[] messageContent(Collection<Commit> commits, ServiceKey reader) {
         KourierPattern p = KourierPattern.MAIL_MESSAGE;
         KourierView.Entry message = KourierView.of(commits).latest(p).getFirst();
         byte[] content = ContentCrypto.decrypt(contentKey(commits, reader),

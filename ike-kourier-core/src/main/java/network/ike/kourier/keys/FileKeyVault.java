@@ -1,7 +1,7 @@
 package network.ike.kourier.keys;
 
 import network.ike.kourier.KourierException;
-import network.ike.kourier.StationKey;
+import network.ike.kourier.ServiceKey;
 import network.ike.kourier.api.KeyVault;
 
 import javax.crypto.KeyAgreement;
@@ -33,10 +33,10 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * A key vault that keeps each station's private keys in files on the node.
+ * A key vault that keeps each service's private keys in files on the station.
  *
- * <p>The vault's folder has mode 700 and holds one folder of mode 700 for each station, named
- * by the station's UUID. Key number <i>n</i> of a station is three files of mode 600:
+ * <p>The vault's folder has mode 700 and holds one folder of mode 700 for each service, named
+ * by the service's UUID. Key number <i>n</i> of a service is three files of mode 600:
  *
  * <ul>
  * <li>{@code key-n.signing.pk8}: the Ed25519 private key, PKCS#8 encoded;</li>
@@ -49,7 +49,7 @@ import java.util.UUID;
  * key can still be attributed and grants made to an older key still open.
  *
  * <p>The vault refuses a folder under the user's {@code ike-dev} directory, which is synced to
- * other machines: a private key stays on the node that generated it.
+ * other machines: a private key stays on the station that generated it.
  */
 public final class FileKeyVault implements KeyVault {
 
@@ -120,20 +120,20 @@ public final class FileKeyVault implements KeyVault {
     }
 
     /**
-     * The current keys of a station that runs on this node, generating key number one with
-     * {@link StationKey#generate(UUID, int)} on first use.
+     * The current keys of a service that runs on this station, generating key number one with
+     * {@link ServiceKey#generate(UUID, int)} on first use.
      *
-     * @param station the station concept's UUID
-     * @return the station's highest-numbered keys, with both private halves
+     * @param service the service concept's UUID
+     * @return the service's highest-numbered keys, with both private halves
      */
-    public StationKey enroll(UUID station) {
+    public ServiceKey enroll(UUID service) {
         synchronized (GENERATION) {
             try (FileChannel channel = lockChannel(); FileLock lock = channel.lock()) {
-                int current = currentNumber(station);
+                int current = currentNumber(service);
                 if (current == 0) {
-                    return store(StationKey.generate(station, 1), 1);
+                    return store(ServiceKey.generate(service, 1), 1);
                 }
-                return load(station, current);
+                return load(service, current);
             } catch (IOException e) {
                 throw new KourierException("The key folder could not be locked: " + folder, e);
             }
@@ -141,38 +141,38 @@ public final class FileKeyVault implements KeyVault {
     }
 
     /**
-     * The current keys of a station that runs on this node: its highest-numbered keys.
+     * The current keys of a service that runs on this station: its highest-numbered keys.
      *
-     * @param station the station concept's UUID
+     * @param service the service concept's UUID
      * @return the keys, with both private halves
-     * @throws KourierException if the station has no key on this node
+     * @throws KourierException if the service has no key on this station
      */
     @Override
-    public StationKey stationKey(UUID station) {
-        int current = currentNumber(station);
+    public ServiceKey serviceKey(UUID service) {
+        int current = currentNumber(service);
         if (current == 0) {
-            throw new KourierException("Station " + station + " has no key on this node.");
+            throw new KourierException("Service " + service + " has no key on this station.");
         }
-        return load(station, current);
+        return load(service, current);
     }
 
     /**
-     * Replaces a station's keys with new ones, numbered one more than its current keys. The
+     * Replaces a service's keys with new ones, numbered one more than its current keys. The
      * older private keys are kept: {@link #key(UUID)} and {@link #history(UUID)} return them.
      *
-     * @param station the station concept's UUID
+     * @param service the service concept's UUID
      * @return the new keys, with both private halves
-     * @throws KourierException if the station has no key on this node to replace
+     * @throws KourierException if the service has no key on this station to replace
      */
     @Override
-    public StationKey rotate(UUID station) {
+    public ServiceKey rotate(UUID service) {
         synchronized (GENERATION) {
             try (FileChannel channel = lockChannel(); FileLock lock = channel.lock()) {
-                int current = currentNumber(station);
+                int current = currentNumber(service);
                 if (current == 0) {
-                    throw new KourierException("Station " + station + " has no key on this node to replace.");
+                    throw new KourierException("Service " + service + " has no key on this station to replace.");
                 }
-                return store(StationKey.generate(station, current + 1), current + 1);
+                return store(ServiceKey.generate(service, current + 1), current + 1);
             } catch (IOException e) {
                 throw new KourierException("The key folder could not be locked: " + folder, e);
             }
@@ -180,19 +180,19 @@ public final class FileKeyVault implements KeyVault {
     }
 
     /**
-     * Finds keys this node holds by the Station key semantic that publishes them, whether they
-     * are a station's current keys or older ones. A station opens a grant made to an older key
+     * Finds keys this station holds by the Service key semantic that publishes them, whether they
+     * are a service's current keys or older ones. A service opens a grant made to an older key
      * with what this returns.
      *
-     * @param keySemantic the UUID of a Station key semantic, as a seal or a grant names it
-     * @return the keys, with both private halves, or empty when this node holds no such keys
+     * @param keySemantic the UUID of a Service key semantic, as a seal or a grant names it
+     * @return the keys, with both private halves, or empty when this station holds no such keys
      */
-    public Optional<StationKey> key(UUID keySemantic) {
-        for (UUID station : stations()) {
-            int current = currentNumber(station);
+    public Optional<ServiceKey> key(UUID keySemantic) {
+        for (UUID service : services()) {
+            int current = currentNumber(service);
             for (int number = 1; number <= current; number++) {
-                if (StationKey.keySemanticId(station, number).equals(keySemantic)) {
-                    return Optional.of(load(station, number));
+                if (ServiceKey.keySemanticId(service, number).equals(keySemantic)) {
+                    return Optional.of(load(service, number));
                 }
             }
         }
@@ -200,62 +200,62 @@ public final class FileKeyVault implements KeyVault {
     }
 
     /**
-     * Every key a station has had on this node, oldest first: key number one, then each
-     * rotation. {@link StationKeyPublication} publishes them from this list.
+     * Every key a service has had on this station, oldest first: key number one, then each
+     * rotation. {@link ServiceKeyPublication} publishes them from this list.
      *
-     * @param station the station concept's UUID
-     * @return the keys in number order, each with both private halves; empty when the station
-     *         has no key on this node
+     * @param service the service concept's UUID
+     * @return the keys in number order, each with both private halves; empty when the service
+     *         has no key on this station
      */
-    public List<StationKey> history(UUID station) {
-        List<StationKey> keys = new ArrayList<>();
-        int current = currentNumber(station);
+    public List<ServiceKey> history(UUID service) {
+        List<ServiceKey> keys = new ArrayList<>();
+        int current = currentNumber(service);
         for (int number = 1; number <= current; number++) {
-            keys.add(load(station, number));
+            keys.add(load(service, number));
         }
         return keys;
     }
 
     /**
-     * The stations that have a key on this node.
+     * The services that have a key on this station.
      *
-     * @return the station concepts' UUIDs, in UUID text order
+     * @return the service concepts' UUIDs, in UUID text order
      */
-    public List<UUID> stations() {
-        List<UUID> stations = new ArrayList<>();
+    public List<UUID> services() {
+        List<UUID> services = new ArrayList<>();
         try (DirectoryStream<Path> entries = Files.newDirectoryStream(folder)) {
             for (Path entry : entries) {
-                UUID station = stationOf(entry.getFileName().toString());
-                if (station != null && Files.isDirectory(entry, LinkOption.NOFOLLOW_LINKS)
-                        && currentNumber(station) > 0) {
-                    stations.add(station);
+                UUID service = serviceOf(entry.getFileName().toString());
+                if (service != null && Files.isDirectory(entry, LinkOption.NOFOLLOW_LINKS)
+                        && currentNumber(service) > 0) {
+                    services.add(service);
                 }
             }
         } catch (IOException e) {
             throw new KourierException("The key folder could not be read: " + folder, e);
         }
-        stations.sort((a, b) -> a.toString().compareTo(b.toString()));
-        return stations;
+        services.sort((a, b) -> a.toString().compareTo(b.toString()));
+        return services;
     }
 
-    private static UUID stationOf(String name) {
+    private static UUID serviceOf(String name) {
         try {
-            UUID station = UUID.fromString(name);
-            return station.toString().equals(name) ? station : null;
+            UUID service = UUID.fromString(name);
+            return service.toString().equals(name) ? service : null;
         } catch (IllegalArgumentException e) {
             return null;
         }
     }
 
-    private Path stationFolder(UUID station) {
-        return folder.resolve(station.toString());
+    private Path serviceFolder(UUID service) {
+        return folder.resolve(service.toString());
     }
 
     /** The highest key number whose public file exists, counting from one without a gap. */
-    private int currentNumber(UUID station) {
-        Path stationFolder = stationFolder(station);
+    private int currentNumber(UUID service) {
+        Path serviceFolder = serviceFolder(service);
         int number = 0;
-        while (Files.isRegularFile(stationFolder.resolve(PREFIX + (number + 1) + PUBLIC_SUFFIX),
+        while (Files.isRegularFile(serviceFolder.resolve(PREFIX + (number + 1) + PUBLIC_SUFFIX),
                 LinkOption.NOFOLLOW_LINKS)) {
             number++;
         }
@@ -268,25 +268,25 @@ public final class FileKeyVault implements KeyVault {
                 PosixFilePermissions.asFileAttribute(FILE_MODE));
     }
 
-    private StationKey store(StationKey key, int number) {
-        Path stationFolder = stationFolder(key.station());
+    private ServiceKey store(ServiceKey key, int number) {
+        Path serviceFolder = serviceFolder(key.service());
         try {
-            if (Files.exists(stationFolder, LinkOption.NOFOLLOW_LINKS)) {
-                requireOwnerOnly(stationFolder, true);
+            if (Files.exists(serviceFolder, LinkOption.NOFOLLOW_LINKS)) {
+                requireOwnerOnly(serviceFolder, true);
             } else {
-                Files.createDirectory(stationFolder, PosixFilePermissions.asFileAttribute(FOLDER_MODE));
+                Files.createDirectory(serviceFolder, PosixFilePermissions.asFileAttribute(FOLDER_MODE));
             }
             byte[] publics = new byte[64];
             System.arraycopy(key.publicKey(), 0, publics, 0, 32);
             System.arraycopy(key.encryptionPublicKey(), 0, publics, 32, 32);
-            write(stationFolder.resolve(PREFIX + number + SIGNING_SUFFIX), pkcs8(key.privateKey()));
-            write(stationFolder.resolve(PREFIX + number + ENCRYPTION_SUFFIX), pkcs8(key.encryptionPrivateKey()));
-            write(stationFolder.resolve(PREFIX + number + PUBLIC_SUFFIX), publics);
+            write(serviceFolder.resolve(PREFIX + number + SIGNING_SUFFIX), pkcs8(key.privateKey()));
+            write(serviceFolder.resolve(PREFIX + number + ENCRYPTION_SUFFIX), pkcs8(key.encryptionPrivateKey()));
+            write(serviceFolder.resolve(PREFIX + number + PUBLIC_SUFFIX), publics);
         } catch (IOException e) {
-            throw new KourierException("Key " + number + " of station " + key.station()
+            throw new KourierException("Key " + number + " of service " + key.service()
                     + " could not be stored.", e);
         }
-        return load(key.station(), number);
+        return load(key.service(), number);
     }
 
     private static byte[] pkcs8(PrivateKey key) {
@@ -312,20 +312,20 @@ public final class FileKeyVault implements KeyVault {
         Files.move(temporary, file, StandardCopyOption.ATOMIC_MOVE);
     }
 
-    private StationKey load(UUID station, int number) {
-        Path stationFolder = stationFolder(station);
-        String what = "Key " + number + " of station " + station;
+    private ServiceKey load(UUID service, int number) {
+        Path serviceFolder = serviceFolder(service);
+        String what = "Key " + number + " of service " + service;
         try {
-            requireOwnerOnly(stationFolder, true);
-            byte[] publics = read(stationFolder.resolve(PREFIX + number + PUBLIC_SUFFIX));
+            requireOwnerOnly(serviceFolder, true);
+            byte[] publics = read(serviceFolder.resolve(PREFIX + number + PUBLIC_SUFFIX));
             if (publics.length != 64) {
                 throw new KourierException(what + " has a public key file that is not 64 bytes.");
             }
             PrivateKey signing = privateKey("Ed25519",
-                    read(stationFolder.resolve(PREFIX + number + SIGNING_SUFFIX)), what);
+                    read(serviceFolder.resolve(PREFIX + number + SIGNING_SUFFIX)), what);
             PrivateKey encryption = privateKey("X25519",
-                    read(stationFolder.resolve(PREFIX + number + ENCRYPTION_SUFFIX)), what);
-            StationKey key = new StationKey(station, StationKey.keySemanticId(station, number),
+                    read(serviceFolder.resolve(PREFIX + number + ENCRYPTION_SUFFIX)), what);
+            ServiceKey key = new ServiceKey(service, ServiceKey.keySemanticId(service, number),
                     Arrays.copyOfRange(publics, 0, 32), signing, Arrays.copyOfRange(publics, 32, 64), encryption);
             byte[] probe = new byte[32];
             if (!key.verify(probe, key.sign(probe))) {

@@ -38,7 +38,7 @@ class FailsafeSenderTest {
 
     @Test
     void theSameBytesAreSentAgainOnTheScheduleUntilAnAnswerIsObserved(@TempDir Path folder) throws IOException {
-        FailsafeSender sender = new FailsafeSender(GoldenKouriers.station("Golden mail adapter"), transport,
+        FailsafeSender sender = new FailsafeSender(GoldenKouriers.service("Golden mail adapter"), transport,
                 failsafe, clock);
         Path delivered = folder.resolve(freshName);
 
@@ -71,8 +71,8 @@ class FailsafeSenderTest {
     }
 
     @Test
-    void aKourierWhoseHeadIsAnotherStationsIsNotWatched(@TempDir Path folder) throws IOException {
-        FailsafeSender sender = new FailsafeSender(GoldenKouriers.station("Golden curator"), transport,
+    void aKourierWhoseHeadIsAnotherServicesIsNotWatched(@TempDir Path folder) throws IOException {
+        FailsafeSender sender = new FailsafeSender(GoldenKouriers.service("Golden curator"), transport,
                 failsafe, clock);
 
         sender.send(folder.toString(), fresh);
@@ -84,7 +84,7 @@ class FailsafeSenderTest {
     @Test
     void aSettledKourierIsDeliveredAndNotSentAgainOnceObservedAtRest(@TempDir Path folder) throws IOException {
         List<Commit> settled = GoldenKouriers.settled();
-        FailsafeSender sender = new FailsafeSender(GoldenKouriers.station("Golden kernel"), transport,
+        FailsafeSender sender = new FailsafeSender(GoldenKouriers.service("Golden kernel"), transport,
                 failsafe, clock);
 
         byte[] sent = sender.send(folder.toString(), settled);
@@ -100,7 +100,7 @@ class FailsafeSenderTest {
 
     @Test
     void aFailedFirstDeliveryIsSentAgainOnTheSchedule(@TempDir Path parent) throws IOException {
-        FailsafeSender sender = new FailsafeSender(GoldenKouriers.station("Golden mail adapter"), transport,
+        FailsafeSender sender = new FailsafeSender(GoldenKouriers.service("Golden mail adapter"), transport,
                 failsafe, clock);
         Path absent = parent.resolve("absent");
 
@@ -120,8 +120,8 @@ class FailsafeSenderTest {
     }
 
     @Test
-    void aHeadThatIsNotTheStationsOwnIsNotRecordedWhenItsDeliveryFails(@TempDir Path parent) {
-        FailsafeSender sender = new FailsafeSender(GoldenKouriers.station("Golden kernel"), transport,
+    void aHeadThatIsNotTheServicesOwnIsNotRecordedWhenItsDeliveryFails(@TempDir Path parent) {
+        FailsafeSender sender = new FailsafeSender(GoldenKouriers.service("Golden kernel"), transport,
                 failsafe, clock);
         String absent = parent.resolve("absent").toString();
 
@@ -132,7 +132,7 @@ class FailsafeSenderTest {
 
     @Test
     void aFailedResendIsTriedAgainAtTheNextWait(@TempDir Path parent) throws IOException {
-        FailsafeSender sender = new FailsafeSender(GoldenKouriers.station("Golden mail adapter"), transport,
+        FailsafeSender sender = new FailsafeSender(GoldenKouriers.service("Golden mail adapter"), transport,
                 failsafe, clock);
         Path folder = Files.createDirectory(parent.resolve("in"));
         Path delivered = folder.resolve(freshName);

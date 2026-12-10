@@ -50,17 +50,17 @@ import java.util.function.Supplier;
 /**
  * The Kourier Dashboard's window contents, which only show a {@link FleetModel} and pass a
  * person's choices to it. On the left the machines of the fleet as headings, and under each its
- * nodes; above, the buttons that act on the fleet, on the chosen machine and on the chosen node,
- * each enabled only when it makes sense; on the right the chosen node's stations and kouriers, and
+ * stations; above, the buttons that act on the fleet, on the chosen machine and on the chosen station,
+ * each enabled only when it makes sense; on the right the chosen station's services and kouriers, and
  * below them the chain of the chosen kourier; at the bottom what was last done and the last
  * failure, in full.
  *
- * <p>Nothing of a message is shown but what a node's command answers. Selections and scroll
+ * <p>Nothing of a message is shown but what a station's command answers. Selections and scroll
  * positions are kept when the model changes.
  */
 public final class KourierDashboardView {
 
-    /** Answers a question that names a machine or a node, before something that is asked about first. */
+    /** Answers a question that names a machine or a station, before something that is asked about first. */
     @FunctionalInterface
     public interface Confirmation {
 
@@ -75,47 +75,47 @@ public final class KourierDashboardView {
         boolean confirmed(String heading, String text, String yes);
     }
 
-    /** Asks a person for the node to add. */
+    /** Asks a person for the station to add. */
     @FunctionalInterface
-    public interface NodeAsker {
+    public interface StationAsker {
 
         /**
          * Asks.
          *
-         * @param form the form to fill in, with the machines a node can be added to
-         * @return the node to add, empty when the person thought better of it
+         * @param form the form to fill in, with the machines a station can be added to
+         * @return the station to add, empty when the person thought better of it
          */
-        Optional<AddNodeForm.Request> ask(AddNodeForm form);
+        Optional<AddStationForm.Request> ask(AddStationForm form);
     }
 
     /**
-     * One row of the list on the left: a machine as a heading, or one node of a machine.
+     * One row of the list on the left: a machine as a heading, or one station of a machine.
      *
-     * @param machine the machine, or the machine the node is on
-     * @param node    the node's name; null for the machine's own row
+     * @param machine the machine, or the machine the station is on
+     * @param station    the station's name; null for the machine's own row
      */
-    public record FleetRow(Machine machine, String node) {
+    public record FleetRow(Machine machine, String station) {
 
         /**
-         * Whether this is a node's row.
+         * Whether this is a station's row.
          *
-         * @return whether it names a node
+         * @return whether it names a station
          */
-        public boolean ofNode() {
-            return node != null;
+        public boolean ofStation() {
+            return station != null;
         }
 
         /**
-         * The node this row shows.
+         * The station this row shows.
          *
-         * @return the node
+         * @return the station
          * @throws IllegalStateException for a machine's own row
          */
-        public NodeRef ref() {
-            if (node == null) {
-                throw new IllegalStateException("The row of " + machine.host() + " shows no node");
+        public StationRef ref() {
+            if (station == null) {
+                throw new IllegalStateException("The row of " + machine.host() + " shows no station");
             }
-            return new NodeRef(machine, node);
+            return new StationRef(machine, station);
         }
     }
 
@@ -125,7 +125,7 @@ public final class KourierDashboardView {
     private final FleetModel model;
     private final ZoneId zone;
     private final Confirmation confirmation;
-    private final NodeAsker asker;
+    private final StationAsker asker;
     private final DashboardUpdate selfUpdate;
     private final BorderPane root = new BorderPane();
     private final AtomicBoolean updatePending = new AtomicBoolean();
@@ -135,10 +135,10 @@ public final class KourierDashboardView {
 
     final ListView<FleetRow> rows = new ListView<>();
     final Map<FleetAction, Button> fleetButtons = new EnumMap<>(FleetAction.class);
-    final Map<NodeAction, Button> buttons = new EnumMap<>(NodeAction.class);
-    final Button addNodeHere = new Button("Add a node here…");
+    final Map<StationAction, Button> buttons = new EnumMap<>(StationAction.class);
+    final Button addStationHere = new Button("Add a station here…");
 
-    /** The standard test agents, each launched into the chosen node. */
+    /** The standard test agents, each launched into the chosen station. */
     final MenuButton testAgents = new MenuButton("Launch test agent");
     final Label fleetStatus = new Label();
     final Button updateDashboard = new Button();
@@ -159,10 +159,10 @@ public final class KourierDashboardView {
      *
      * @param model        what is shown
      * @param zone         the zone times are shown in
-     * @param confirmation asks before a node is stopped or removed, or the node software reinstalled
-     * @param asker        asks for the node to add
+     * @param confirmation asks before a station is stopped or removed, or the station software reinstalled
+     * @param asker        asks for the station to add
      */
-    public KourierDashboardView(FleetModel model, ZoneId zone, Confirmation confirmation, NodeAsker asker) {
+    public KourierDashboardView(FleetModel model, ZoneId zone, Confirmation confirmation, StationAsker asker) {
         this(model, zone, confirmation, asker, null);
     }
 
@@ -172,12 +172,12 @@ public final class KourierDashboardView {
      *
      * @param model        what is shown
      * @param zone         the zone times are shown in
-     * @param confirmation asks before a node is stopped or removed, the node software reinstalled,
+     * @param confirmation asks before a station is stopped or removed, the station software reinstalled,
      *                     or the dashboard updated
-     * @param asker        asks for the node to add
+     * @param asker        asks for the station to add
      * @param selfUpdate   offers a newer dashboard; null for none
      */
-    public KourierDashboardView(FleetModel model, ZoneId zone, Confirmation confirmation, NodeAsker asker,
+    public KourierDashboardView(FleetModel model, ZoneId zone, Confirmation confirmation, StationAsker asker,
                                 DashboardUpdate selfUpdate) {
         this.selfUpdate = selfUpdate;
         this.model = Objects.requireNonNull(model, "model");
@@ -185,7 +185,7 @@ public final class KourierDashboardView {
         this.confirmation = Objects.requireNonNull(confirmation, "confirmation");
         this.asker = Objects.requireNonNull(asker, "asker");
         root.setTop(toolbar());
-        SplitPane right = new SplitPane(nodePane(), chainPane());
+        SplitPane right = new SplitPane(stationPane(), chainPane());
         right.setOrientation(Orientation.VERTICAL);
         right.setDividerPositions(0.55);
         SplitPane split = new SplitPane(fleetPane(), right);
@@ -210,7 +210,7 @@ public final class KourierDashboardView {
             }
         });
         rows.getItems().setAll(wantedRows());
-        FleetRow first = model.chosenNode().map(node -> new FleetRow(node.machine(), node.node()))
+        FleetRow first = model.chosenStation().map(station -> new FleetRow(station.machine(), station.station()))
                 .or(() -> model.chosen().map(machine -> new FleetRow(machine, null)))
                 .orElseGet(() -> model.machines().isEmpty() ? null : new FleetRow(model.local(), null));
         if (first != null && rows.getItems().contains(first)) {
@@ -264,17 +264,17 @@ public final class KourierDashboardView {
      * The question asked before an action that is asked about first.
      *
      * @param action  the action
-     * @param machine the machine it acts on, or the machine of the node it acts on
-     * @param node    the name of the node it acts on; null for an action on a machine
-     * @return the question, naming the node and the machine
+     * @param machine the machine it acts on, or the machine of the station it acts on
+     * @param station    the name of the station it acts on; null for an action on a machine
+     * @return the question, naming the station and the machine
      */
-    public static String question(NodeAction action, Machine machine, String node) {
+    public static String question(StationAction action, Machine machine, String station) {
         return switch (action) {
-            case STOP -> "Stop node " + node + " on " + machine.host() + "?";
-            case REMOVE -> "Remove node " + node + " from " + machine.host() + "?";
-            case INSTALL -> "Reinstall the node software on " + machine.host() + "?";
+            case STOP -> "Stop station " + station + " on " + machine.host() + "?";
+            case REMOVE -> "Remove station " + station + " from " + machine.host() + "?";
+            case INSTALL -> "Reinstall the station software on " + machine.host() + "?";
             case REFRESH, START, JOIN, LEAVE, LAUNCH_FAILSAFE, LAUNCH_APPROVAL, LAUNCH_INFORMATION, LAUNCH_JUNK,
-                 LAUNCH_CRITICAL -> plain(action.label()) + (node == null ? "" : ": node " + node) + " on "
+                 LAUNCH_CRITICAL -> plain(action.label()) + (station == null ? "" : ": station " + station) + " on "
                     + machine.host() + "?";
         };
     }
@@ -283,20 +283,20 @@ public final class KourierDashboardView {
      * What answering yes to {@link #question} does.
      *
      * @param action  the action
-     * @param machine the machine it acts on, or the machine of the node it acts on
-     * @param node    the name of the node it acts on; null for an action on a machine
+     * @param machine the machine it acts on, or the machine of the station it acts on
+     * @param station    the name of the station it acts on; null for an action on a machine
      * @return the explanation
      */
-    public static String consequence(NodeAction action, Machine machine, String node) {
+    public static String consequence(StationAction action, Machine machine, String station) {
         return switch (action) {
-            case STOP -> "The kouriers node " + node + " on " + machine.host() + " holds stay where they are."
-                    + " None of them moves on until the node is started again.";
-            case REMOVE -> "Node " + node + " on " + machine.host() + " is stopped if it is running and then"
+            case STOP -> "The kouriers station " + station + " on " + machine.host() + " holds stay where they are."
+                    + " None of them moves on until the station is started again.";
+            case REMOVE -> "Station " + station + " on " + machine.host() + " is stopped if it is running and then"
                     + " deleted, with its keys and its kouriers. They are deleted for good and cannot be"
-                    + " recovered. The node is taken out of the fleet, and the other nodes of the fleet are"
+                    + " recovered. The station is taken out of the fleet, and the other stations of the fleet are"
                     + " given the fleet's configuration without it.";
-            case INSTALL -> "This builds the node software again from the source on " + machine.host()
-                    + " and replaces what is installed there. It can take several minutes. The nodes on "
+            case INSTALL -> "This builds the station software again from the source on " + machine.host()
+                    + " and replaces what is installed there. It can take several minutes. The stations on "
                     + machine.host() + " keep their settings, keys and kouriers.";
             case REFRESH, START, JOIN, LEAVE, LAUNCH_FAILSAFE, LAUNCH_APPROVAL, LAUNCH_INFORMATION, LAUNCH_JUNK,
                  LAUNCH_CRITICAL -> "";
@@ -321,8 +321,8 @@ public final class KourierDashboardView {
         ofFleet.getChildren().addAll(gap, dashboardStatus, updateDashboard);
 
         HBox ofChoice = bar(new Label("Machine"));
-        Label ofNode = new Label("Node");
-        for (NodeAction action : NodeAction.values()) {
+        Label ofStation = new Label("Station");
+        for (StationAction action : StationAction.values()) {
             if (action.testAgent().isPresent()) {
                 MenuItem item = new MenuItem(action.label());
                 item.setOnAction(event -> act(action));
@@ -333,11 +333,11 @@ public final class KourierDashboardView {
             button.setOnAction(event -> act(action));
             buttons.put(action, button);
         }
-        addNodeHere.setOnAction(event -> addNode());
-        ofChoice.getChildren().addAll(buttons.get(NodeAction.INSTALL), addNodeHere, buttons.get(NodeAction.REFRESH),
-                new Separator(Orientation.VERTICAL), ofNode, buttons.get(NodeAction.START),
-                buttons.get(NodeAction.STOP), buttons.get(NodeAction.JOIN), buttons.get(NodeAction.LEAVE),
-                buttons.get(NodeAction.REMOVE), testAgents);
+        addStationHere.setOnAction(event -> addStation());
+        ofChoice.getChildren().addAll(buttons.get(StationAction.INSTALL), addStationHere, buttons.get(StationAction.REFRESH),
+                new Separator(Orientation.VERTICAL), ofStation, buttons.get(StationAction.START),
+                buttons.get(StationAction.STOP), buttons.get(StationAction.JOIN), buttons.get(StationAction.LEAVE),
+                buttons.get(StationAction.REMOVE), testAgents);
         VBox bars = new VBox(ofFleet, ofChoice);
         bars.setStyle("-fx-border-color: -fx-box-border; -fx-border-width: 0 0 1 0;");
         return bars;
@@ -364,7 +364,7 @@ public final class KourierDashboardView {
         installBox.setPadding(new Insets(6, 0, 0, 0));
         installBox.setVisible(false);
         installBox.setManaged(false);
-        Label title = new Label("Machines and their nodes");
+        Label title = new Label("Machines and their stations");
         title.setStyle(BOLD);
         VBox pane = new VBox(4, title, rows, installBox);
         pane.setPadding(new Insets(8, 8, 8, 10));
@@ -372,7 +372,7 @@ public final class KourierDashboardView {
         return pane;
     }
 
-    private Region nodePane() {
+    private Region stationPane() {
         heading.setStyle("-fx-font-weight: bold; -fx-font-size: 14px;");
         TableColumn<KourierRow, String> subject = text("Subject", 240, KourierRow::subject);
         TableColumn<KourierRow, String> sender = text("Sender", 190, KourierRow::sender);
@@ -411,7 +411,7 @@ public final class KourierDashboardView {
         kouriers.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         kouriers.setPlaceholder(new Label("No kouriers"));
         VBox.setVgrow(kouriers, Priority.ALWAYS);
-        Label title = new Label("Kouriers of the chosen node");
+        Label title = new Label("Kouriers of the chosen station");
         title.setStyle(BOLD);
         VBox pane = new VBox(6, heading, details, title, kouriers);
         pane.setPadding(new Insets(8, 10, 8, 8));
@@ -449,8 +449,8 @@ public final class KourierDashboardView {
     private void choose(FleetRow row) {
         if (row == null) {
             model.chooseMachine(null);
-        } else if (row.ofNode()) {
-            model.chooseNode(row.ref());
+        } else if (row.ofStation()) {
+            model.chooseStation(row.ref());
         } else {
             model.chooseMachine(row.machine());
         }
@@ -469,7 +469,7 @@ public final class KourierDashboardView {
         if (confirmation.confirmed("Update the Kourier Dashboard to " + release.get().version() + "?",
                 "The dashboard " + release.get().version() + " is downloaded from GitHub, checked against its"
                         + " SHA-256 and by Gatekeeper, and replaces " + from + ". The dashboard then quits and"
-                        + " opens again. The nodes keep running.", "Update and restart")) {
+                        + " opens again. The stations keep running.", "Update and restart")) {
             selfUpdate.update();
         }
         update();
@@ -483,42 +483,42 @@ public final class KourierDashboardView {
             case CREATE_TEST_FLEET -> model.createTestFleet();
             case APPLY -> model.applyConfiguration();
             case UPDATE_FLEET -> {
-                if (confirmation.confirmed("Update every node of the fleet?",
-                        "The node software is reinstalled from the synced source on every machine that has it,"
-                                + " one machine at a time, and each node that is running there is stopped and"
-                                + " started again. A node is not passing kouriers while it restarts.",
+                if (confirmation.confirmed("Update every station of the fleet?",
+                        "The station software is reinstalled from the synced source on every machine that has it,"
+                                + " one machine at a time, and each station that is running there is stopped and"
+                                + " started again. A station is not passing kouriers while it restarts.",
                         "Update")) {
                     model.updateFleet();
                 }
             }
-            case ADD_NODE -> addNode();
+            case ADD_STATION -> addStation();
         }
         update();
     }
 
-    /** Asks for a node to add, beginning with the chosen machine, and adds it. */
-    private void addNode() {
-        if (!model.allowed(FleetAction.ADD_NODE)) {
+    /** Asks for a station to add, beginning with the chosen machine, and adds it. */
+    private void addStation() {
+        if (!model.allowed(FleetAction.ADD_STATION)) {
             return;
         }
         FleetRow row = rows.getSelectionModel().getSelectedItem();
-        AddNodeForm form = new AddNodeForm(model.machinesForANewNode(), row == null ? model.local() : row.machine(),
-                this::nodeNames);
-        asker.ask(form).ifPresent(request -> model.addNode(request.machine(), request.name(), request.roles()));
+        AddStationForm form = new AddStationForm(model.machinesForANewStation(), row == null ? model.local() : row.machine(),
+                this::stationNames);
+        asker.ask(form).ifPresent(request -> model.addStation(request.machine(), request.name(), request.roles()));
         update();
     }
 
-    private Set<String> nodeNames(Machine machine) {
+    private Set<String> stationNames(Machine machine) {
         Set<String> names = new LinkedHashSet<>();
-        for (NodeStatus status : model.reading(machine).nodes()) {
-            if (status.node() != null) {
-                names.add(status.node());
+        for (StationStatus status : model.reading(machine).stations()) {
+            if (status.station() != null) {
+                names.add(status.station());
             }
         }
         return names;
     }
 
-    private void act(NodeAction action) {
+    private void act(StationAction action) {
         FleetRow row = rows.getSelectionModel().getSelectedItem();
         if (row == null) {
             return;
@@ -526,10 +526,10 @@ public final class KourierDashboardView {
         Machine machine = row.machine();
         MachineState state = model.reading(machine).state();
         String yes = plain(action.label(state));
-        if (action == NodeAction.REFRESH) {
+        if (action == StationAction.REFRESH) {
             model.perform(machine, action);
         } else if (action.ofMachine()) {
-            if (row.ofNode() || !model.allowed(machine, action)) {
+            if (row.ofStation() || !model.allowed(machine, action)) {
                 return;
             }
             if (action.confirmedOn(state) && !confirmation.confirmed(question(action, machine, null),
@@ -538,11 +538,11 @@ public final class KourierDashboardView {
             }
             model.perform(machine, action);
         } else {
-            if (!row.ofNode() || !model.allowed(row.ref(), action)) {
+            if (!row.ofStation() || !model.allowed(row.ref(), action)) {
                 return;
             }
-            if (action.confirmedOn(state) && !confirmation.confirmed(question(action, machine, row.node()),
-                    consequence(action, machine, row.node()), action == NodeAction.REMOVE ? "Remove" : yes)) {
+            if (action.confirmedOn(state) && !confirmation.confirmed(question(action, machine, row.station()),
+                    consequence(action, machine, row.station()), action == StationAction.REMOVE ? "Remove" : yes)) {
                 return;
             }
             model.perform(row.ref(), action);
@@ -559,14 +559,14 @@ public final class KourierDashboardView {
         }
     }
 
-    /** The rows the model has now: each machine, and under it each of its nodes. */
+    /** The rows the model has now: each machine, and under it each of its stations. */
     private List<FleetRow> wantedRows() {
         List<FleetRow> wanted = new ArrayList<>();
         for (Machine machine : model.machines()) {
             wanted.add(new FleetRow(machine, null));
-            for (NodeStatus status : model.reading(machine).nodes()) {
-                if (status.node() != null) {
-                    wanted.add(new FleetRow(machine, status.node()));
+            for (StationStatus status : model.reading(machine).stations()) {
+                if (status.station() != null) {
+                    wanted.add(new FleetRow(machine, status.station()));
                 }
             }
         }
@@ -582,7 +582,7 @@ public final class KourierDashboardView {
             if (!wanted.equals(List.copyOf(rows.getItems()))) {
                 FleetRow was = rows.getSelectionModel().getSelectedItem();
                 rows.getItems().setAll(wanted);
-                // A node that is gone leaves its machine chosen.
+                // A station that is gone leaves its machine chosen.
                 FleetRow now = was == null || wanted.contains(was) ? was : new FleetRow(was.machine(), null);
                 if (now == null) {
                     rows.getSelectionModel().clearSelection();
@@ -599,25 +599,25 @@ public final class KourierDashboardView {
         updating = true;
         try {
             Machine machine = row == null ? null : row.machine();
-            NodeRef node = row != null && row.ofNode() ? row.ref() : null;
+            StationRef station = row != null && row.ofStation() ? row.ref() : null;
             MachineState state = machine == null ? MachineState.CHECKING : model.reading(machine).state();
             for (Map.Entry<FleetAction, Button> button : fleetButtons.entrySet()) {
                 button.getValue().setDisable(!model.allowed(button.getKey()));
             }
             fleetStatus.setText(model.fleetUnderWay().map(words -> words + "…").orElse(""));
             showDashboardUpdate();
-            for (Map.Entry<NodeAction, Button> button : buttons.entrySet()) {
-                NodeAction action = button.getKey();
+            for (Map.Entry<StationAction, Button> button : buttons.entrySet()) {
+                StationAction action = button.getKey();
                 button.getValue().setText(action.label(state));
-                boolean offered = action == NodeAction.REFRESH ? machine != null
-                        : action.ofMachine() ? machine != null && node == null && model.allowed(machine, action)
-                        : node != null && model.allowed(node, action);
+                boolean offered = action == StationAction.REFRESH ? machine != null
+                        : action.ofMachine() ? machine != null && station == null && model.allowed(machine, action)
+                        : station != null && model.allowed(station, action);
                 button.getValue().setDisable(!offered);
             }
-            addNodeHere.setDisable(machine == null || node != null || state != MachineState.INSTALLED
-                    || !model.allowed(FleetAction.ADD_NODE));
-            testAgents.setDisable(node == null || !model.allowed(node, NodeAction.LAUNCH_APPROVAL));
-            showChoice(machine, node);
+            addStationHere.setDisable(machine == null || station != null || state != MachineState.INSTALLED
+                    || !model.allowed(FleetAction.ADD_STATION));
+            testAgents.setDisable(station == null || !model.allowed(station, StationAction.LAUNCH_APPROVAL));
+            showChoice(machine, station);
             showKouriers();
             showChain();
             showInstall(machine);
@@ -663,27 +663,27 @@ public final class KourierDashboardView {
      * What a row of the list says, one line after another; the row's cell shows exactly these.
      *
      * @param row the row
-     * @return for a machine its name, its state and "No nodes" where it has none; for a node its
+     * @return for a machine its name, its state and "No stations" where it has none; for a station its
      *         name, state, roles and counts, and "not in the fleet" where that applies
      */
     List<String> rowLines(FleetRow row) {
         List<String> lines = new ArrayList<>();
         MachineReading reading = model.reading(row.machine());
-        if (!row.ofNode()) {
+        if (!row.ofStation()) {
             lines.add(row.machine().shownName());
             lines.add(MachineWords.machineState(reading) + model.underWay(row.machine())
                     .filter(action -> action.ofMachine()).map(action -> " (" + action.underWay() + "…)").orElse(""));
-            if (reading.state() == MachineState.INSTALLED && reading.nodes().isEmpty()) {
-                lines.add(MachineWords.NO_NODES);
+            if (reading.state() == MachineState.INSTALLED && reading.stations().isEmpty()) {
+                lines.add(MachineWords.NO_STATIONS);
             }
             return lines;
         }
-        lines.add(row.node());
-        Optional<NodeStatus> status = reading.node(row.node());
+        lines.add(row.station());
+        Optional<StationStatus> status = reading.station(row.station());
         if (status.isEmpty()) {
             return lines;
         }
-        lines.add(nodeState(row.ref(), status.get(), reading.state()));
+        lines.add(stationState(row.ref(), status.get(), reading.state()));
         lines.add(status.get().roles());
         lines.add(MachineWords.counts(status.get()));
         if (!model.inFleet(row.ref())) {
@@ -692,41 +692,41 @@ public final class KourierDashboardView {
         return lines;
     }
 
-    private String nodeState(NodeRef node, NodeStatus status, MachineState machine) {
-        return MachineWords.nodeState(status, machine, zone)
-                + model.underWay(node).map(action -> " (" + action.underWay() + "…)").orElse("");
+    private String stationState(StationRef station, StationStatus status, MachineState machine) {
+        return MachineWords.stationState(status, machine, zone)
+                + model.underWay(station).map(action -> " (" + action.underWay() + "…)").orElse("");
     }
 
-    private void showChoice(Machine machine, NodeRef node) {
+    private void showChoice(Machine machine, StationRef station) {
         if (machine == null) {
             heading.setText("Nothing chosen");
             details.setText("");
             return;
         }
         MachineReading reading = model.reading(machine);
-        Optional<NodeStatus> status = node == null ? Optional.empty() : reading.node(node.node());
-        if (node == null || status.isEmpty()) {
+        Optional<StationStatus> status = station == null ? Optional.empty() : reading.station(station.station());
+        if (station == null || status.isEmpty()) {
             heading.setText(MachineWords.machineLine(reading) + model.underWay(machine)
                     .filter(action -> action.ofMachine()).map(action -> " (" + action.underWay() + "…)").orElse(""));
             details.setText(switch (reading.state()) {
                 case CHECKING -> "Reading the machine.";
                 case UNREACHABLE -> "The machine does not answer. It is tried again every "
                         + FleetModel.UNREACHABLE_RETRY.toSeconds() + " seconds, or when you choose Refresh.";
-                case NOT_INSTALLED -> "The node software is not installed on this machine. Install builds it"
+                case NOT_INSTALLED -> "The station software is not installed on this machine. Install builds it"
                         + " from the source on that machine.";
-                case FAILED -> "The node software is installed here and did not answer.";
-                case INSTALLED -> reading.nodes().isEmpty()
-                        ? "The node software is installed and this machine has no nodes yet. Add a node here"
+                case FAILED -> "The station software is installed here and did not answer.";
+                case INSTALLED -> reading.stations().isEmpty()
+                        ? "The station software is installed and this machine has no stations yet. Add a station here"
                         + (machine.local() ? ", or create the test fleet." : ".")
-                        : "Choose one of this machine's nodes to see its stations and its kouriers.";
+                        : "Choose one of this machine's stations to see its services and its kouriers.";
             });
             return;
         }
-        heading.setText("Node " + node.node() + " on " + machine.shownName() + ": "
-                + nodeState(node, status.get(), reading.state()));
+        heading.setText("Station " + station.station() + " on " + machine.shownName() + ": "
+                + stationState(station, status.get(), reading.state()));
         List<String> lines = new ArrayList<>();
         lines.add(MachineWords.counts(status.get()));
-        lines.add(model.inFleet(node) ? "In the fleet" : "Not in the fleet");
+        lines.add(model.inFleet(station) ? "In the fleet" : "Not in the fleet");
         lines.addAll(KourierDashboardCommand.details(status.get(), zone));
         details.setText(String.join("\n", lines));
     }
@@ -778,7 +778,7 @@ public final class KourierDashboardView {
 
     private void showInstall(Machine machine) {
         List<String> lines = machine == null ? List.of() : model.installOutput(machine);
-        boolean installing = machine != null && model.underWay(machine).filter(NodeAction.INSTALL::equals).isPresent();
+        boolean installing = machine != null && model.underWay(machine).filter(StationAction.INSTALL::equals).isPresent();
         boolean shown = installing || !lines.isEmpty();
         installBox.setVisible(shown);
         installBox.setManaged(shown);
@@ -795,7 +795,7 @@ public final class KourierDashboardView {
         }
     }
 
-    /** One row: a machine as a heading, or one of its nodes, indented under it. */
+    /** One row: a machine as a heading, or one of its stations, indented under it. */
     private final class RowCell extends ListCell<FleetRow> {
 
         private final VBox box = new VBox(1);
@@ -818,12 +818,12 @@ public final class KourierDashboardView {
                 line.setWrapText(true);
                 if (index == 0) {
                     line.setStyle(BOLD);
-                } else if (!row.ofNode() || index >= 2) {
+                } else if (!row.ofStation() || index >= 2) {
                     line.setStyle("-fx-opacity: 0.75;");
                 }
                 box.getChildren().add(line);
             }
-            box.setPadding(row.ofNode() ? new Insets(2, 0, 2, 18) : new Insets(5, 0, 2, 0));
+            box.setPadding(row.ofStation() ? new Insets(2, 0, 2, 18) : new Insets(5, 0, 2, 0));
             setGraphic(box);
         }
     }

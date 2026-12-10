@@ -1,6 +1,6 @@
 package network.ike.kourier.runner;
 
-import network.ike.kourier.api.KourierNode.Receipt;
+import network.ike.kourier.api.KourierStation.Receipt;
 
 import java.time.Instant;
 import java.util.List;
@@ -11,13 +11,13 @@ import java.util.UUID;
  * What one pass of a {@link StationRunner} did.
  *
  * @param now           the time the pass was given
- * @param takenIn       the deliveries taken in from the node's delivery folder
+ * @param takenIn       the deliveries taken in from the station's delivery folder
  * @param launched      the kouriers the launchers added a commit to
- * @param contributions the commits by this node's stations that the node accepted, in the order
+ * @param contributions the commits by this station's services that the station accepted, in the order
  *                      they were accepted
- * @param heldForQuiet  the kouriers whose closing stations were not run because the node had
+ * @param heldForQuiet  the kouriers whose closing services were not run because the station had
  *                      accepted a commit into the kourier within the quiet period
- * @param deliveries    the first deliveries of a kourier file to another node that succeeded
+ * @param deliveries    the first deliveries of a kourier file to another station that succeeded
  * @param resends       the deliveries the failsafe repeated
  * @param failures      what went wrong, each of which the pass went on after
  */
@@ -28,7 +28,7 @@ public record PassReport(Instant now, List<TakenIn> takenIn, List<UUID> launched
     /**
      * One delivery taken in.
      *
-     * @param name    the delivery's name: for a file node, the file's name in the delivery folder
+     * @param name    the delivery's name: for a file station, the file's name in the delivery folder
      * @param receipt what accepting it did, or empty when it was refused
      * @param refusal why it was refused, or the empty string when it was accepted
      */
@@ -36,14 +36,14 @@ public record PassReport(Instant now, List<TakenIn> takenIn, List<UUID> launched
     }
 
     /**
-     * One commit by a station on this node that the node accepted.
+     * One commit by a service on this station that the station accepted.
      *
-     * @param phase   the phase the station ran in
-     * @param station the station
+     * @param phase   the phase the service ran in
+     * @param service the service
      * @param kourier the kourier
      * @param commit  the commit's STAMP UUID
      */
-    public record Contribution(Phase phase, UUID station, UUID kourier, UUID commit) {
+    public record Contribution(Phase phase, UUID service, UUID kourier, UUID commit) {
     }
 
     /**
@@ -51,8 +51,8 @@ public record PassReport(Instant now, List<TakenIn> takenIn, List<UUID> launched
      *
      * @param kourier the kourier
      * @param locator the delivery locator
-     * @param head    the STAMP UUID of the last head of the file by a station on this node, or of
-     *                the file's last head when no head is by a station on this node
+     * @param head    the STAMP UUID of the last head of the file by a service on this station, or of
+     *                the file's last head when no head is by a service on this station
      * @param attempt one for a first delivery, and from two for a resend
      */
     public record Delivery(UUID kourier, String locator, UUID head, int attempt) {
@@ -64,9 +64,9 @@ public record PassReport(Instant now, List<TakenIn> takenIn, List<UUID> launched
         INTAKE,
         /** A launcher threw. */
         LAUNCH,
-        /** A station threw when it was shown a kourier. */
-        STATION,
-        /** The node refused or could not store a station's commit. */
+        /** A service threw when it was shown a kourier. */
+        SERVICE,
+        /** The station refused or could not store a service's commit. */
         ACCEPT,
         /** A kourier file could not be delivered to a locator. */
         DELIVERY,
@@ -78,11 +78,11 @@ public record PassReport(Instant now, List<TakenIn> takenIn, List<UUID> launched
      * One thing that went wrong.
      *
      * @param stage   where in the pass
-     * @param station the station concerned, when there is one
+     * @param service the service concerned, when there is one
      * @param kourier the kourier concerned, when there is one
      * @param message the exception's message, or its class name when it has none
      */
-    public record Failure(Stage stage, Optional<UUID> station, Optional<UUID> kourier, String message) {
+    public record Failure(Stage stage, Optional<UUID> service, Optional<UUID> kourier, String message) {
     }
 
     /**
@@ -99,8 +99,8 @@ public record PassReport(Instant now, List<TakenIn> takenIn, List<UUID> launched
     }
 
     /**
-     * Whether the pass left the node as it found it and sent nothing: no delivery taken in was
-     * new, no launcher and no station added a commit, and no file was delivered or sent again.
+     * Whether the pass left the station as it found it and sent nothing: no delivery taken in was
+     * new, no launcher and no service added a commit, and no file was delivered or sent again.
      * Failures and kouriers held for the quiet period do not make a pass busy, because a second
      * pass at the same time would do no more for them.
      *

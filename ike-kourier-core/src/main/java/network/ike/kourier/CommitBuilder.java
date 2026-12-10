@@ -25,8 +25,8 @@ import java.util.UUID;
 /**
  * Builds one commit: the STAMP, the versions written with it, and the seal.
  *
- * <p>A station uses one builder for one bundle. Nothing of the bundle exists for anyone else
- * until {@link #seal(StationKey)} returns the finished commit.
+ * <p>A service uses one builder for one bundle. Nothing of the bundle exists for anyone else
+ * until {@link #seal(ServiceKey)} returns the finished commit.
  */
 public final class CommitBuilder {
 
@@ -41,7 +41,7 @@ public final class CommitBuilder {
      * Starts a commit on a kourier, active, on the development path.
      *
      * @param kourier the kourier's UUID, which is the UUID of its envelope semantic
-     * @param author  the authoring station's concept UUID
+     * @param author  the authoring service's concept UUID
      * @param module  the module's concept UUID
      * @param time    the commit time in epoch milliseconds, later than every prior commit's
      * @param priors  the commits this one is written after: none for the launch commit
@@ -97,15 +97,15 @@ public final class CommitBuilder {
 
     /**
      * Finishes the commit: computes the content hash and the commit hash, signs the commit hash
-     * with the author station's key and writes the seal.
+     * with the author service's key and writes the seal.
      *
-     * @param key the author station's key, with its private half
+     * @param key the author service's key, with its private half
      * @return the finished commit
      */
-    public Commit seal(StationKey key) {
+    public Commit seal(ServiceKey key) {
         UUID author = Ids.uuid(stamp.getFirstStampVersion().getAuthorPublicId());
-        if (!author.equals(key.station())) {
-            throw new KourierException("A commit is signed with its author station's key.");
+        if (!author.equals(key.service())) {
+            throw new KourierException("A commit is signed with its author service's key.");
         }
         List<UUID> priorIds = new ArrayList<>();
         List<byte[]> priorHashes = new ArrayList<>();
@@ -126,7 +126,7 @@ public final class CommitBuilder {
 
     /**
      * The UUID of a commit's seal semantic: derived from the kourier and the STAMP, so that the
-     * same commit has the same seal on every node.
+     * same commit has the same seal on every station.
      *
      * @param kourier the kourier's UUID
      * @param stampId the commit's STAMP UUID

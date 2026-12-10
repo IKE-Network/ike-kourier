@@ -1,33 +1,33 @@
 package network.ike.kourier.api;
 
-import network.ike.kourier.StationKey;
+import network.ike.kourier.ServiceKey;
 
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
 /**
- * The stations a node knows: what each handles, how to reach it, and its key. Workstream:
+ * The services a station knows: what each handles, how to reach it, and its key. Workstream:
  * capability registry.
  *
- * <p>The registry is read from Station capability and Station key semantics. A station does not
- * discover other stations. The node matches a kourier's outstanding requests to stations here.
+ * <p>The registry is read from Service capability and Service key semantics. A service does not
+ * discover other services. The station matches a kourier's outstanding requests to services here.
  */
-public interface CapabilityRegistry extends StationKeys {
+public interface CapabilityRegistry extends ServiceKeys {
 
     /**
-     * One Station capability semantic, with its fields in order.
+     * One Service capability semantic, with its fields in order.
      *
-     * @param station             the station concept
-     * @param handledTopic        the request topic the station handles
-     * @param admissibleMoves     the dialog moves the station may make
-     * @param matchPriority       the station's order of preference, lower first
-     * @param deliveryLocator     where kouriers for the station are delivered
-     * @param readsContent        whether the station is granted the content key of the kouriers
+     * @param service             the service concept
+     * @param handledTopic        the request topic the service handles
+     * @param admissibleMoves     the dialog moves the service may make
+     * @param matchPriority       the service's order of preference, lower first
+     * @param deliveryLocator     where kouriers for the service are delivered
+     * @param readsContent        whether the service is granted the content key of the kouriers
      *                            it handles
-     * @param coordinateSignature the view the station computes with
+     * @param coordinateSignature the view the service computes with
      */
-    record Capability(UUID station, UUID handledTopic, Set<UUID> admissibleMoves, long matchPriority,
+    record Capability(UUID service, UUID handledTopic, Set<UUID> admissibleMoves, long matchPriority,
                       String deliveryLocator, boolean readsContent, String coordinateSignature) {
     }
 
@@ -46,19 +46,19 @@ public interface CapabilityRegistry extends StationKeys {
     }
 
     /**
-     * The stations that handle a request topic or a broader one, most preferred first.
+     * The services that handle a request topic or a broader one, most preferred first.
      *
      * @param requestTopic the topic of an outstanding request
-     * @return the matching capabilities, by match priority and then station UUID
+     * @return the matching capabilities, by match priority and then service UUID
      */
-    List<Capability> stationsFor(UUID requestTopic);
+    List<Capability> servicesFor(UUID requestTopic);
 
     /**
-     * The current keys of the stations that are granted the content of a kourier with a
-     * request topic: every station that handles the topic and whose capability reads content.
+     * The current keys of the services that are granted the content of a kourier with a
+     * request topic: every service that handles the topic and whose capability reads content.
      *
      * @param requestTopic the request's topic concept
      * @return the published keys to grant the content key to, in match order
      */
-    List<StationKey> readersFor(UUID requestTopic);
+    List<ServiceKey> readersFor(UUID requestTopic);
 }

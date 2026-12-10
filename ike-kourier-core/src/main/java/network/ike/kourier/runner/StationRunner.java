@@ -7,11 +7,11 @@ import network.ike.kourier.KourierPattern;
 import network.ike.kourier.KourierView;
 import network.ike.kourier.api.CapabilityRegistry;
 import network.ike.kourier.api.Failsafe;
-import network.ike.kourier.api.KourierNode;
-import network.ike.kourier.api.KourierNode.Receipt;
+import network.ike.kourier.api.KourierStation;
+import network.ike.kourier.api.KourierStation.Receipt;
 import network.ike.kourier.api.KourierTransport;
-import network.ike.kourier.api.Station;
-import network.ike.kourier.node.file.FileKourierNode;
+import network.ike.kourier.api.Service;
+import network.ike.kourier.station.file.FileKourierStation;
 import network.ike.kourier.runner.PassReport.Contribution;
 import network.ike.kourier.runner.PassReport.Delivery;
 import network.ike.kourier.runner.PassReport.Failure;
@@ -43,64 +43,64 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
 /**
- * Runs the stations of one node on the node's kouriers, and delivers what they write.
+ * Runs the services of one station on the station's kouriers, and delivers what they write.
  *
- * <p>The runner holds one {@link KourierNode}, the stations that run on it, each with a
+ * <p>The runner holds one {@link KourierStation}, the services that run on it, each with a
  * {@link Phase}, a {@link CapabilityRegistry}, and a way to reach the delivery locators of
- * stations on other nodes. It holds no key: each station signs its own commits. It has no
+ * services on other stations. It holds no key: each service signs its own commits. It has no
  * thread and no clock: the caller calls {@link #runOnce} or {@link #runUntilQuiet} with the
  * time, and decides when.
  *
  * <h2>One pass</h2>
  *
  * <ol>
- * <li><b>Take in.</b> The node's waiting deliveries are accepted, and then each launcher runs.
+ * <li><b>Take in.</b> The station's waiting deliveries are accepted, and then each launcher runs.
  * A launcher that throws is reported and the pass goes on.</li>
  * <li><b>Contribute.</b> For each kourier, one snapshot of its commits is taken and that same
- * snapshot is shown to every {@link Phase#CONTRIBUTE} station, so the stations of this node are
- * blind to each other within a pass. Then their commits are accepted into the node.</li>
- * <li><b>Close.</b> The {@link Phase#CLOSE} stations are shown a kourier only when it is quiet:
- * no contributing station of this node wrote a commit on it in this pass, and the node has
+ * snapshot is shown to every {@link Phase#CONTRIBUTE} service, so the services of this station are
+ * blind to each other within a pass. Then their commits are accepted into the station.</li>
+ * <li><b>Close.</b> The {@link Phase#CLOSE} services are shown a kourier only when it is quiet:
+ * no contributing service of this station wrote a commit on it in this pass, and the station has
  * accepted no commit into it for the quiet period. The quiet period is how a kernel waits for
- * the bundles of stations on other nodes before it closes a round.</li>
- * <li><b>Effect.</b> The {@link Phase#EFFECT} stations are shown a new snapshot of each kourier
- * that no closing station changed in this pass. A kourier that was closed in this pass is shown
+ * the bundles of services on other stations before it closes a round.</li>
+ * <li><b>Effect.</b> The {@link Phase#EFFECT} services are shown a new snapshot of each kourier
+ * that no closing service changed in this pass. A kourier that was closed in this pass is shown
  * to them in the next pass.</li>
- * <li><b>Deliver.</b> Each kourier that gained a commit written on this node in this pass, by a
- * station or a launcher, is sent whole (rule D1) to the stations on other nodes that handle its
+ * <li><b>Deliver.</b> Each kourier that gained a commit written on this station in this pass, by a
+ * service or a launcher, is sent whole (rule D1) to the services on other stations that handle its
  * request topics. A kourier that changed only because a delivery arrived is not sent on: its
- * sender has already sent it to every station. Then the failsafe is told what each changed
+ * sender has already sent it to every service. Then the failsafe is told what each changed
  * kourier now holds, and what is due is sent again.</li>
  * </ol>
  *
- * <p>A station that throws is reported with its station, the kourier and the exception's
- * message, and the pass goes on with the other stations and kouriers. A commit the node refuses
+ * <p>A service that throws is reported with its service, the kourier and the exception's
+ * message, and the pass goes on with the other services and kouriers. A commit the station refuses
  * is reported and not thrown.
  *
  * <h2>The quiet period and a restart</h2>
  *
- * <p>The runner keeps in memory, for each kourier, the time of the pass in which the node last
- * accepted a commit into it. It learns of a change from the node's change notices, so a commit
+ * <p>The runner keeps in memory, for each kourier, the time of the pass in which the station last
+ * accepted a commit into it. It learns of a change from the station's change notices, so a commit
  * accepted between two passes counts as accepted at the later pass. After a restart nothing is
- * remembered, and every kourier the node holds counts as last changed at the time of the first
+ * remembered, and every kourier the station holds counts as last changed at the time of the first
  * pass. A kernel therefore waits one whole quiet period after a restart before it closes a
  * round, and never closes one early.
  *
  * <h2>Where a kourier is delivered</h2>
  *
  * <p>The topics are those of the kourier's requests, outstanding or satisfied. For each topic
- * the registry names the stations that handle it. The stations of this node are the phase
- * stations and the stations named with the launchers. A locator is sent to once in a pass, and
- * a locator that a station of this node also declares is left out, because it is this node's
+ * the registry names the services that handle it. The services of this station are the phase
+ * services and the services named with the launchers. A locator is sent to once in a pass, and
+ * a locator that a service of this station also declares is left out, because it is this station's
  * own delivery folder.
  *
  * <h2>The failsafe</h2>
  *
- * <p>A file is sent through a {@link FailsafeSender} for the station of this node that wrote
- * its last head, so that the head is watched and the bytes are kept (rule D7). Each station has
+ * <p>A file is sent through a {@link FailsafeSender} for the service of this station that wrote
+ * its last head, so that the head is watched and the bytes are kept (rule D7). Each service has
  * its own sender and {@link ResendFailsafe}, which the runner drives with the time of the pass.
  * When a kourier changes, every sender is shown its commits, which stops the wait for a head
- * that another station has answered and for a kourier at rest. At the end of a pass every
+ * that another service has answered and for a kourier at rest. At the end of a pass every
  * sender sends again what is due, byte for byte. The schedule is the failsafe's own.
  *
  * <p>A first delivery that fails is reported. The failsafe sender records it all the same, so
@@ -108,19 +108,19 @@ import java.util.function.Function;
  * that was made and never answered.
  *
  * <p>What the senders remember is lost at a restart, so the first pass of a runner makes it
- * again from the node: every kourier that has an outstanding request and a head written by a
- * station of this node is delivered once more, as a first delivery, and its wait starts again
+ * again from the station: every kourier that has an outstanding request and a head written by a
+ * service of this station is delivered once more, as a first delivery, and its wait starts again
  * from five minutes. A receiver that already holds the file takes it in as a duplicate.
  *
  * <h2>What the runner leaves alone</h2>
  *
- * <p>It never reorders, drops or rewrites a commit: it hands a station's commit to the node
- * with the snapshot the station was shown. It calls nothing that needs a content grant. Of a
+ * <p>It never reorders, drops or rewrites a commit: it hands a service's commit to the station
+ * with the snapshot the service was shown. It calls nothing that needs a content grant. Of a
  * kourier it reads only the commits' authors and prior commits and the Request topic field of
  * its requests. It does not read the hop budget: the kernel and the effector stop at it, and
- * the node reports a kourier that has reached it as set aside.
+ * the station reports a kourier that has reached it as set aside.
  *
- * <p>One pass runs at a time. A runner is made for one node object, and registers one change
+ * <p>One pass runs at a time. A runner is made for one station object, and registers one change
  * listener on it.
  */
 public final class StationRunner {
@@ -129,12 +129,12 @@ public final class StationRunner {
     private record Target(UUID kourier, String locator) {
     }
 
-    /** A station of this node with its phase. */
-    private record Local(Phase phase, UUID id, Station station) {
+    /** A service of this station with its phase. */
+    private record Local(Phase phase, UUID id, Service service) {
     }
 
-    /** A launcher with the station that signs its commits. */
-    private record Launching(UUID station, Launcher launcher) {
+    /** A launcher with the service that signs its commits. */
+    private record Launching(UUID service, Launcher launcher) {
     }
 
     /** The clock the failsafe senders read: the time of the pass that is running. */
@@ -161,22 +161,22 @@ public final class StationRunner {
      * Collects the parts of a runner.
      */
     public static final class Builder {
-        private final KourierNode node;
+        private final KourierStation station;
         private final CapabilityRegistry registry;
-        private final List<Local> stations = new ArrayList<>();
+        private final List<Local> services = new ArrayList<>();
         private final List<Launching> launchers = new ArrayList<>();
         private Intake intake;
         private Function<String, KourierTransport> transports = locator -> null;
         private Set<UUID> curators = Set.of();
         private Duration quietPeriod = Duration.ZERO;
 
-        private Builder(KourierNode node, CapabilityRegistry registry) {
-            this.node = Objects.requireNonNull(node, "node");
+        private Builder(KourierStation station, CapabilityRegistry registry) {
+            this.station = Objects.requireNonNull(station, "station");
             this.registry = Objects.requireNonNull(registry, "registry");
-            if (node instanceof FileKourierNode fileNode) {
+            if (station instanceof FileKourierStation fileStation) {
                 this.intake = () -> {
                     List<TakenIn> taken = new ArrayList<>();
-                    for (FileKourierNode.Delivered delivered : fileNode.acceptDelivered()) {
+                    for (FileKourierStation.Delivered delivered : fileStation.acceptDelivered()) {
                         taken.add(new TakenIn(delivered.fileName(), delivered.receipt(), delivered.refusal()));
                     }
                     return taken;
@@ -185,35 +185,35 @@ public final class StationRunner {
         }
 
         /**
-         * Adds a station that runs on this node.
+         * Adds a service that runs on this station.
          *
-         * @param phase   when in a pass the station is shown a kourier
-         * @param station the station
+         * @param phase   when in a pass the service is shown a kourier
+         * @param service the service
          * @return this builder
          */
-        public Builder station(Phase phase, Station station) {
+        public Builder service(Phase phase, Service service) {
             Objects.requireNonNull(phase, "phase");
-            stations.add(new Local(phase, Objects.requireNonNull(station, "station").station(), station));
+            services.add(new Local(phase, Objects.requireNonNull(service, "service").service(), service));
             return this;
         }
 
         /**
          * Adds a launcher that runs at the start of each pass.
          *
-         * @param station  the station that signs the launcher's commits, which counts as a
-         *                 station of this node
+         * @param service  the service that signs the launcher's commits, which counts as a
+         *                 service of this station
          * @param launcher the launcher
          * @return this builder
          */
-        public Builder launcher(UUID station, Launcher launcher) {
-            launchers.add(new Launching(Objects.requireNonNull(station, "station"),
+        public Builder launcher(UUID service, Launcher launcher) {
+            launchers.add(new Launching(Objects.requireNonNull(service, "service"),
                     Objects.requireNonNull(launcher, "launcher")));
             return this;
         }
 
         /**
-         * Sets how the node takes in waiting deliveries. A {@link FileKourierNode} needs no
-         * call: its {@link FileKourierNode#acceptDelivered()} is used.
+         * Sets how the station takes in waiting deliveries. A {@link FileKourierStation} needs no
+         * call: its {@link FileKourierStation#acceptDelivered()} is used.
          *
          * @param intake the intake
          * @return this builder
@@ -248,7 +248,7 @@ public final class StationRunner {
         }
 
         /**
-         * Sets how long a kourier is left unchanged before the closing stations are shown it.
+         * Sets how long a kourier is left unchanged before the closing services are shown it.
          * The default is zero.
          *
          * @param quietPeriod the quiet period, zero or longer
@@ -263,12 +263,12 @@ public final class StationRunner {
         }
 
         /**
-         * Names the fleet's curator stations, in the fleet's order. A kourier that waits for the
-         * curator stays with the curator it reached ({@link CuratorHold}): no other station adds
-         * to it and it is delivered only to that curator's node. A runner that names no
-         * curators holds nothing: every station is shown every kourier, as before.
+         * Names the fleet's curator services, in the fleet's order. A kourier that waits for the
+         * curator stays with the curator it reached ({@link CuratorHold}): no other service adds
+         * to it and it is delivered only to that curator's station. A runner that names no
+         * curators holds nothing: every service is shown every kourier, as before.
          *
-         * @param curators the curator stations
+         * @param curators the curator services
          * @return this builder
          */
         public Builder curators(Collection<UUID> curators) {
@@ -277,7 +277,7 @@ public final class StationRunner {
         }
 
         /**
-         * Makes the runner and registers its change listener on the node.
+         * Makes the runner and registers its change listener on the station.
          *
          * @return the runner
          */
@@ -286,11 +286,11 @@ public final class StationRunner {
         }
     }
 
-    private final KourierNode node;
+    private final KourierStation station;
     private final CapabilityRegistry registry;
-    private final List<Local> stations;
+    private final List<Local> services;
     private final List<Launching> launchers;
-    private final Set<UUID> localStations = new HashSet<>();
+    private final Set<UUID> localServices = new HashSet<>();
     private final Set<UUID> curators;
     private final Intake intake;
     private final Duration quietPeriod;
@@ -302,18 +302,18 @@ public final class StationRunner {
     private boolean recovered;
 
     private StationRunner(Builder builder) {
-        this.node = builder.node;
+        this.station = builder.station;
         this.registry = builder.registry;
-        this.stations = List.copyOf(builder.stations);
+        this.services = List.copyOf(builder.services);
         this.launchers = List.copyOf(builder.launchers);
         this.intake = builder.intake;
         this.quietPeriod = builder.quietPeriod;
         this.curators = Collections.unmodifiableSet(new LinkedHashSet<>(builder.curators));
-        for (Local local : stations) {
-            localStations.add(local.id());
+        for (Local local : services) {
+            localServices.add(local.id());
         }
         for (Launching launching : launchers) {
-            localStations.add(launching.station());
+            localServices.add(launching.service());
         }
         Function<String, KourierTransport> transports = builder.transports;
         this.routing = (locator, kourier, headHash, kourierFile) -> {
@@ -323,25 +323,25 @@ public final class StationRunner {
             }
             transport.deliver(locator, kourier, headHash, kourierFile);
         };
-        node.onChange(noticed::add);
+        station.onChange(noticed::add);
     }
 
     /**
-     * Starts a runner for a node.
+     * Starts a runner for a station.
      *
-     * @param node     the node whose kouriers the stations are shown
-     * @param registry the registry that names the stations that handle a topic and where they
+     * @param station     the station whose kouriers the services are shown
+     * @param registry the registry that names the services that handle a topic and where they
      *                 are reached
-     * @return a builder to add the stations to
+     * @return a builder to add the services to
      */
-    public static Builder on(KourierNode node, CapabilityRegistry registry) {
-        return new Builder(node, registry);
+    public static Builder on(KourierStation station, CapabilityRegistry registry) {
+        return new Builder(station, registry);
     }
 
     /**
      * The quiet period.
      *
-     * @return how long a kourier is left unchanged before the closing stations are shown it
+     * @return how long a kourier is left unchanged before the closing services are shown it
      */
     public Duration quietPeriod() {
         return quietPeriod;
@@ -377,7 +377,7 @@ public final class StationRunner {
             try {
                 launching.launcher().launch(now);
             } catch (Exception e) {
-                failures.add(new Failure(Stage.LAUNCH, Optional.of(launching.station()), Optional.empty(),
+                failures.add(new Failure(Stage.LAUNCH, Optional.of(launching.service()), Optional.empty(),
                         message(e)));
             }
         }
@@ -387,12 +387,12 @@ public final class StationRunner {
         for (UUID kourier : changed) {
             lastChanged.put(kourier, now);
         }
-        List<UUID> kouriers = node.kouriers();
+        List<UUID> kouriers = station.kouriers();
         for (UUID kourier : kouriers) {
             lastChanged.putIfAbsent(kourier, now);
         }
 
-        // Contribute: one snapshot for every contributing station.
+        // Contribute: one snapshot for every contributing service.
         Set<UUID> contributed = new HashSet<>();
         for (UUID kourier : kouriers) {
             if (show(Phase.CONTRIBUTE, kourier, now, contributions, failures)) {
@@ -469,7 +469,7 @@ public final class StationRunner {
     }
 
     private boolean has(Phase phase) {
-        for (Local local : stations) {
+        for (Local local : services) {
             if (local.phase() == phase) {
                 return true;
             }
@@ -478,17 +478,17 @@ public final class StationRunner {
     }
 
     /**
-     * Shows one snapshot of a kourier to every station of a phase, then hands their commits to
-     * the node.
+     * Shows one snapshot of a kourier to every service of a phase, then hands their commits to
+     * the station.
      *
-     * @return true when the node accepted a commit
+     * @return true when the station accepted a commit
      */
     private boolean show(Phase phase, UUID kourier, Instant now, List<Contribution> contributions,
                          List<Failure> failures) {
         if (!has(phase)) {
             return false;
         }
-        Optional<List<Commit>> held = node.commits(kourier);
+        Optional<List<Commit>> held = station.commits(kourier);
         if (held.isEmpty()) {
             return false;
         }
@@ -497,7 +497,7 @@ public final class StationRunner {
         boolean waiting = !curators.isEmpty() && CuratorHold.waitingOn(snapshot).isPresent();
         Optional<UUID> reached = waiting ? CuratorHold.reached(snapshot, curators, locators(snapshot)) : Optional.empty();
         Map<Local, Commit> written = new LinkedHashMap<>();
-        for (Local local : stations) {
+        for (Local local : services) {
             if (local.phase() != phase) {
                 continue;
             }
@@ -505,20 +505,20 @@ public final class StationRunner {
                 continue;
             }
             try {
-                Optional<Commit> commit = local.station().contribute(snapshot);
+                Optional<Commit> commit = local.service().contribute(snapshot);
                 if (commit != null && commit.isPresent()) {
                     written.put(local, commit.get());
                 }
             } catch (RuntimeException e) {
-                failures.add(new Failure(Stage.STATION, Optional.of(local.id()), Optional.of(kourier), message(e)));
+                failures.add(new Failure(Stage.SERVICE, Optional.of(local.id()), Optional.of(kourier), message(e)));
             }
         }
         boolean accepted = false;
         for (Map.Entry<Local, Commit> entry : written.entrySet()) {
             Commit commit = entry.getValue();
             try {
-                // Rule D1: the node is handed a whole file, the snapshot with the one commit.
-                Receipt receipt = node.accept(KourierFile.bytes(KourierFile.merge(snapshot, List.of(commit))));
+                // Rule D1: the station is handed a whole file, the snapshot with the one commit.
+                Receipt receipt = station.accept(KourierFile.bytes(KourierFile.merge(snapshot, List.of(commit))));
                 if (receipt == Receipt.ACCEPTED) {
                     accepted = true;
                     lastChanged.put(kourier, now);
@@ -536,7 +536,7 @@ public final class StationRunner {
                          List<Delivery> resends, List<Failure> failures) {
         Set<Target> targets = new LinkedHashSet<>();
         for (UUID kourier : gained) {
-            Optional<List<Commit>> held = node.commits(kourier);
+            Optional<List<Commit>> held = station.commits(kourier);
             if (held.isPresent()) {
                 for (String locator : remoteLocators(held.get())) {
                     targets.add(new Target(kourier, locator));
@@ -544,7 +544,7 @@ public final class StationRunner {
             }
         }
         for (Target target : targets) {
-            Optional<List<Commit>> held = node.commits(target.kourier());
+            Optional<List<Commit>> held = station.commits(target.kourier());
             if (held.isEmpty()) {
                 continue;
             }
@@ -560,7 +560,7 @@ public final class StationRunner {
 
         // The failsafe's observed path, then what is due.
         for (UUID kourier : changed) {
-            Optional<List<Commit>> held = node.commits(kourier);
+            Optional<List<Commit>> held = station.commits(kourier);
             if (held.isPresent()) {
                 for (FailsafeSender sender : senders.values()) {
                     sender.observed(held.get());
@@ -579,18 +579,18 @@ public final class StationRunner {
     }
 
     /**
-     * The kouriers that wait for an answer from another node: those with an outstanding request
-     * and a head written by a station of this node.
+     * The kouriers that wait for an answer from another station: those with an outstanding request
+     * and a head written by a service of this station.
      */
     private List<UUID> unanswered() {
         List<UUID> result = new ArrayList<>();
-        for (UUID kourier : node.kouriers()) {
-            Optional<List<Commit>> held = node.commits(kourier);
+        for (UUID kourier : station.kouriers()) {
+            Optional<List<Commit>> held = station.commits(kourier);
             if (held.isEmpty() || KourierView.of(held.get()).outstandingRequests().isEmpty()) {
                 continue;
             }
             for (Commit head : KourierFile.heads(held.get())) {
-                if (localStations.contains(head.author())) {
+                if (localServices.contains(head.author())) {
                     result.add(kourier);
                     break;
                 }
@@ -600,9 +600,9 @@ public final class StationRunner {
     }
 
     /**
-     * Sends a whole kourier file to a locator, through the failsafe sender of the station of
-     * this node that wrote its last head, or straight through the transport when no head is by
-     * a station of this node.
+     * Sends a whole kourier file to a locator, through the failsafe sender of the service of
+     * this station that wrote its last head, or straight through the transport when no head is by
+     * a service of this station.
      *
      * @return the STAMP UUID of the head the delivery is reported with
      */
@@ -610,7 +610,7 @@ public final class StationRunner {
         List<Commit> heads = KourierFile.heads(commits);
         Commit own = null;
         for (Commit head : heads) {
-            if (localStations.contains(head.author())) {
+            if (localServices.contains(head.author())) {
                 own = head;
             }
         }
@@ -620,21 +620,21 @@ public final class StationRunner {
         }
         UUID author = own.author();
         FailsafeSender sender = senders.computeIfAbsent(author,
-                station -> new FailsafeSender(station, routing, new ResendFailsafe(), clock));
+                service -> new FailsafeSender(service, routing, new ResendFailsafe(), clock));
         sender.send(locator, commits);
         return own.id();
     }
 
     /**
-     * The delivery locators of the stations on other nodes that handle the topics of a
-     * kourier's requests, without the locators a station of this node declares.
+     * The delivery locators of the services on other stations that handle the topics of a
+     * kourier's requests, without the locators a service of this station declares.
      */
     private List<String> remoteLocators(List<Commit> commits) {
         if (!curators.isEmpty() && CuratorHold.waitingOn(commits).isPresent()) {
-            // A kourier that waits for the curator goes to that curator's node alone.
+            // A kourier that waits for the curator goes to that curator's station alone.
             Map<UUID, String> locators = locators(commits);
             Optional<UUID> reached = CuratorHold.reached(commits, curators, locators);
-            if (reached.isEmpty() || localStations.contains(reached.get())) {
+            if (reached.isEmpty() || localServices.contains(reached.get())) {
                 return List.of();
             }
             String locator = locators.get(reached.get());
@@ -647,12 +647,12 @@ public final class StationRunner {
             topics.add(Ids.uuid(request.field(KourierPattern.KOURIER_REQUEST, "Request topic").getPublicId()));
         }
         for (UUID topic : topics) {
-            for (CapabilityRegistry.Capability capability : registry.stationsFor(topic)) {
+            for (CapabilityRegistry.Capability capability : registry.servicesFor(topic)) {
                 String locator = capability.deliveryLocator();
                 if (locator == null || locator.isBlank()) {
                     continue;
                 }
-                if (localStations.contains(capability.station())) {
+                if (localServices.contains(capability.service())) {
                     own.add(locator);
                 } else {
                     remote.add(locator);
@@ -663,14 +663,14 @@ public final class StationRunner {
         return new ArrayList<>(remote);
     }
 
-    /** The delivery folder of every station that handles a topic of a kourier's requests. */
+    /** The delivery folder of every service that handles a topic of a kourier's requests. */
     private Map<UUID, String> locators(List<Commit> commits) {
         Map<UUID, String> locators = new HashMap<>();
         for (KourierView.Entry request : KourierView.of(commits).latest(KourierPattern.KOURIER_REQUEST)) {
             UUID topic = Ids.uuid(request.field(KourierPattern.KOURIER_REQUEST, "Request topic").getPublicId());
-            for (CapabilityRegistry.Capability capability : registry.stationsFor(topic)) {
+            for (CapabilityRegistry.Capability capability : registry.servicesFor(topic)) {
                 if (capability.deliveryLocator() != null && !capability.deliveryLocator().isBlank()) {
-                    locators.putIfAbsent(capability.station(), capability.deliveryLocator());
+                    locators.putIfAbsent(capability.service(), capability.deliveryLocator());
                 }
             }
         }

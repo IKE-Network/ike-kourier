@@ -15,10 +15,10 @@ import java.util.UUID;
 
 /**
  * Keeps a field's content confidential at rest: the content is encrypted once with a content
- * key, and the content key is granted to each station that may read it.
+ * key, and the content key is granted to each service that may read it.
  *
  * <p>The content is encrypted with AES-256 in GCM mode. A grant wraps the content key for one
- * station: an X25519 agreement between a one-time key and the station's encryption key, HKDF
+ * service: an X25519 agreement between a one-time key and the service's encryption key, HKDF
  * with SHA-256 over the shared secret, and AES-256-GCM over the content key. All of it is in the
  * JDK.
  */
@@ -37,10 +37,10 @@ public final class ContentCrypto {
     }
 
     /**
-     * A content key wrapped for one station.
+     * A content key wrapped for one service.
      *
      * @param ephemeralPublicKey the 32 raw bytes of the one-time X25519 public key
-     * @param wrappedContentKey  the content key, encrypted for the station
+     * @param wrappedContentKey  the content key, encrypted for the service
      */
     public record Grant(byte[] ephemeralPublicKey, byte[] wrappedContentKey) {
     }
@@ -79,7 +79,7 @@ public final class ContentCrypto {
     /**
      * Encrypts the text of one field of one semantic, the same bytes every time for the same
      * text. The nonce is the first 12 bytes of HMAC-SHA256 under the content key over the field
-     * domain text, the semantic's UUID and the text, so a station that repeats a commit repeats
+     * domain text, the semantic's UUID and the text, so a service that repeats a commit repeats
      * its bytes. The kourier's and the semantic's UUIDs are bound in. Empty text is written as
      * no bytes.
      *
@@ -153,34 +153,34 @@ public final class ContentCrypto {
     }
 
     /**
-     * Grants a content key to a station.
+     * Grants a content key to a service.
      *
      * @param contentKey the 32 byte content key
      * @param kourier    the kourier's UUID
-     * @param reader     the station's published keys
+     * @param reader     the service's published keys
      * @param random     the random source for the one-time key
      * @return the grant
      */
-    public static Grant grant(byte[] contentKey, UUID kourier, StationKey reader, SecureRandom random) {
-        KeyPair oneTime = StationKey.x25519Pair(random);
-        byte[] ephemeral = StationKey.raw(oneTime.getPublic());
+    public static Grant grant(byte[] contentKey, UUID kourier, ServiceKey reader, SecureRandom random) {
+        KeyPair oneTime = ServiceKey.x25519Pair(random);
+        byte[] ephemeral = ServiceKey.raw(oneTime.getPublic());
         byte[] wrapKey = wrapKey(agree(oneTime.getPrivate(), reader.encryptionPublicKey()), ephemeral, kourier,
                 reader);
         return new Grant(ephemeral, gcm(Cipher.ENCRYPT_MODE, wrapKey, new byte[NONCE_BYTES], null, contentKey));
     }
 
     /**
-     * Opens a grant with the station's encryption private key.
+     * Opens a grant with the service's encryption private key.
      *
      * @param grant   the grant
      * @param kourier the kourier's UUID
-     * @param reader  the station's keys, with the encryption private key
+     * @param reader  the service's keys, with the encryption private key
      * @return the 32 byte content key
-     * @throws KourierException if the grant is not for this station and kourier
+     * @throws KourierException if the grant is not for this service and kourier
      */
-    public static byte[] open(Grant grant, UUID kourier, StationKey reader) {
+    public static byte[] open(Grant grant, UUID kourier, ServiceKey reader) {
         if (reader.encryptionPrivateKey() == null) {
-            throw new KourierException("This station key cannot open a grant.");
+            throw new KourierException("This service key cannot open a grant.");
         }
         byte[] wrapKey = wrapKey(agree(reader.encryptionPrivateKey(), grant.ephemeralPublicKey()),
                 grant.ephemeralPublicKey(), kourier, reader);
@@ -191,7 +191,7 @@ public final class ContentCrypto {
         try {
             KeyAgreement agreement = KeyAgreement.getInstance("X25519");
             agreement.init(mine);
-            agreement.doPhase(StationKey.x25519(theirRawPublicKey), true);
+            agreement.doPhase(ServiceKey.x25519(theirRawPublicKey), true);
             return agreement.generateSecret();
         } catch (GeneralSecurityException e) {
             throw new KourierException("Key agreement failed.", e);
@@ -199,14 +199,14 @@ public final class ContentCrypto {
     }
 
     /** HKDF with SHA-256, one output block: the salt is both public keys, the info names the grant. */
-    private static byte[] wrapKey(byte[] sharedSecret, byte[] ephemeral, UUID kourier, StationKey reader) {
+    private static byte[] wrapKey(byte[] sharedSecret, byte[] ephemeral, UUID kourier, ServiceKey reader) {
         ByteArrayOutputStream salt = new ByteArrayOutputStream();
         salt.writeBytes(ephemeral);
         salt.writeBytes(reader.encryptionPublicKey());
         ByteArrayOutputStream info = new ByteArrayOutputStream();
         info.writeBytes(GRANT_DOMAIN.getBytes(StandardCharsets.US_ASCII));
         info.writeBytes(Ids.raw(kourier));
-        info.writeBytes(Ids.raw(reader.station()));
+        info.writeBytes(Ids.raw(reader.service()));
         info.write(1);
         return hmac(hmac(salt.toByteArray(), sharedSecret), info.toByteArray());
     }

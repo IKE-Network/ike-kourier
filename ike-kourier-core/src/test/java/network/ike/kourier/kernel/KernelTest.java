@@ -15,7 +15,7 @@ import network.ike.kourier.KourierTerm;
 import network.ike.kourier.KourierView;
 import network.ike.kourier.MailKourier;
 import network.ike.kourier.RegistryFile;
-import network.ike.kourier.StationKey;
+import network.ike.kourier.ServiceKey;
 import network.ike.kourier.golden.GoldenKouriers;
 import org.junit.jupiter.api.Test;
 
@@ -48,12 +48,12 @@ class KernelTest {
     private static final KourierPattern RECOMMENDATION = KourierPattern.RECOMMENDATION;
     private static final KourierPattern ROUND_CLOSE = KourierPattern.ROUND_CLOSE;
 
-    private static final String SCORING = "Golden scoring station";
-    private static final String LANGUAGE = "Golden language station";
+    private static final String SCORING = "Golden scoring service";
+    private static final String LANGUAGE = "Golden language service";
     private static final String CURATOR = "Golden curator";
 
     private final RegistryFile registry = RegistryFile.read(GoldenKouriers.registry(), UUID::equals);
-    private final StationKey kernelKey = GoldenKouriers.key("Golden kernel");
+    private final ServiceKey kernelKey = GoldenKouriers.key("Golden kernel");
 
     private static List<Commit> golden(String name) {
         try {
@@ -71,14 +71,14 @@ class KernelTest {
         return new FixedPolicy(SURFACE, List.of());
     }
 
-    private static Commit by(List<Commit> commits, String stationName) {
-        UUID station = GoldenKouriers.station(stationName);
+    private static Commit by(List<Commit> commits, String serviceName) {
+        UUID service = GoldenKouriers.service(serviceName);
         for (Commit commit : commits) {
-            if (commit.author().equals(station)) {
+            if (commit.author().equals(service)) {
                 return commit;
             }
         }
-        throw new IllegalStateException("No commit by " + stationName);
+        throw new IllegalStateException("No commit by " + serviceName);
     }
 
     private static List<UUID> ids(List<Commit> commits) {
@@ -95,16 +95,16 @@ class KernelTest {
         return KourierFile.order(all);
     }
 
-    private static UUID recommendationId(StationKey key, UUID kourier, UUID target, KourierTerm move,
+    private static UUID recommendationId(ServiceKey key, UUID kourier, UUID target, KourierTerm move,
                                          KourierTerm value) {
-        return MailKourier.recommendationId(kourier, key.station(), target, move.id(), CHOOSE, value.id());
+        return MailKourier.recommendationId(kourier, key.service(), target, move.id(), CHOOSE, value.id());
     }
 
     /** One bundle with one Recommendation and no grounds, written after the given commits. */
-    private static Commit move(StationKey key, long time, List<Commit> priors, UUID target, KourierTerm move,
+    private static Commit move(ServiceKey key, long time, List<Commit> priors, UUID target, KourierTerm move,
                                KourierTerm value) {
         UUID kourier = priors.getFirst().kourier();
-        return new CommitBuilder(kourier, key.station(), MODULE, time, priors)
+        return new CommitBuilder(kourier, key.service(), MODULE, time, priors)
                 .semantic(recommendationId(key, kourier, target, move, value), RECOMMENDATION, target,
                         move.id(), CHOOSE, KourierTerm.CONCEPT_SELECTION.id(), value.id(),
                         KourierTerm.GROUND_NOT_APPLICABLE.id(), KourierTerm.AES_256_GCM_CIPHER.id(), new byte[0],
@@ -165,7 +165,7 @@ class KernelTest {
     void theRealTurnPolicyReplaysTheKernelsCommitsOfTheSettledKourierByteForByte() {
         List<Commit> settled = golden("mail-settled");
         try (network.ike.kourier.policy.EvreteTurnPolicy real = new network.ike.kourier.policy.EvreteTurnPolicy(
-                java.util.Set.of(GoldenKouriers.station("Golden curator")))) {
+                java.util.Set.of(GoldenKouriers.service("Golden curator")))) {
             assertEquals(GoldenKouriers.POLICY, real.policy());
             Kernel kernel = new Kernel(kernelKey, real, registry);
 
@@ -181,12 +181,12 @@ class KernelTest {
         List<Commit> surfaced = settled.subList(0, 4);
         Commit close = settled.get(3);
         UUID kourier = close.kourier();
-        StationKey curator = GoldenKouriers.key("Golden curator");
-        CommitBuilder builder = new CommitBuilder(kourier, curator.station(), MODULE, close.time() + 60_000,
+        ServiceKey curator = GoldenKouriers.key("Golden curator");
+        CommitBuilder builder = new CommitBuilder(kourier, curator.service(), MODULE, close.time() + 60_000,
                 List.of(close));
         for (KourierView.Entry assertion : KourierView.of(surfaced).latest(RECOMMENDATION)) {
             UUID value = Ids.uuid(assertion.field(RECOMMENDATION, "Recommended value").getPublicId());
-            builder.semantic(MailKourier.recommendationId(kourier, curator.station(), assertion.semantic(),
+            builder.semantic(MailKourier.recommendationId(kourier, curator.service(), assertion.semantic(),
                             KourierTerm.RETRACT_MOVE.id(), CHOOSE, value), RECOMMENDATION, assertion.semantic(),
                     KourierTerm.RETRACT_MOVE.id(), CHOOSE, KourierTerm.CONCEPT_SELECTION.id(), value,
                     KourierTerm.GROUND_NOT_APPLICABLE.id(), KourierTerm.AES_256_GCM_CIPHER.id(), new byte[0],
@@ -194,7 +194,7 @@ class KernelTest {
         }
         List<Commit> retracted = with(surfaced, builder.seal(curator));
         try (network.ike.kourier.policy.EvreteTurnPolicy real = new network.ike.kourier.policy.EvreteTurnPolicy(
-                java.util.Set.of(curator.station()))) {
+                java.util.Set.of(curator.service()))) {
             Kernel kernel = new Kernel(kernelKey, real, registry);
 
             Commit closed = kernel.contribute(retracted).orElseThrow();
@@ -310,7 +310,7 @@ class KernelTest {
         for (long budget = 1; budget <= 3; budget++) {
             Commit launch = MailKourier.launch(GoldenKouriers.message(), FixedPolicy.POLICY, budget,
                     GoldenKouriers.key("Golden mail adapter"), registry.readersFor(TOPIC),
-                    StationKey.testRandom("kernel test content|" + budget));
+                    ServiceKey.testRandom("kernel test content|" + budget));
             UUID kourier = launch.kourier();
             Commit scored = move(GoldenKouriers.key(SCORING), launch.time() + 1, List.of(launch), kourier,
                     KourierTerm.ASSERT_MOVE, KourierTerm.ARCHIVE_MAIL);
@@ -334,24 +334,24 @@ class KernelTest {
     // ---- legality ----------------------------------------------------------------------------
 
     @Test
-    void bundleByAStationTheRegistryDoesNotKnowIsSideLogged() throws IOException {
-        // A station whose key the node trusts, so the kourier verifies, but with no capability.
-        UUID strangerStation = Ids.t5(GoldenKouriers.NAMESPACE, "Kernel test stranger");
-        StationKey stranger = StationKey.testKeyFromSeed(strangerStation, 1, "kernel test key|stranger");
+    void bundleByAServiceTheRegistryDoesNotKnowIsSideLogged() throws IOException {
+        // A service whose key the station trusts, so the kourier verifies, but with no capability.
+        UUID strangerService = Ids.t5(GoldenKouriers.NAMESPACE, "Kernel test stranger");
+        ServiceKey stranger = ServiceKey.testKeyFromSeed(strangerService, 1, "kernel test key|stranger");
         SemanticVersion.Builder version = SemanticVersion.newBuilder()
-                .setStampChronologyPublicId(Ids.pb(Ids.t5(strangerStation, "registry stamp")));
+                .setStampChronologyPublicId(Ids.pb(Ids.t5(strangerService, "registry stamp")));
         List<Object> values = List.of(KourierTerm.ED25519_SIGNATURE.id(), stranger.publicKey(),
                 KourierTerm.X25519_KEY_AGREEMENT.id(), stranger.encryptionPublicKey(), List.of());
         for (int i = 0; i < values.size(); i++) {
-            version.addFields(CommitBuilder.field(KourierPattern.STATION_KEY.fields().get(i).type(),
+            version.addFields(CommitBuilder.field(KourierPattern.SERVICE_KEY.fields().get(i).type(),
                     values.get(i)));
         }
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         bytes.writeBytes(GoldenKouriers.registry());
         TinkarMsg.newBuilder().setSemanticChronology(SemanticChronology.newBuilder()
                 .setPublicId(Ids.pb(stranger.keySemantic()))
-                .setReferencedComponentPublicId(Ids.pb(strangerStation))
-                .setPatternForSemanticPublicId(Ids.pb(KourierPattern.STATION_KEY.id()))
+                .setReferencedComponentPublicId(Ids.pb(strangerService))
+                .setPatternForSemanticPublicId(Ids.pb(KourierPattern.SERVICE_KEY.id()))
                 .addSemanticVersions(version)).build().writeDelimitedTo(bytes);
         RegistryFile withStranger = RegistryFile.read(bytes.toByteArray(), UUID::equals);
 
@@ -363,7 +363,7 @@ class KernelTest {
         FixedPolicy policy = surface();
         Kernel kernel = new Kernel(kernelKey, policy, withStranger);
 
-        assertEquals(List.of(new Round.SideLogged(strange, Refusal.UNKNOWN_STATION)),
+        assertEquals(List.of(new Round.SideLogged(strange, Refusal.UNKNOWN_SERVICE)),
                 kernel.round(kourier).orElseThrow().sideLogged());
         Commit close = kernel.contribute(kourier).orElseThrow();
 
@@ -374,10 +374,10 @@ class KernelTest {
     }
 
     @Test
-    void bundleWithAMoveTheStationsCapabilityDoesNotAdmitIsSideLogged() {
+    void bundleWithAMoveTheServicesCapabilityDoesNotAdmitIsSideLogged() {
         List<Commit> midRound = golden("mail-mid-round");
         Commit launch = midRound.getFirst();
-        // The scoring station may assert, retract and refine. It may not clarify.
+        // The scoring service may assert, retract and refine. It may not clarify.
         Commit clarify = move(GoldenKouriers.key(SCORING), launch.time() + 2, List.of(by(midRound, SCORING)),
                 launch.kourier(), KourierTerm.CLARIFY_MOVE, KourierTerm.ARCHIVE_MAIL);
         List<Commit> kourier = with(midRound, clarify);
@@ -401,8 +401,8 @@ class KernelTest {
         Commit scored = by(midRound, SCORING);
         UUID archiveRecommendation = recommendationId(GoldenKouriers.key(SCORING), launch.kourier(),
                 launch.kourier(), KourierTerm.ASSERT_MOVE, KourierTerm.ARCHIVE_MAIL);
-        // The language station read the launch commit only, so it cannot have read the scoring
-        // station's recommendation, which was written beside it.
+        // The language service read the launch commit only, so it cannot have read the scoring
+        // service's recommendation, which was written beside it.
         Commit retract = move(GoldenKouriers.key(LANGUAGE), launch.time() + 1, List.of(launch),
                 archiveRecommendation, KourierTerm.RETRACT_MOVE, KourierTerm.ARCHIVE_MAIL);
         List<Commit> kourier = with(List.of(launch, scored), retract);
@@ -456,7 +456,7 @@ class KernelTest {
     }
 
     @Test
-    void ofTwoBundlesByOneStationWithTheSamePriorCommitsTheEarlierIsCast() {
+    void ofTwoBundlesByOneServiceWithTheSamePriorCommitsTheEarlierIsCast() {
         List<Commit> midRound = golden("mail-mid-round");
         Commit launch = midRound.getFirst();
         Commit second = move(GoldenKouriers.key(SCORING), launch.time() + 2, List.of(launch), launch.kourier(),
@@ -479,7 +479,7 @@ class KernelTest {
     void recommendationInASideLoggedBundleCannotBeConceded() {
         List<Commit> midRound = golden("mail-mid-round");
         Commit launch = midRound.getFirst();
-        StationKey scoring = GoldenKouriers.key(SCORING);
+        ServiceKey scoring = GoldenKouriers.key(SCORING);
         Commit second = move(scoring, launch.time() + 2, List.of(launch), launch.kourier(),
                 KourierTerm.ASSERT_MOVE, KourierTerm.KEEP_IN_INBOX);
         List<Commit> roundOne = with(midRound, second);

@@ -3,9 +3,9 @@ package network.ike.kourier.runner;
 import java.util.List;
 
 /**
- * How a node takes in the kourier files that transports left for it. A
- * {@link network.ike.kourier.node.file.FileKourierNode} does it with
- * {@link network.ike.kourier.node.file.FileKourierNode#acceptDelivered()}.
+ * How a station takes in the kourier files that transports left for it. A
+ * {@link network.ike.kourier.station.file.FileKourierStation} does it with
+ * {@link network.ike.kourier.station.file.FileKourierStation#acceptDelivered()}.
  */
 @FunctionalInterface
 public interface Intake {

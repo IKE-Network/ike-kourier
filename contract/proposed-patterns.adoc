@@ -59,7 +59,7 @@ Identifier:: `08b18087-5eee-565e-96c8-965534a89757`
 
 === Recommendation pattern
 
-On the target of a move: the move, the operation and its formal system, the value put forward, the grounds, the commits the station read and the recommendations a refinement replaces.
+On the target of a move: the move, the operation and its formal system, the value put forward, the grounds, the commits the service read and the recommendations a refinement replaces.
 
 [horizontal]
 Referenced component:: the target: the kourier's envelope for an assertion, the recommendation semantic for a move about another move
@@ -155,20 +155,20 @@ Identifier:: `fcb38857-e0c0-522f-8dd7-a04a24376f86`
 | 3 | Outcome message | String | `string_value`
 |===
 
-=== Station capability pattern
+=== Service capability pattern
 
-On a station: its kind, the topic it handles, the moves it may make, its order of preference, where kouriers for it are delivered, whether it reads content and the view it computes with.
+On a service: its kind, the topic it handles, the moves it may make, its order of preference, where kouriers for it are delivered, whether it reads content and the view it computes with.
 
 [horizontal]
-Referenced component:: the station concept
-Meaning:: Station capability
-Purpose, of the pattern and of every field:: Station matching
-Identifier:: `655a95cb-2c42-5bf4-9e87-e15cc0de8782`
+Referenced component:: the service concept
+Meaning:: Service capability
+Purpose, of the pattern and of every field:: Service matching
+Identifier:: `b1d90f15-c893-58bb-bd83-c69f7929f43e`
 
 [cols="1,4,3,3",options="header"]
 |===
 | # | Field meaning | Data type | Protobuf member
-| 0 | Station kind | Concept | `public_id`
+| 0 | Service kind | Concept | `public_id`
 | 1 | Handled topic | Concept | `public_id`
 | 2 | Admissible moves | Component id set | `public_idset`
 | 3 | Match priority | Long | `long`
@@ -177,15 +177,15 @@ Identifier:: `655a95cb-2c42-5bf4-9e87-e15cc0de8782`
 | 6 | Coordinate signature | String | `string_value`
 |===
 
-=== Station key pattern
+=== Service key pattern
 
-On a station: the algorithm of its signatures and its public key, the algorithm of its key agreement and its encryption public key, and the keys these replace.
+On a service: the algorithm of its signatures and its public key, the algorithm of its key agreement and its encryption public key, and the keys these replace.
 
 [horizontal]
-Referenced component:: the station concept
-Meaning:: Station key
-Purpose, of the pattern and of every field:: Station authentication
-Identifier:: `64b76143-4f87-549c-b1eb-8f85bc34422c`
+Referenced component:: the service concept
+Meaning:: Service key
+Purpose, of the pattern and of every field:: Service authentication
+Identifier:: `49255c07-248b-5be7-875f-a75b0725258a`
 
 [cols="1,4,3,3",options="header"]
 |===
@@ -194,12 +194,12 @@ Identifier:: `64b76143-4f87-549c-b1eb-8f85bc34422c`
 | 1 | Public key | Byte array | `bytes_value`
 | 2 | Key agreement algorithm | Concept | `public_id`
 | 3 | Encryption public key | Byte array | `bytes_value`
-| 4 | Prior station keys | Component id list | `public_ids`
+| 4 | Prior service keys | Component id list | `public_ids`
 |===
 
 === Content grant pattern
 
-On a semantic with encrypted content: the station key the content key is wrapped for, the key agreement used, the one-time public key and the wrapped content key.
+On a semantic with encrypted content: the service key the content key is wrapped for, the key agreement used, the one-time public key and the wrapped content key.
 
 [horizontal]
 Referenced component:: the semantic that holds the encrypted content
@@ -210,7 +210,7 @@ Identifier:: `09603779-8ebf-58e6-ac20-6b48ac236c30`
 [cols="1,4,3,3",options="header"]
 |===
 | # | Field meaning | Data type | Protobuf member
-| 0 | Granted station key | Component | `public_id`
+| 0 | Granted service key | Component | `public_id`
 | 1 | Key agreement algorithm | Concept | `public_id`
 | 2 | One-time public key | Byte array | `bytes_value`
 | 3 | Wrapped content key | Byte array | `bytes_value`
@@ -218,7 +218,7 @@ Identifier:: `09603779-8ebf-58e6-ac20-6b48ac236c30`
 
 === Commit seal pattern
 
-On a kourier: for one commit, its STAMP, the commits before it and their hashes, the hash of what it wrote, its commit hash and the author station's signature.
+On a kourier: for one commit, its STAMP, the commits before it and their hashes, the hash of what it wrote, its commit hash and the author service's signature.
 
 [horizontal]
 Referenced component:: the kourier's envelope
@@ -314,36 +314,36 @@ Identifier:: `ce5e1853-5309-564e-b848-aa0132c5cc01`
 [cols="3,2,7",options="header"]
 |===
 | Concept | Parent | Definition
-| Kourier model | IKE base model concept | The parts of a kourier and of the dialog held on it: the envelope, the requests and performances, the recommendations, the round and disposition records, the station records and the seal of each commit.
-| Kourier | Kourier model | A work item that travels between stations with its own history. A mail message awaiting triage is one kourier. A kourier is identified by its envelope, and every other pattern in this model is on an envelope or on something that is.
-| Kourier envelope | Kourier model | What identifies a kourier and what a node reads to route it without reading the rest: the subject, the classification cache, the policy and the hop budget. This is the meaning of the Kourier envelope pattern.
-| Kourier dispatch | Kourier model | The purpose of choosing the next station for a kourier. This is the purpose of the Kourier envelope pattern and of its fields.
+| Kourier model | IKE base model concept | The parts of a kourier and of the dialog held on it: the envelope, the requests and performances, the recommendations, the round and disposition records, the service records and the seal of each commit.
+| Kourier | Kourier model | A work item that travels between services with its own history. A mail message awaiting triage is one kourier. A kourier is identified by its envelope, and every other pattern in this model is on an envelope or on something that is.
+| Kourier envelope | Kourier model | What identifies a kourier and what a station reads to route it without reading the rest: the subject, the classification cache, the policy and the hop budget. This is the meaning of the Kourier envelope pattern.
+| Kourier dispatch | Kourier model | The purpose of choosing the next service for a kourier. This is the purpose of the Kourier envelope pattern and of its fields.
 | Kourier kind | Kourier model | What sort of work a kourier is, such as the triage of one mail message. A kourier's envelope is on its kind.
 | Mail triage kourier | Kourier kind | A kourier kind: the work of deciding what to do with one mail message.
 | Kourier subject | Kourier model | The component a kourier is about. For a mail triage kourier it is the mail message record.
-| Classification cache | Kourier model | The concepts a node matches a kourier's outstanding requests by, copied from the requests so that routing reads the envelope alone. It can always be recomputed from the requests.
+| Classification cache | Kourier model | The concepts a station matches a kourier's outstanding requests by, copied from the requests so that routing reads the envelope alone. It can always be recomputed from the requests.
 | Governing policy | Kourier model | The turn policy version in force for a kourier: the rule source the routing of each round is computed with.
 | Hop budget | Kourier model | The number of further commits a kourier may receive before it is set aside for a person to look at.
 | Kourier request | Kourier model | An ANF request statement on a kourier, with its state. A request to triage a mail message is one. This is the meaning of the Kourier request pattern.
 | Request tracking | Kourier model | The purpose of knowing which requests on a kourier are still outstanding. This is the purpose of the Kourier request pattern and of its fields.
-| Request topic | Kourier model | The topic concept of a request, repeated outside the statement tree so that a node can match a station to the request by subsumption.
+| Request topic | Kourier model | The topic concept of a request, repeated outside the statement tree so that a station can match a service to the request by subsumption.
 | Request state | Kourier model | Where a request stands: outstanding, satisfied or unsatisfiable.
 | Request outstanding | Request state | A request state: no performance satisfies the request yet.
 | Request satisfied | Request state | A request state: a performance statement is attached to the request.
-| Request unsatisfiable | Request state | A request state: a station or a person recorded that the request cannot be met, with the reason.
+| Request unsatisfiable | Request state | A request state: a service or a person recorded that the request cannot be met, with the reason.
 | Request state reason | Kourier model | Why a request has its state, in words. It is empty for an outstanding or satisfied request and required for an unsatisfiable one.
 | Kourier performance | Kourier model | An ANF performance statement attached to the request it satisfies. This is the meaning of the Kourier performance pattern.
 | Request satisfaction | Kourier model | The purpose of recording what was done about a request. This is the purpose of the Kourier performance pattern and of its field.
-| Recommendation | Kourier model | One move by one station in the dialog on a kourier, about a target component. An assertion that a message should be archived is one. This is the meaning of the Recommendation pattern.
-| Dialog contribution | Kourier model | The purpose of recording a station's move so the kernel can check it and count it. This is the purpose of the Recommendation pattern and of its fields.
+| Recommendation | Kourier model | One move by one service in the dialog on a kourier, about a target component. An assertion that a message should be archived is one. This is the meaning of the Recommendation pattern.
+| Dialog contribution | Kourier model | The purpose of recording a service's move so the kernel can check it and count it. This is the purpose of the Recommendation pattern and of its fields.
 | Dialog move | Kourier model | The kind of step a recommendation is in the dialog.
-| Assert move | Dialog move | A dialog move: the station puts a value forward for the target.
-| Challenge move | Dialog move | A dialog move: the station disputes the target recommendation, with grounds. Only the challenger closes a challenge, by retracting it or conceding.
-| Defend move | Dialog move | A dialog move: the station answers a challenge to the target recommendation, with grounds.
-| Retract move | Dialog move | A dialog move: the station withdraws the target recommendation, which was its own. A curator station may also withdraw a recommendation of another station.
-| Concede move | Dialog move | A dialog move: the station accepts the target recommendation. A person's ratification is a concede move.
-| Refine move | Dialog move | A dialog move: the station replaces one of its recommendations with a better one, a retraction and an assertion linked in one bundle.
-| Clarify move | Dialog move | A dialog move: the station asks or answers a question about the target without changing what is asserted.
+| Assert move | Dialog move | A dialog move: the service puts a value forward for the target.
+| Challenge move | Dialog move | A dialog move: the service disputes the target recommendation, with grounds. Only the challenger closes a challenge, by retracting it or conceding.
+| Defend move | Dialog move | A dialog move: the service answers a challenge to the target recommendation, with grounds.
+| Retract move | Dialog move | A dialog move: the service withdraws the target recommendation, which was its own. A curator service may also withdraw a recommendation of another service.
+| Concede move | Dialog move | A dialog move: the service accepts the target recommendation. A person's ratification is a concede move.
+| Refine move | Dialog move | A dialog move: the service replaces one of its recommendations with a better one, a retraction and an assertion linked in one bundle.
+| Clarify move | Dialog move | A dialog move: the service asks or answers a question about the target without changing what is asserted.
 | Recommended operation | Kourier model | What a recommendation would do to its target if cast.
 | Choose disposition | Recommended operation | A recommended operation: set the disposition of the kourier to the recommended value.
 | Activate vertex | Recommended operation | A recommended operation: make the target vertex or component active.
@@ -358,10 +358,10 @@ Identifier:: `ce5e1853-5309-564e-b848-aa0132c5cc01`
 | Content evidence | Ground class | A ground class: the reason rests on what the message asks or tells.
 | Thread evidence | Ground class | A ground class: the reason rests on the message's thread, such as an earlier reply by the owner.
 | Owner instruction | Ground class | A ground class: the reason is a standing instruction the owner gave.
-| Grounds text | Kourier model | The reason for a move in words a person can read, encrypted with the content cipher under the kourier's content key. It is empty when the station gives no reason or holds no content grant.
-| Read binding | Kourier model | The commits a recommendation was computed against: the heads of the kourier the station read.
+| Grounds text | Kourier model | The reason for a move in words a person can read, encrypted with the content cipher under the kourier's content key. It is empty when the service gives no reason or holds no content grant.
+| Read binding | Kourier model | The commits a recommendation was computed against: the heads of the kourier the service read.
 | Superseded recommendations | Kourier model | The earlier recommendations a refine move replaces. It is empty for every other move.
-| Recommendation score | Kourier model | A number a scoring station computed for a recommendation. This is the meaning of the Recommendation score pattern.
+| Recommendation score | Kourier model | A number a scoring service computed for a recommendation. This is the meaning of the Recommendation score pattern.
 | Recommendation ranking | Kourier model | The purpose of ordering recommendations for the turn policy. This is the purpose of the Recommendation score pattern and of its fields.
 | Score kind | Kourier model | What a score measures.
 | Calibrated probability | Score kind | A score kind: the chance the owner would accept the recommendation, from zero to one.
@@ -371,10 +371,10 @@ Identifier:: `ce5e1853-5309-564e-b848-aa0132c5cc01`
 | Round close | Kourier model | The kernel's record of the end of one round of the dialog on a kourier. This is the meaning of the Round close pattern.
 | Round record | Kourier model | The purpose of recording which bundles a round accepted and what comes next. This is the purpose of the Round close pattern and of its fields.
 | Round number | Kourier model | The position of a round in the dialog, counted from one.
-| Cast bundles | Kourier model | The commits a round accepted, each one station's bundle.
+| Cast bundles | Kourier model | The commits a round accepted, each one service's bundle.
 | Side-logged bundles | Kourier model | The commits a round refused as not legal. They stay on the chain and have no effect.
 | Routing decision | Kourier model | What the turn policy chose at the close of a round.
-| Another round | Routing decision | A routing decision: the stations are asked again.
+| Another round | Routing decision | A routing decision: the services are asked again.
 | Surface to curator | Routing decision | A routing decision: the kourier is shown to the person who decides.
 | Settle thread | Routing decision | A routing decision: the dialog is over and the disposition is written.
 | Close thread | Routing decision | A routing decision: the curator withdrew the recommendations and no assertion stands, so the dialog is closed without a settled assertion.
@@ -394,50 +394,50 @@ Identifier:: `ce5e1853-5309-564e-b848-aa0132c5cc01`
 | Set mail flag | Effect kind | An effect kind: a flag or category was set on the message in its store.
 | Create reply draft | Effect kind | An effect kind: a draft reply was saved in the store. Nothing was sent.
 | Effect reference | Kourier model | What the effect touched, in the outside system's own terms, such as the folder a message was moved to.
-| Kourier station | Kourier model | A participant that reads kouriers and writes commits on them. Each station is an author, and its commits have it as the STAMP author.
-| Mail adapter station | Kourier station | A kourier station that reads a mail store and launches a kourier for each message.
-| Language station | Kourier station | A kourier station that reads a message's text and proposes recommendations from it.
-| Scoring station | Kourier station | A kourier station that scores recommendations and proposes the likeliest.
-| Turn policy station | Kourier station | A kourier station that orders the proposals of a round and chooses what comes next. It never writes the record.
-| Kernel station | Kourier station | A kourier station that checks each bundle, closes each round and writes the disposition.
-| Curator station | Kourier station | A kourier station that is a person: the owner of the mail, who ratifies, directs another round or closes the dialog.
-| Effector station | Kourier station | A kourier station that carries out a disposition in the mail store.
-| Station capability | Kourier model | What one station can be given: its kind, the topic it handles, the moves it may make and how to reach it. This is the meaning of the Station capability pattern.
-| Station kind | Kourier model | Which sort of kourier station a station is, such as a scoring station.
-| Station matching | Kourier model | The purpose of finding the stations for a kourier's outstanding requests. This is the purpose of the Station capability pattern and of its fields.
-| Handled topic | Kourier model | The request topic a station handles. A station that handles a topic also handles every kind of it.
-| Admissible moves | Kourier model | The dialog moves a station is allowed to make.
-| Match priority | Kourier model | The order in which stations that handle the same topic are preferred. The lower number is preferred.
-| Delivery locator | Kourier model | Where a kourier for a station is delivered, such as a folder on a host.
-| Reads content | Kourier model | Whether a station is granted the content key of the kouriers it handles.
-| Coordinate signature | Kourier model | The view a station computes with, written down so that a replay uses the same.
-| Station key | Kourier model | The public keys of a station: the key its signatures are checked with and the key content is granted to. This is the meaning of the Station key pattern.
-| Station authentication | Kourier model | The purpose of checking that a commit was written by the station named as its author. This is the purpose of the Station key pattern and of its fields.
+| Kourier service | Kourier model | A participant that reads kouriers and writes commits on them. Each service is an author, and its commits have it as the STAMP author.
+| Mail adapter service | Kourier service | A kourier service that reads a mail store and launches a kourier for each message.
+| Language service | Kourier service | A kourier service that reads a message's text and proposes recommendations from it.
+| Scoring service | Kourier service | A kourier service that scores recommendations and proposes the likeliest.
+| Turn policy service | Kourier service | A kourier service that orders the proposals of a round and chooses what comes next. It never writes the record.
+| Kernel service | Kourier service | A kourier service that checks each bundle, closes each round and writes the disposition.
+| Curator service | Kourier service | A kourier service that is a person: the owner of the mail, who ratifies, directs another round or closes the dialog.
+| Effector service | Kourier service | A kourier service that carries out a disposition in the mail store.
+| Service capability | Kourier model | What one service can be given: its kind, the topic it handles, the moves it may make and how to reach it. This is the meaning of the Service capability pattern.
+| Service kind | Kourier model | Which sort of kourier service a service is, such as a scoring service.
+| Service matching | Kourier model | The purpose of finding the services for a kourier's outstanding requests. This is the purpose of the Service capability pattern and of its fields.
+| Handled topic | Kourier model | The request topic a service handles. A service that handles a topic also handles every kind of it.
+| Admissible moves | Kourier model | The dialog moves a service is allowed to make.
+| Match priority | Kourier model | The order in which services that handle the same topic are preferred. The lower number is preferred.
+| Delivery locator | Kourier model | Where a kourier for a service is delivered, such as a folder on a host.
+| Reads content | Kourier model | Whether a service is granted the content key of the kouriers it handles.
+| Coordinate signature | Kourier model | The view a service computes with, written down so that a replay uses the same.
+| Service key | Kourier model | The public keys of a service: the key its signatures are checked with and the key content is granted to. This is the meaning of the Service key pattern.
+| Service authentication | Kourier model | The purpose of checking that a commit was written by the service named as its author. This is the purpose of the Service key pattern and of its fields.
 | Signature algorithm | Kourier model | The method a signature was made with.
 | Ed25519 signature | Signature algorithm | A signature algorithm: Ed25519 as RFC 8032 defines it, with a 32 byte public key and a 64 byte signature.
 | Public key | Kourier model | The bytes of a public key in the plain form of its algorithm.
 | Key agreement algorithm | Kourier model | The method two keys are combined with to reach a shared secret.
 | X25519 key agreement | Key agreement algorithm | A key agreement algorithm: X25519 as RFC 7748 defines it, with a 32 byte public key.
 | Encryption public key | Kourier model | The bytes of the public key that content keys are granted to, in the plain form of its key agreement algorithm.
-| Content grant | Kourier model | A content key wrapped for one station key, so that its station can read encrypted content. This is the meaning of the Content grant pattern.
-| Content confidentiality | Kourier model | The purpose of keeping content unreadable except by the stations it is granted to. This is the purpose of the Content grant pattern and of its fields.
-| Granted station key | Kourier model | The station key a content grant is made to.
+| Content grant | Kourier model | A content key wrapped for one service key, so that its service can read encrypted content. This is the meaning of the Content grant pattern.
+| Content confidentiality | Kourier model | The purpose of keeping content unreadable except by the services it is granted to. This is the purpose of the Content grant pattern and of its fields.
+| Granted service key | Kourier model | The service key a content grant is made to.
 | One-time public key | Kourier model | The bytes of a public key made for one grant and used for nothing else.
-| Wrapped content key | Kourier model | A content key encrypted for one station key.
+| Wrapped content key | Kourier model | A content key encrypted for one service key.
 | Content cipher | Kourier model | The method content was encrypted with.
 | AES-256-GCM cipher | Content cipher | A content cipher: AES with a 256 bit key in Galois/Counter Mode, written as a 12 byte nonce followed by the ciphertext and its 16 byte tag.
-| Prior station keys | Kourier model | The station keys this key replaces. It is empty for a station's first key.
-| Commit seal | Kourier model | The link and signature of one commit on a kourier: the commits before it, the hash of what it wrote and the author station's signature. This is the meaning of the Commit seal pattern.
+| Prior service keys | Kourier model | The service keys this key replaces. It is empty for a service's first key.
+| Commit seal | Kourier model | The link and signature of one commit on a kourier: the commits before it, the hash of what it wrote and the author service's signature. This is the meaning of the Commit seal pattern.
 | Chain integrity | Kourier model | The purpose of detecting any change to a kourier's history. This is the purpose of the Commit seal pattern and of its fields.
 | Sealed commit | Kourier model | The STAMP of the commit a seal is for.
-| Prior commits | Kourier model | The STAMPs of the commits a commit was written after. The launch commit has none, a station's bundle has the heads it read, and a round close has the bundles it joins.
+| Prior commits | Kourier model | The STAMPs of the commits a commit was written after. The launch commit has none, a service's bundle has the heads it read, and a round close has the bundles it joins.
 | Prior commit hashes | Kourier model | The commit hashes of the prior commits, joined end to end in the order of the prior commits.
 | Hash algorithm | Kourier model | The method a hash was computed with.
 | SHA-256 hash | Hash algorithm | A hash algorithm: SHA-256 as FIPS 180-4 defines it, with a 32 byte result.
 | Content hash | Kourier model | The hash of everything a commit wrote except its seal.
 | Commit hash | Kourier model | The hash of a commit's STAMP values, its prior commit hashes and its content hash. It is what the next commit links to and what the signature covers.
-| Signing key | Kourier model | The station key record a signature is checked with.
-| Signature | Kourier model | The bytes of the author station's signature over the commit hash.
+| Signing key | Kourier model | The service key record a signature is checked with.
+| Signature | Kourier model | The bytes of the author service's signature over the commit hash.
 | Kourier module | Local module | A local module: the module of the commits on kouriers. Kourier content is instance data and stays out of the knowledge modules.
 | Mail model | IKE base model concept | What is recorded about a mail message for triage: the message as its headers give it, where a store keeps it, and whether the owner replied.
 | Mail message | Mail model | One mail message as its own headers describe it, the same wherever a copy is kept. This is the meaning of the Mail message pattern.

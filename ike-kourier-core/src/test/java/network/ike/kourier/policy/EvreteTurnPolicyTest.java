@@ -32,8 +32,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class EvreteTurnPolicyTest {
 
-    private static final String SCORING = "Golden scoring station";
-    private static final String LANGUAGE = "Golden language station";
+    private static final String SCORING = "Golden scoring service";
+    private static final String LANGUAGE = "Golden language service";
     private static final String ADAPTER = "Golden mail adapter";
     private static final String CURATOR = "Golden curator";
 
@@ -56,7 +56,7 @@ class EvreteTurnPolicyTest {
 
     @BeforeAll
     static void open() {
-        policy = new EvreteTurnPolicy(Set.of(GoldenKouriers.station(CURATOR)));
+        policy = new EvreteTurnPolicy(Set.of(GoldenKouriers.service(CURATOR)));
         settled = GoldenKouriers.settled();
         launch = settled.get(0);
         kourier = launch.kourier();
@@ -67,10 +67,10 @@ class EvreteTurnPolicyTest {
         policy.close();
     }
 
-    /** One move by a golden station on a target, written after the given commits. */
-    private static Commit bundle(String station, List<Commit> priors, UUID target, UUID move, UUID value,
+    /** One move by a golden service on a target, written after the given commits. */
+    private static Commit bundle(String service, List<Commit> priors, UUID target, UUID move, UUID value,
                                  byte[] grounds) {
-        UUID author = GoldenKouriers.station(station);
+        UUID author = GoldenKouriers.service(service);
         long time = 0;
         List<UUID> read = new ArrayList<>();
         for (Commit prior : priors) {
@@ -78,19 +78,19 @@ class EvreteTurnPolicyTest {
             read.add(prior.id());
         }
         return new CommitBuilder(kourier, author, MODULE, time + 1, priors)
-                .semantic(recommendation(station, target, move, value), KourierPattern.RECOMMENDATION, target,
+                .semantic(recommendation(service, target, move, value), KourierPattern.RECOMMENDATION, target,
                         move, CHOOSE, KourierTerm.CONCEPT_SELECTION.id(), value,
                         KourierTerm.GROUND_NOT_APPLICABLE.id(), KourierTerm.AES_256_GCM_CIPHER.id(), grounds,
                         read, List.of())
-                .seal(GoldenKouriers.key(station));
+                .seal(GoldenKouriers.key(service));
     }
 
-    private static Commit assertion(String station, UUID value) {
-        return bundle(station, List.of(launch), kourier, ASSERT, value, new byte[0]);
+    private static Commit assertion(String service, UUID value) {
+        return bundle(service, List.of(launch), kourier, ASSERT, value, new byte[0]);
     }
 
-    private static UUID recommendation(String station, UUID target, UUID move, UUID value) {
-        return MailKourier.recommendationId(kourier, GoldenKouriers.station(station), target, move, CHOOSE, value);
+    private static UUID recommendation(String service, UUID target, UUID move, UUID value) {
+        return MailKourier.recommendationId(kourier, GoldenKouriers.service(service), target, move, CHOOSE, value);
     }
 
     /** The routing decision the golden kernel recorded at the close of a round. */
@@ -145,11 +145,11 @@ class EvreteTurnPolicyTest {
 
         assertEquals(SURFACE, routing.decision());
         assertEquals(recommendation(CURATOR, recommendation(LANGUAGE, kourier, ASSERT, REPLY), CONCEDE, REPLY),
-                routing.ordered().get(0), "the curator's move comes before a station's");
+                routing.ordered().get(0), "the curator's move comes before a service's");
     }
 
     @Test
-    void aConcessionByAStationThatIsNotTheCuratorDoesNotSettle() {
+    void aConcessionByAServiceThatIsNotTheCuratorDoesNotSettle() {
         Commit concession = bundle(SCORING, settled.subList(3, 4),
                 recommendation(LANGUAGE, kourier, ASSERT, REPLY), CONCEDE, REPLY, new byte[0]);
 
@@ -157,7 +157,7 @@ class EvreteTurnPolicyTest {
     }
 
     @Test
-    void theCuratorsChallengeAsksTheStationsAgain() {
+    void theCuratorsChallengeAsksTheServicesAgain() {
         Commit challenge = bundle(CURATOR, settled.subList(3, 4),
                 recommendation(SCORING, kourier, ASSERT, ARCHIVE), CHALLENGE, ARCHIVE, new byte[0]);
 
@@ -167,7 +167,7 @@ class EvreteTurnPolicyTest {
     /** The curator's bundle after round one that retracts the recommendations given. */
     private static Commit curatorRetraction(List<UUID> targets, List<UUID> values) {
         Commit close = settled.get(3);
-        CommitBuilder builder = new CommitBuilder(kourier, GoldenKouriers.station(CURATOR), MODULE,
+        CommitBuilder builder = new CommitBuilder(kourier, GoldenKouriers.service(CURATOR), MODULE,
                 close.time() + 1, List.of(close));
         for (int i = 0; i < targets.size(); i++) {
             builder.semantic(recommendation(CURATOR, targets.get(i), RETRACT, values.get(i)),
@@ -199,7 +199,7 @@ class EvreteTurnPolicyTest {
     }
 
     @Test
-    void aStationsRetractionOfAnotherStationsAssertionDoesNotCloseTheThread() {
+    void aServicesRetractionOfAnotherServicesAssertionDoesNotCloseTheThread() {
         Commit close = settled.get(3);
         Commit retraction = bundle(SCORING, List.of(close), recommendation(LANGUAGE, kourier, ASSERT, REPLY),
                 RETRACT, REPLY, new byte[0]);
@@ -228,7 +228,7 @@ class EvreteTurnPolicyTest {
                 assertEquals(expected, policy.route(List.of(launch), order));
             }
         }
-        try (EvreteTurnPolicy another = new EvreteTurnPolicy(Set.of(GoldenKouriers.station(CURATOR)))) {
+        try (EvreteTurnPolicy another = new EvreteTurnPolicy(Set.of(GoldenKouriers.service(CURATOR)))) {
             assertEquals(expected, another.route(List.of(launch), orders.get(1)));
         }
 
@@ -240,7 +240,7 @@ class EvreteTurnPolicyTest {
         assertEquals(List.of(recommendation(CURATOR, kourier, ASSERT, ARCHIVE),
                 recommendation(SCORING, kourier, ASSERT, ARCHIVE), agreed.get(0), agreed.get(1)),
                 expected.ordered(),
-                "the curator's first; each value has two stations, so the scored one, then the others by UUID");
+                "the curator's first; each value has two services, so the scored one, then the others by UUID");
     }
 
     @Test

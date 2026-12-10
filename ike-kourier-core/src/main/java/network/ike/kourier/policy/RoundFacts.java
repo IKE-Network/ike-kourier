@@ -53,7 +53,7 @@ public record RoundFacts(RoundFact round, List<BundleFact> bundles, List<Recomme
     }
 
     /** What one Recommendation semantic says in the clear, before the round's tallies. */
-    private record Move(UUID semantic, UUID station, UUID move, UUID operation, UUID value, UUID target,
+    private record Move(UUID semantic, UUID service, UUID move, UUID operation, UUID value, UUID target,
                         List<UUID> superseded) {
 
         private String key() {
@@ -66,7 +66,7 @@ public record RoundFacts(RoundFact round, List<BundleFact> bundles, List<Recomme
      *
      * @param commits  the kourier's commits before the round's bundles
      * @param bundles  the legal bundles of the round, in any order
-     * @param curators the curator stations: a bundle by one of them that only concedes is the
+     * @param curators the curator services: a bundle by one of them that only concedes is the
      *                 curator's concession
      * @return the facts
      */
@@ -103,17 +103,17 @@ public record RoundFacts(RoundFact round, List<BundleFact> bundles, List<Recomme
         Set<UUID> withdrawn = new HashSet<>();
         for (Move move : moves.values()) {
             if (move.move().equals(KourierTerm.RETRACT_MOVE.id())) {
-                withdrawIfOwn(moves, move.station(), move.target(), withdrawn);
+                withdrawIfOwn(moves, move.service(), move.target(), withdrawn);
             }
             for (UUID superseded : move.superseded()) {
-                withdrawIfOwn(moves, move.station(), superseded, withdrawn);
+                withdrawIfOwn(moves, move.service(), superseded, withdrawn);
             }
         }
 
         Map<String, Set<UUID>> agreeing = new HashMap<>();
         for (Move move : moves.values()) {
             if (standing(move, withdrawn)) {
-                agreeing.computeIfAbsent(move.key(), key -> new HashSet<>()).add(move.station());
+                agreeing.computeIfAbsent(move.key(), key -> new HashSet<>()).add(move.service());
             }
         }
 
@@ -124,8 +124,8 @@ public record RoundFacts(RoundFact round, List<BundleFact> bundles, List<Recomme
         List<RecommendationFact> recommendations = new ArrayList<>();
         for (Move move : moves.values()) {
             boolean standing = standing(move, withdrawn);
-            recommendations.add(new RecommendationFact(move.semantic(), move.station(), move.move(),
-                    move.operation(), move.value(), move.target(), curators.contains(move.station()), standing,
+            recommendations.add(new RecommendationFact(move.semantic(), move.service(), move.move(),
+                    move.operation(), move.value(), move.target(), curators.contains(move.service()), standing,
                     standing ? agreeing.get(move.key()).size() : 0,
                     scores.getOrDefault(move.semantic(), RecommendationFact.UNSCORED)));
         }
@@ -136,8 +136,8 @@ public record RoundFacts(RoundFact round, List<BundleFact> bundles, List<Recomme
     /**
      * The number of Assert moves in the whole kourier that still stand. A move in a bundle that
      * a Round close lists as side-logged does not count, neither as an assertion nor as a
-     * withdrawal. An assertion is withdrawn when its own station or a curator station retracts
-     * it, or when its own station supersedes it.
+     * withdrawal. An assertion is withdrawn when its own service or a curator service retracts
+     * it, or when its own service supersedes it.
      */
     private static int standingAssertions(List<Commit> all, Set<UUID> curators) {
         Set<UUID> sideLogged = new HashSet<>();
@@ -164,13 +164,13 @@ public record RoundFacts(RoundFact round, List<BundleFact> bundles, List<Recomme
         for (Move move : moves.values()) {
             if (move.move().equals(KourierTerm.RETRACT_MOVE.id())) {
                 Move target = moves.get(move.target());
-                if (target != null && (target.station().equals(move.station())
-                        || curators.contains(move.station()))) {
+                if (target != null && (target.service().equals(move.service())
+                        || curators.contains(move.service()))) {
                     withdrawn.add(move.target());
                 }
             }
             for (UUID superseded : move.superseded()) {
-                withdrawIfOwn(moves, move.station(), superseded, withdrawn);
+                withdrawIfOwn(moves, move.service(), superseded, withdrawn);
             }
         }
         int standing = 0;
@@ -186,21 +186,21 @@ public record RoundFacts(RoundFact round, List<BundleFact> bundles, List<Recomme
         return !move.move().equals(KourierTerm.RETRACT_MOVE.id()) && !withdrawn.contains(move.semantic());
     }
 
-    private static void withdrawIfOwn(Map<UUID, Move> moves, UUID station, UUID recommendation, Set<UUID> withdrawn) {
+    private static void withdrawIfOwn(Map<UUID, Move> moves, UUID service, UUID recommendation, Set<UUID> withdrawn) {
         Move own = moves.get(recommendation);
-        if (own != null && own.station().equals(station)) {
+        if (own != null && own.service().equals(service)) {
             withdrawn.add(recommendation);
         }
     }
 
-    private static Move move(SemanticChronology semantic, UUID station) {
+    private static Move move(SemanticChronology semantic, UUID service) {
         List<Field> fields = semantic.getSemanticVersions(0).getFieldsList();
         List<UUID> superseded = new ArrayList<>();
         for (PublicId id : fields.get(RECOMMENDATION.indexOf("Superseded recommendations")).getPublicIds()
                 .getPublicIdsList()) {
             superseded.add(Ids.uuid(id));
         }
-        return new Move(Ids.uuid(semantic.getPublicId()), station,
+        return new Move(Ids.uuid(semantic.getPublicId()), service,
                 concept(fields, RECOMMENDATION, "Dialog move"),
                 concept(fields, RECOMMENDATION, "Recommended operation"),
                 concept(fields, RECOMMENDATION, "Recommended value"),

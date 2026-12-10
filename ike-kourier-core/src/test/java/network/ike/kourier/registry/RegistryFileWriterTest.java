@@ -2,7 +2,7 @@ package network.ike.kourier.registry;
 
 import network.ike.kourier.KourierException;
 import network.ike.kourier.RegistryFile;
-import network.ike.kourier.StationKey;
+import network.ike.kourier.ServiceKey;
 import network.ike.kourier.golden.GoldenKouriers;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -31,99 +31,99 @@ class RegistryFileWriterTest {
     Path folder;
 
     @Test
-    void theGoldenStationsWriteTheGoldenFileByteForByte() throws IOException {
-        byte[] written = RegistryFileWriter.bytes(GoldenStations.declarations(), GoldenStations.histories(),
-                GoldenStations.AUTHOR, GoldenStations.TIME);
+    void theGoldenServicesWriteTheGoldenFileByteForByte() throws IOException {
+        byte[] written = RegistryFileWriter.bytes(GoldenServices.declarations(), GoldenServices.histories(),
+                GoldenServices.AUTHOR, GoldenServices.TIME);
 
-        assertArrayEquals(GoldenStations.goldenFile(), written);
+        assertArrayEquals(GoldenServices.goldenFile(), written);
     }
 
     @Test
     void theWrittenFileGivesTheGoldenMatchesReadersAndKeys() throws IOException {
-        Path file = folder.resolve("stations.registry.pb");
-        RegistryFileWriter.write(file, GoldenStations.declarations(), GoldenStations.histories(),
-                GoldenStations.AUTHOR, GoldenStations.TIME);
+        Path file = folder.resolve("services.registry.pb");
+        RegistryFileWriter.write(file, GoldenServices.declarations(), GoldenServices.histories(),
+                GoldenServices.AUTHOR, GoldenServices.TIME);
         RegistryFile written = RegistryFile.read(Files.readAllBytes(file), Subsumptions.equality());
-        RegistryFile golden = RegistryFile.read(GoldenStations.goldenFile(), Subsumptions.equality());
+        RegistryFile golden = RegistryFile.read(GoldenServices.goldenFile(), Subsumptions.equality());
 
-        assertEquals(golden.stationsFor(GoldenStations.TOPIC), written.stationsFor(GoldenStations.TOPIC));
-        assertEquals(5, written.stationsFor(GoldenStations.TOPIC).size());
-        List<StationKey> goldenReaders = golden.readersFor(GoldenStations.TOPIC);
-        List<StationKey> writtenReaders = written.readersFor(GoldenStations.TOPIC);
+        assertEquals(golden.servicesFor(GoldenServices.TOPIC), written.servicesFor(GoldenServices.TOPIC));
+        assertEquals(5, written.servicesFor(GoldenServices.TOPIC).size());
+        List<ServiceKey> goldenReaders = golden.readersFor(GoldenServices.TOPIC);
+        List<ServiceKey> writtenReaders = written.readersFor(GoldenServices.TOPIC);
         assertEquals(2, writtenReaders.size());
         assertEquals(goldenReaders.size(), writtenReaders.size());
         for (int i = 0; i < goldenReaders.size(); i++) {
             assertSameKey(goldenReaders.get(i), writtenReaders.get(i));
         }
-        for (String name : GoldenStations.names()) {
+        for (String name : GoldenServices.names()) {
             UUID keySemantic = GoldenKouriers.key(name).keySemantic();
             assertSameKey(golden.key(keySemantic).orElseThrow(), written.key(keySemantic).orElseThrow());
-            assertSameKey(GoldenKouriers.key(name), written.currentKey(GoldenKouriers.station(name)).orElseThrow());
+            assertSameKey(GoldenKouriers.key(name), written.currentKey(GoldenKouriers.service(name)).orElseThrow());
         }
     }
 
     @Test
     void aWriteLeavesOneFileAndNoPrivateKey() throws IOException {
-        Path file = folder.resolve("stations.registry.pb");
-        RegistryFileWriter.write(file, GoldenStations.declarations(), GoldenStations.histories(),
-                GoldenStations.AUTHOR, GoldenStations.TIME);
-        RegistryFileWriter.write(file, GoldenStations.declarations(), GoldenStations.histories(),
-                GoldenStations.AUTHOR, GoldenStations.TIME);
+        Path file = folder.resolve("services.registry.pb");
+        RegistryFileWriter.write(file, GoldenServices.declarations(), GoldenServices.histories(),
+                GoldenServices.AUTHOR, GoldenServices.TIME);
+        RegistryFileWriter.write(file, GoldenServices.declarations(), GoldenServices.histories(),
+                GoldenServices.AUTHOR, GoldenServices.TIME);
 
         try (Stream<Path> files = Files.list(folder)) {
             assertEquals(List.of(file), files.toList());
         }
-        for (StationKey key : RegistryFile.read(Files.readAllBytes(file), Subsumptions.equality())
-                .readersFor(GoldenStations.TOPIC)) {
+        for (ServiceKey key : RegistryFile.read(Files.readAllBytes(file), Subsumptions.equality())
+                .readersFor(GoldenServices.TOPIC)) {
             assertNull(key.privateKey());
             assertNull(key.encryptionPrivateKey());
         }
     }
 
     @Test
-    void aStationWithTwoTopicsHasOneConceptAndTwoCapabilities() {
-        UUID station = GoldenStations.invented("two-topic station");
-        UUID other = GoldenStations.invented("other topic");
-        List<StationDeclaration> declarations = List.of(
-                GoldenStations.declaration(station, GoldenStations.TOPIC, 1, true),
-                GoldenStations.declaration(station, other, 2, false));
-        byte[] bytes = RegistryFileWriter.bytes(declarations, Map.of(station,
-                List.of(GoldenStations.testKey(station, 1))), GoldenStations.AUTHOR, GoldenStations.TIME);
+    void aServiceWithTwoTopicsHasOneConceptAndTwoCapabilities() {
+        UUID service = GoldenServices.invented("two-topic service");
+        UUID other = GoldenServices.invented("other topic");
+        List<ServiceDeclaration> declarations = List.of(
+                GoldenServices.declaration(service, GoldenServices.TOPIC, 1, true),
+                GoldenServices.declaration(service, other, 2, false));
+        byte[] bytes = RegistryFileWriter.bytes(declarations, Map.of(service,
+                List.of(GoldenServices.testKey(service, 1))), GoldenServices.AUTHOR, GoldenServices.TIME);
         RegistryFile registry = RegistryFile.read(bytes, Subsumptions.equality());
 
-        assertEquals(1, registry.stationsFor(GoldenStations.TOPIC).size());
-        assertEquals(1, registry.stationsFor(other).size());
-        assertEquals(1, registry.readersFor(GoldenStations.TOPIC).size());
+        assertEquals(1, registry.servicesFor(GoldenServices.TOPIC).size());
+        assertEquals(1, registry.servicesFor(other).size());
+        assertEquals(1, registry.readersFor(GoldenServices.TOPIC).size());
         assertTrue(registry.readersFor(other).isEmpty());
-        assertEquals(1, RegistryFileWriter.messages(declarations, Map.of(station,
-                        List.of(GoldenStations.testKey(station, 1))), GoldenStations.AUTHOR, GoldenStations.TIME)
+        assertEquals(1, RegistryFileWriter.messages(declarations, Map.of(service,
+                        List.of(GoldenServices.testKey(service, 1))), GoldenServices.AUTHOR, GoldenServices.TIME)
                 .stream().filter(message -> message.hasConceptChronology()).count());
     }
 
     @Test
-    void aDeclarationWithNoKeyOrAnotherStationsKeyIsRefused() {
-        UUID station = GoldenStations.invented("keyless station");
-        List<StationDeclaration> declarations = new ArrayList<>(GoldenStations.declarations());
-        declarations.add(GoldenStations.declaration(station, GoldenStations.TOPIC, 9, false));
+    void aDeclarationWithNoKeyOrAnotherServicesKeyIsRefused() {
+        UUID service = GoldenServices.invented("keyless service");
+        List<ServiceDeclaration> declarations = new ArrayList<>(GoldenServices.declarations());
+        declarations.add(GoldenServices.declaration(service, GoldenServices.TOPIC, 9, false));
 
         assertThrows(KourierException.class, () -> RegistryFileWriter.bytes(declarations,
-                GoldenStations.histories(), GoldenStations.AUTHOR, GoldenStations.TIME));
+                GoldenServices.histories(), GoldenServices.AUTHOR, GoldenServices.TIME));
 
-        Map<UUID, List<StationKey>> wrongKey = new LinkedHashMap<>(GoldenStations.histories());
-        wrongKey.put(station, List.of(GoldenKouriers.key("Golden kernel")));
+        Map<UUID, List<ServiceKey>> wrongKey = new LinkedHashMap<>(GoldenServices.histories());
+        wrongKey.put(service, List.of(GoldenKouriers.key("Golden kernel")));
         assertThrows(KourierException.class, () -> RegistryFileWriter.bytes(declarations, wrongKey,
-                GoldenStations.AUTHOR, GoldenStations.TIME));
+                GoldenServices.AUTHOR, GoldenServices.TIME));
 
-        declarations.add(GoldenStations.declaration(station, GoldenStations.TOPIC, 10, true));
-        Map<UUID, List<StationKey>> histories = new LinkedHashMap<>(GoldenStations.histories());
-        histories.put(station, List.of(GoldenStations.testKey(station, 1)));
+        declarations.add(GoldenServices.declaration(service, GoldenServices.TOPIC, 10, true));
+        Map<UUID, List<ServiceKey>> histories = new LinkedHashMap<>(GoldenServices.histories());
+        histories.put(service, List.of(GoldenServices.testKey(service, 1)));
         assertThrows(KourierException.class, () -> RegistryFileWriter.bytes(declarations, histories,
-                GoldenStations.AUTHOR, GoldenStations.TIME));
+                GoldenServices.AUTHOR, GoldenServices.TIME));
     }
 
     @Test
     void aFailedWriteLeavesTheOldFileAndNoTemporaryFile() throws IOException {
-        Path file = folder.resolve("stations.registry.pb");
+        Path file = folder.resolve("services.registry.pb");
         Files.createDirectory(file);
         Files.writeString(file.resolve("kept"), "kept");
 
@@ -133,11 +133,11 @@ class RegistryFileWriterTest {
         try (Stream<Path> files = Files.list(folder)) {
             assertEquals(List.of(file), files.toList());
         }
-        assertFalse(Files.exists(folder.resolve(".stations.registry.pb.part")));
+        assertFalse(Files.exists(folder.resolve(".services.registry.pb.part")));
     }
 
-    private static void assertSameKey(StationKey expected, StationKey actual) {
-        assertEquals(expected.station(), actual.station());
+    private static void assertSameKey(ServiceKey expected, ServiceKey actual) {
+        assertEquals(expected.service(), actual.service());
         assertEquals(expected.keySemantic(), actual.keySemantic());
         assertArrayEquals(expected.publicKey(), actual.publicKey());
         assertArrayEquals(expected.encryptionPublicKey(), actual.encryptionPublicKey());

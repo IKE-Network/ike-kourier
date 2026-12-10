@@ -3,7 +3,7 @@ package network.ike.kourier;
 import dev.ikm.tinkar.schema.SemanticChronology;
 import dev.ikm.tinkar.schema.StampChronology;
 import dev.ikm.tinkar.schema.TinkarMsg;
-import network.ike.kourier.api.StationKeys;
+import network.ike.kourier.api.ServiceKeys;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -155,9 +155,9 @@ public final class KourierFile {
 
     /**
      * Merges two copies of a kourier: the union of their commits, in canonical order. Merging is
-     * how a node receives a kourier, and receiving the same bytes twice changes nothing.
+     * how a station receives a kourier, and receiving the same bytes twice changes nothing.
      *
-     * @param mine   the commits a node already has
+     * @param mine   the commits a station already has
      * @param theirs the commits that arrived
      * @return the union, in canonical order
      */
@@ -170,7 +170,7 @@ public final class KourierFile {
     /**
      * Whether a kourier has used up its hop budget: the number of its commits after the launch
      * commit has reached the Hop budget of the envelope the launch commit wrote (delivery rule
-     * D9). A station writes nothing more on such a kourier; it is set aside for a person. The
+     * D9). A service writes nothing more on such a kourier; it is set aside for a person. The
      * budget is read from the launch commit only, so no later commit can raise it.
      *
      * @param commits the kourier's commits, in any order
@@ -197,7 +197,7 @@ public final class KourierFile {
 
     /**
      * The heads of a kourier: the commits no other commit names as a prior. One head means the
-     * chain is a line; two or more mean stations wrote side by side and no round close has
+     * chain is a line; two or more mean services wrote side by side and no round close has
      * joined them yet.
      *
      * @param commits the kourier's commits
@@ -219,14 +219,14 @@ public final class KourierFile {
 
     /**
      * Verifies a kourier from its first commit: one kourier, whole commits, every link, every
-     * hash and every signature. A node verifies before it accepts.
+     * hash and every signature. A station verifies before it accepts.
      *
      * @param commits the kourier's commits
-     * @param keys    the station keys the node trusts
+     * @param keys    the service keys the station trusts
      * @return the kourier's UUID
      * @throws KourierException naming the first commit that fails and why
      */
-    public static UUID verify(Collection<Commit> commits, StationKeys keys) {
+    public static UUID verify(Collection<Commit> commits, ServiceKeys keys) {
         List<Commit> ordered = order(commits);
         if (ordered.isEmpty()) {
             throw new KourierException("A kourier has at least its launch commit.");
@@ -273,12 +273,12 @@ public final class KourierFile {
             if (!Arrays.equals(commitHash, commit.hash())) {
                 throw new KourierException(where + "its commit hash is wrong.");
             }
-            Optional<StationKey> key = keys.key(commit.signingKey());
+            Optional<ServiceKey> key = keys.key(commit.signingKey());
             if (key.isEmpty()) {
-                throw new KourierException(where + "its signing key is not a trusted station key.");
+                throw new KourierException(where + "its signing key is not a trusted service key.");
             }
-            if (!key.get().station().equals(commit.author())) {
-                throw new KourierException(where + "its signing key belongs to another station.");
+            if (!key.get().service().equals(commit.author())) {
+                throw new KourierException(where + "its signing key belongs to another service.");
             }
             if (!key.get().verify(commitHash, commit.signature())) {
                 throw new KourierException(where + "its signature does not verify.");

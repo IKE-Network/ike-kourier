@@ -5,17 +5,17 @@ package network.ike.kourier.dashboard;
  */
 public enum FleetAction {
 
-    /** Creates two nodes on this Mac that between them play every role, and starts them. */
+    /** Creates two stations on this Mac that between them play every role, and starts them. */
     CREATE_TEST_FLEET("Create the test fleet", "Creating the test fleet"),
-    /** Creates a node on a machine, adds it to the fleet and starts it. */
-    ADD_NODE("Add a node…", "Adding a node"),
-    /** Gives every node of the fleet the fleet's configuration. */
+    /** Creates a station on a machine, adds it to the fleet and starts it. */
+    ADD_STATION("Add a station…", "Adding a station"),
+    /** Gives every station of the fleet the fleet's configuration. */
     APPLY("Apply the configuration", "Applying the configuration"),
     /**
-     * Reinstalls the node software on every machine that has it, one machine at a time, and
-     * restarts each node that was running there.
+     * Reinstalls the station software on every machine that has it, one machine at a time, and
+     * restarts each station that was running there.
      */
-    UPDATE_FLEET("Update every node…", "Updating every node");
+    UPDATE_FLEET("Update every station…", "Updating every station");
 
     private final String label;
     private final String under;

@@ -7,14 +7,14 @@ import network.ike.kourier.KourierPattern;
 import network.ike.kourier.KourierTerm;
 import network.ike.kourier.KourierView;
 import network.ike.kourier.MailKourier;
-import network.ike.kourier.api.KourierNode.Receipt;
-import network.ike.kourier.api.Station;
-import network.ike.kourier.effect.EffectorStation;
+import network.ike.kourier.api.KourierStation.Receipt;
+import network.ike.kourier.api.Service;
+import network.ike.kourier.effect.EffectorService;
 import network.ike.kourier.keys.FileKeyVault;
-import network.ike.kourier.node.file.FileKourierNode;
+import network.ike.kourier.station.file.FileKourierStation;
 import network.ike.kourier.runner.PassReport.Stage;
-import network.ike.kourier.station.scoring.ScoringHistory;
-import network.ike.kourier.station.scoring.ScoringStation;
+import network.ike.kourier.service.scoring.ScoringHistory;
+import network.ike.kourier.service.scoring.ScoringService;
 import network.ike.kourier.transport.FileKourierTransport;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -52,8 +52,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The station runner driving mail triage with no other orchestrator: the real stations, a real
- * file node or two, the file transport between them, an IMAP server and a stand-in for the
+ * The service runner driving mail triage with no other orchestrator: the real services, a real
+ * file station or two, the file transport between them, an IMAP server and a stand-in for the
  * model on 127.0.0.1. The tests supply every time, and nothing sleeps.
  */
 class StationRunnerTest {
@@ -97,12 +97,12 @@ class StationRunnerTest {
         assertEquals(List.of(), bench.mail.held("Archive"));
     }
 
-    /** Checks a settled, effected kourier as a node stores it. */
-    private void assertSettledAndRecorded(FileKourierNode node) throws Exception {
-        byte[] stored = Files.readAllBytes(node.file(KOURIER).orElseThrow());
+    /** Checks a settled, effected kourier as a station stores it. */
+    private void assertSettledAndRecorded(FileKourierStation station) throws Exception {
+        byte[] stored = Files.readAllBytes(station.file(KOURIER).orElseThrow());
         List<Commit> recorded = KourierFile.read(stored);
         assertEquals(KOURIER, KourierFile.verify(recorded, bench.registry));
-        assertEquals(recorded, node.commits(KOURIER).orElseThrow());
+        assertEquals(recorded, station.commits(KOURIER).orElseThrow());
         List<Commit> heads = KourierFile.heads(recorded);
         assertEquals(1, heads.size());
         assertEquals(EFFECTOR, heads.getFirst().author());
@@ -117,7 +117,7 @@ class StationRunnerTest {
         assertEquals(KourierTerm.REPLY_NEEDED.id(),
                 concept(disposition, KourierPattern.KOURIER_DISPOSITION, "Chosen disposition"));
         assertEquals(2, view.latest(KourierPattern.EFFECT_RECORD).size());
-        assertEquals(1, view.history(EffectorStation.effectRecordId(dispositionId, EFFECTOR, 0)).size());
+        assertEquals(1, view.history(EffectorService.effectRecordId(dispositionId, EFFECTOR, 0)).size());
         assertEquals(1, TriageBench.by(recorded, EFFECTOR).size(), "the effect was recorded once");
         assertEquals(1, TriageBench.by(recorded, LANGUAGE).size());
         assertEquals(1, bench.api.requests().size(), "the model was asked once");
@@ -129,17 +129,17 @@ class StationRunnerTest {
      * effected after the curator's file arrives in the delivery folder, and nothing more after.
      */
     @Test
-    void oneNodeCarriesAMessageToItsEffectUnattended() throws Exception {
+    void oneStationCarriesAMessageToItsEffectUnattended() throws Exception {
         bench = new TriageBench(folder, false, HOP_BUDGET);
-        FileKourierNode node = FileKourierNode.open(bench.folderA, bench.registry);
-        StationRunner runner = bench.allOn(node).build();
+        FileKourierStation station = FileKourierStation.open(bench.folderA, bench.registry);
+        StationRunner runner = bench.allOn(station).build();
         List<LocalMailServer.Held> inboxAtStart = bench.mail.held("INBOX");
 
         RunReport first = runner.runUntilQuiet(T0, 10);
         assertTrue(first.quiet());
         assertEquals(List.of(), first.failures());
         assertEquals(List.of(KOURIER), first.passes().getFirst().launched());
-        List<Commit> surfaced = node.commits(KOURIER).orElseThrow();
+        List<Commit> surfaced = station.commits(KOURIER).orElseThrow();
         Commit launch = surfaced.getFirst();
         assertEquals(MAIL_ADAPTER, launch.author());
 
@@ -149,9 +149,9 @@ class StationRunnerTest {
         assertEquals(1, read.size());
         assertEquals(List.of(launch.id()), scored.getFirst().priors());
         assertEquals(List.of(launch.id()), read.getFirst().priors());
-        // The scoring station is not finished after its first bundle: in the next pass it sees
-        // the language station's recommendation and scores it. The kernel waits for a pass in
-        // which no contributing station writes, so round one closes over all three bundles.
+        // The scoring service is not finished after its first bundle: in the next pass it sees
+        // the language service's recommendation and scores it. The kernel waits for a pass in
+        // which no contributing service writes, so round one closes over all three bundles.
         assertEquals(2, scored.size());
         assertEquals(Set.of(scored.getFirst().id(), read.getFirst().id()), new HashSet<>(scored.getLast().priors()));
         assertEquals(5, surfaced.size());
@@ -173,10 +173,10 @@ class StationRunnerTest {
         assertTrue(waiting.quiet());
         assertEquals(1, waiting.passes().size());
         assertEquals(List.of(), waiting.failures());
-        assertEquals(surfaced, node.commits(KOURIER).orElseThrow());
+        assertEquals(surfaced, station.commits(KOURIER).orElseThrow());
 
-        // The curator is a person, not a station of the runner: the ratification arrives as a
-        // kourier file in the node's delivery folder.
+        // The curator is a person, not a service of the runner: the ratification arrives as a
+        // kourier file in the station's delivery folder.
         Commit ratified = bench.ratification(surfaced);
         bench.deliver(bench.locatorA, KourierFile.merge(surfaced, List.of(ratified)));
         RunReport second = runner.runUntilQuiet(T0.plus(Duration.ofHours(3)), 10);
@@ -190,15 +190,15 @@ class StationRunnerTest {
         assertEquals(List.of(Phase.EFFECT),
                 second.passes().get(1).contributions().stream().map(PassReport.Contribution::phase).toList());
         assertEquals(3, second.passes().size());
-        assertEquals(8, node.commits(KOURIER).orElseThrow().size());
-        assertSettledAndRecorded(node);
+        assertEquals(8, station.commits(KOURIER).orElseThrow().size());
+        assertSettledAndRecorded(station);
         assertEffectCarriedOut();
-        assertFalse(node.isSetAside(KOURIER));
+        assertFalse(station.isSetAside(KOURIER));
 
-        // A further run changes nothing in the node or in the mail server.
-        byte[] stored = Files.readAllBytes(node.file(KOURIER).orElseThrow());
-        List<String> nodeFiles = names(node.folder());
-        List<String> accepted = names(node.folder().resolve(FileKourierNode.ACCEPTED_FOLDER));
+        // A further run changes nothing in the station or in the mail server.
+        byte[] stored = Files.readAllBytes(station.file(KOURIER).orElseThrow());
+        List<String> stationFiles = names(station.folder());
+        List<String> accepted = names(station.folder().resolve(FileKourierStation.ACCEPTED_FOLDER));
         List<LocalMailServer.Held> inbox = bench.mail.held("INBOX");
         List<LocalMailServer.Held> drafts = bench.mail.held("Drafts");
         RunReport third = runner.runUntilQuiet(T0.plus(Duration.ofHours(4)), 10);
@@ -206,30 +206,30 @@ class StationRunnerTest {
         assertEquals(1, third.passes().size());
         assertEquals(List.of(), third.failures());
         assertEquals(List.of(), third.passes().getFirst().takenIn());
-        assertArrayEquals(stored, Files.readAllBytes(node.file(KOURIER).orElseThrow()));
-        assertEquals(nodeFiles, names(node.folder()));
-        assertEquals(accepted, names(node.folder().resolve(FileKourierNode.ACCEPTED_FOLDER)));
-        assertEquals(List.of(), names(node.folder().resolve(FileKourierNode.DELIVERY_FOLDER)));
-        assertEquals(List.of(), names(node.folder().resolve(FileKourierNode.DEAD_LETTER_FOLDER)));
+        assertArrayEquals(stored, Files.readAllBytes(station.file(KOURIER).orElseThrow()));
+        assertEquals(stationFiles, names(station.folder()));
+        assertEquals(accepted, names(station.folder().resolve(FileKourierStation.ACCEPTED_FOLDER)));
+        assertEquals(List.of(), names(station.folder().resolve(FileKourierStation.DELIVERY_FOLDER)));
+        assertEquals(List.of(), names(station.folder().resolve(FileKourierStation.DEAD_LETTER_FOLDER)));
         assertEquals(inbox, bench.mail.held("INBOX"));
         assertEquals(drafts, bench.mail.held("Drafts"));
         assertEquals(1, bench.api.requests().size());
     }
 
-    /** One pass shows both contributing stations the same snapshot: the launch commit alone. */
+    /** One pass shows both contributing services the same snapshot: the launch commit alone. */
     @Test
-    void contributingStationsOfOneNodeAreBlindToEachOtherWithinAPass() throws Exception {
+    void contributingServicesOfOneStationAreBlindToEachOtherWithinAPass() throws Exception {
         bench = new TriageBench(folder, false, HOP_BUDGET);
-        FileKourierNode node = FileKourierNode.open(bench.folderA, bench.registry);
-        StationRunner runner = bench.allOn(node).build();
+        FileKourierStation station = FileKourierStation.open(bench.folderA, bench.registry);
+        StationRunner runner = bench.allOn(station).build();
 
         PassReport pass = runner.runOnce(T0);
         assertEquals(List.of(), pass.failures());
         assertEquals(List.of(Phase.CONTRIBUTE, Phase.CONTRIBUTE),
                 pass.contributions().stream().map(PassReport.Contribution::phase).toList());
         assertEquals(List.of(SCORING, LANGUAGE),
-                pass.contributions().stream().map(PassReport.Contribution::station).toList());
-        List<Commit> commits = node.commits(KOURIER).orElseThrow();
+                pass.contributions().stream().map(PassReport.Contribution::service).toList());
+        List<Commit> commits = station.commits(KOURIER).orElseThrow();
         assertEquals(3, commits.size());
         Commit launch = commits.getFirst();
         assertEquals(List.of(launch.id()), TriageBench.by(commits, SCORING).getFirst().priors());
@@ -242,46 +242,46 @@ class StationRunnerTest {
     @Test
     void theKernelWaitsOutTheQuietPeriodBeforeItClosesARound() throws Exception {
         bench = new TriageBench(folder, false, HOP_BUDGET);
-        FileKourierNode node = FileKourierNode.open(bench.folderA, bench.registry);
-        StationRunner runner = bench.allOn(node).quietPeriod(Duration.ofMinutes(1)).build();
+        FileKourierStation station = FileKourierStation.open(bench.folderA, bench.registry);
+        StationRunner runner = bench.allOn(station).quietPeriod(Duration.ofMinutes(1)).build();
 
         RunReport arrived = runner.runUntilQuiet(T0, 10);
         assertTrue(arrived.quiet());
         assertEquals(List.of(), arrived.failures());
         assertEquals(List.of(KOURIER), arrived.passes().getLast().heldForQuiet());
-        List<Commit> open = node.commits(KOURIER).orElseThrow();
+        List<Commit> open = station.commits(KOURIER).orElseThrow();
         assertEquals(4, open.size(), "the launch commit and three bundles");
         assertNull(TriageBench.roundClose(open, 1));
 
         PassReport early = runner.runOnce(T0.plusSeconds(59));
         assertEquals(List.of(KOURIER), early.heldForQuiet());
         assertTrue(early.quiet());
-        assertNull(TriageBench.roundClose(node.commits(KOURIER).orElseThrow(), 1));
+        assertNull(TriageBench.roundClose(station.commits(KOURIER).orElseThrow(), 1));
 
         PassReport later = runner.runOnce(T0.plusSeconds(60));
         assertEquals(List.of(), later.heldForQuiet());
-        assertEquals(List.of(KERNEL), later.contributions().stream().map(PassReport.Contribution::station).toList());
-        assertNotNull(TriageBench.roundClose(node.commits(KOURIER).orElseThrow(), 1));
+        assertEquals(List.of(KERNEL), later.contributions().stream().map(PassReport.Contribution::service).toList());
+        assertNotNull(TriageBench.roundClose(station.commits(KOURIER).orElseThrow(), 1));
     }
 
-    /** The two runners of the two-node tests. */
-    private record TwoNodes(FileKourierNode nodeA, StationRunner runnerA, FileKourierNode nodeB,
+    /** The two runners of the two-station tests. */
+    private record TwoStations(FileKourierStation stationA, StationRunner runnerA, FileKourierStation stationB,
                             StationRunner runnerB) {
     }
 
-    private StationRunner runnerA(FileKourierNode nodeA) {
-        return StationRunner.on(nodeA, bench.registry)
-                .launcher(MAIL_ADAPTER, bench.launcher(nodeA))
-                .station(Phase.CONTRIBUTE, bench.scoring)
+    private StationRunner runnerA(FileKourierStation stationA) {
+        return StationRunner.on(stationA, bench.registry)
+                .launcher(MAIL_ADAPTER, bench.launcher(stationA))
+                .service(Phase.CONTRIBUTE, bench.scoring)
                 .transport(bench.transport)
                 .build();
     }
 
-    private StationRunner runnerB(FileKourierNode nodeB) {
-        return StationRunner.on(nodeB, bench.registry)
-                .station(Phase.CONTRIBUTE, bench.language)
-                .station(Phase.CLOSE, bench.kernel)
-                .station(Phase.EFFECT, bench.effector)
+    private StationRunner runnerB(FileKourierStation stationB) {
+        return StationRunner.on(stationB, bench.registry)
+                .service(Phase.CONTRIBUTE, bench.language)
+                .service(Phase.CLOSE, bench.kernel)
+                .service(Phase.EFFECT, bench.effector)
                 .transport(bench.transport)
                 .quietPeriod(Duration.ofSeconds(25))
                 .build();
@@ -289,20 +289,20 @@ class StationRunnerTest {
 
     /**
      * Drives the two runners in turn, B and then A, ten seconds apart, and stands in for the
-     * curator once: when node B holds round one and no ratification, the ratification is put
-     * into node B's delivery folder.
+     * curator once: when station B holds round one and no ratification, the ratification is put
+     * into station B's delivery folder.
      *
      * @return the reports, in the order the passes ran
      */
-    private List<PassReport> alternate(TwoNodes nodes, Instant start, int rounds) throws Exception {
+    private List<PassReport> alternate(TwoStations stations, Instant start, int rounds) throws Exception {
         List<PassReport> reports = new ArrayList<>();
         Instant now = start;
         for (int round = 0; round < rounds; round++) {
-            reports.add(nodes.runnerB().runOnce(now));
+            reports.add(stations.runnerB().runOnce(now));
             now = now.plusSeconds(10);
-            reports.add(nodes.runnerA().runOnce(now));
+            reports.add(stations.runnerA().runOnce(now));
             now = now.plusSeconds(10);
-            Optional<List<Commit>> held = nodes.nodeB().commits(KOURIER);
+            Optional<List<Commit>> held = stations.stationB().commits(KOURIER);
             if (held.isPresent() && TriageBench.roundClose(held.get(), 1) != null
                     && TriageBench.by(held.get(), CURATOR).isEmpty()) {
                 bench.deliver(bench.locatorB, KourierFile.merge(held.get(),
@@ -312,18 +312,18 @@ class StationRunnerTest {
         return reports;
     }
 
-    /** Checks both nodes hold the same settled, effected kourier, byte for byte. */
-    private void assertBothNodesAgree(TwoNodes nodes) throws Exception {
-        assertSettledAndRecorded(nodes.nodeA());
-        assertSettledAndRecorded(nodes.nodeB());
-        Path fileA = nodes.nodeA().file(KOURIER).orElseThrow();
-        Path fileB = nodes.nodeB().file(KOURIER).orElseThrow();
+    /** Checks both stations hold the same settled, effected kourier, byte for byte. */
+    private void assertBothStationsAgree(TwoStations stations) throws Exception {
+        assertSettledAndRecorded(stations.stationA());
+        assertSettledAndRecorded(stations.stationB());
+        Path fileA = stations.stationA().file(KOURIER).orElseThrow();
+        Path fileB = stations.stationB().file(KOURIER).orElseThrow();
         assertEquals(fileA.getFileName(), fileB.getFileName());
         assertArrayEquals(Files.readAllBytes(fileA), Files.readAllBytes(fileB));
         assertEffectCarriedOut();
 
         // Both first bundles are cast in round one, and nothing is side-logged in either round.
-        List<Commit> commits = nodes.nodeB().commits(KOURIER).orElseThrow();
+        List<Commit> commits = stations.stationB().commits(KOURIER).orElseThrow();
         KourierView.Entry closeOne = TriageBench.roundClose(commits, 1);
         List<UUID> cast = TriageBench.uuids(closeOne.field(KourierPattern.ROUND_CLOSE, "Cast bundles"));
         assertTrue(cast.contains(TriageBench.by(commits, SCORING).getFirst().id()));
@@ -336,40 +336,40 @@ class StationRunnerTest {
     }
 
     /**
-     * Two nodes with the file transport between them reach the same settled, effected state,
+     * Two stations with the file transport between them reach the same settled, effected state,
      * hold the same bytes, and never deliver a file the receiver already holds.
      */
     @Test
-    void twoNodesReachTheSameSettledStateOverTheFileTransport() throws Exception {
+    void twoStationsReachTheSameSettledStateOverTheFileTransport() throws Exception {
         bench = new TriageBench(folder, true, HOP_BUDGET);
-        FileKourierNode nodeA = FileKourierNode.open(bench.folderA, bench.registry);
-        FileKourierNode nodeB = FileKourierNode.open(bench.folderB, bench.registry);
-        TwoNodes nodes = new TwoNodes(nodeA, runnerA(nodeA), nodeB, runnerB(nodeB));
+        FileKourierStation stationA = FileKourierStation.open(bench.folderA, bench.registry);
+        FileKourierStation stationB = FileKourierStation.open(bench.folderB, bench.registry);
+        TwoStations stations = new TwoStations(stationA, runnerA(stationA), stationB, runnerB(stationB));
 
-        List<PassReport> reports = alternate(nodes, T0, 12);
+        List<PassReport> reports = alternate(stations, T0, 12);
 
-        assertBothNodesAgree(nodes);
+        assertBothStationsAgree(stations);
         int takenIn = 0;
         for (PassReport report : reports) {
             assertEquals(List.of(), report.failures());
             assertEquals(List.of(), report.resends(), "every head was answered within the first wait");
             for (PassReport.TakenIn taken : report.takenIn()) {
                 assertEquals(Optional.of(Receipt.ACCEPTED), taken.receipt(),
-                        "no file is delivered to a node that already holds all of it");
+                        "no file is delivered to a station that already holds all of it");
                 takenIn++;
             }
         }
-        // Node B takes in three files: node A's first bundle, node A's score of the language
-        // station's recommendation, and the curator's ratification. Node A takes in four: the
+        // Station B takes in three files: station A's first bundle, station A's score of the language
+        // service's recommendation, and the curator's ratification. Station A takes in four: the
         // language bundle, each of the two Round closes, and the effect.
         assertEquals(7, takenIn);
         assertTrue(reports.getLast().quiet());
         assertTrue(reports.get(reports.size() - 2).quiet());
-        assertEquals(List.of(), names(nodeA.folder().resolve(FileKourierNode.DEAD_LETTER_FOLDER)));
-        assertEquals(List.of(), names(nodeB.folder().resolve(FileKourierNode.DEAD_LETTER_FOLDER)));
+        assertEquals(List.of(), names(stationA.folder().resolve(FileKourierStation.DEAD_LETTER_FOLDER)));
+        assertEquals(List.of(), names(stationB.folder().resolve(FileKourierStation.DEAD_LETTER_FOLDER)));
 
-        // The kernel on node B saw the bundles of both nodes in one round.
-        List<Commit> commits = nodeB.commits(KOURIER).orElseThrow();
+        // The kernel on station B saw the bundles of both stations in one round.
+        List<Commit> commits = stationB.commits(KOURIER).orElseThrow();
         assertEquals(2, TriageBench.by(commits, KERNEL).size());
         assertEquals(8, commits.size());
     }
@@ -381,12 +381,12 @@ class StationRunnerTest {
     @Test
     void aLostDeliveryIsSentAgainAfterFiveMinutesAndTheFlowCompletes() throws Exception {
         bench = new TriageBench(folder, true, HOP_BUDGET);
-        FileKourierNode nodeA = FileKourierNode.open(bench.folderA, bench.registry);
-        FileKourierNode nodeB = FileKourierNode.open(bench.folderB, bench.registry);
-        TwoNodes nodes = new TwoNodes(nodeA, runnerA(nodeA), nodeB, runnerB(nodeB));
+        FileKourierStation stationA = FileKourierStation.open(bench.folderA, bench.registry);
+        FileKourierStation stationB = FileKourierStation.open(bench.folderB, bench.registry);
+        TwoStations stations = new TwoStations(stationA, runnerA(stationA), stationB, runnerB(stationB));
         Path inboxB = FileKourierTransport.folder(bench.locatorB);
 
-        PassReport sent = nodes.runnerA().runOnce(T0);
+        PassReport sent = stations.runnerA().runOnce(T0);
         assertEquals(List.of(), sent.failures());
         assertEquals(1, sent.deliveries().size());
         assertEquals(bench.locatorB, sent.deliveries().getFirst().locator());
@@ -394,18 +394,18 @@ class StationRunnerTest {
         List<String> delivered = names(inboxB);
         assertEquals(1, delivered.size());
         byte[] first = Files.readAllBytes(inboxB.resolve(delivered.getFirst()));
-        // The delivery is lost before node B reads it.
+        // The delivery is lost before station B reads it.
         Files.delete(inboxB.resolve(delivered.getFirst()));
 
         for (Duration wait : List.of(Duration.ZERO, Duration.ofMinutes(1), Duration.ofSeconds(299))) {
-            PassReport early = nodes.runnerA().runOnce(T0.plus(wait));
+            PassReport early = stations.runnerA().runOnce(T0.plus(wait));
             assertEquals(List.of(), early.resends());
             assertEquals(List.of(), early.deliveries());
             assertTrue(early.quiet());
             assertEquals(List.of(), names(inboxB), "nothing is sent again before five minutes");
         }
 
-        PassReport resent = nodes.runnerA().runOnce(T0.plus(Duration.ofMinutes(5)));
+        PassReport resent = stations.runnerA().runOnce(T0.plus(Duration.ofMinutes(5)));
         assertEquals(List.of(), resent.failures());
         assertEquals(1, resent.resends().size());
         assertEquals(2, resent.resends().getFirst().attempt());
@@ -414,35 +414,35 @@ class StationRunnerTest {
         assertFalse(resent.quiet());
         assertEquals(delivered, names(inboxB));
         assertArrayEquals(first, Files.readAllBytes(inboxB.resolve(delivered.getFirst())));
-        assertEquals(2, nodeA.commits(KOURIER).orElseThrow().size(), "a resend writes no commit");
+        assertEquals(2, stationA.commits(KOURIER).orElseThrow().size(), "a resend writes no commit");
 
-        List<PassReport> reports = alternate(nodes, T0.plus(Duration.ofMinutes(5)).plusSeconds(10), 12);
+        List<PassReport> reports = alternate(stations, T0.plus(Duration.ofMinutes(5)).plusSeconds(10), 12);
         for (PassReport report : reports) {
             assertEquals(List.of(), report.failures());
             assertEquals(List.of(), report.resends());
         }
-        assertBothNodesAgree(nodes);
+        assertBothStationsAgree(stations);
     }
 
     /**
-     * A runner started again on a node sends once more, in its first pass, each kourier that
-     * waits for an answer from another node, because the failsafe's memory did not survive.
+     * A runner started again on a station sends once more, in its first pass, each kourier that
+     * waits for an answer from another station, because the failsafe's memory did not survive.
      */
     @Test
     void aRestartedRunnerDeliversAgainWhatWaitsForAnAnswer() throws Exception {
         bench = new TriageBench(folder, true, HOP_BUDGET);
-        FileKourierNode nodeA = FileKourierNode.open(bench.folderA, bench.registry);
-        FileKourierNode nodeB = FileKourierNode.open(bench.folderB, bench.registry);
+        FileKourierStation stationA = FileKourierStation.open(bench.folderA, bench.registry);
+        FileKourierStation stationB = FileKourierStation.open(bench.folderB, bench.registry);
         Path inboxB = FileKourierTransport.folder(bench.locatorB);
 
-        PassReport sent = runnerA(nodeA).runOnce(T0);
+        PassReport sent = runnerA(stationA).runOnce(T0);
         assertEquals(1, sent.deliveries().size());
         List<String> delivered = names(inboxB);
         byte[] first = Files.readAllBytes(inboxB.resolve(delivered.getFirst()));
-        // The delivery is lost, and node A's runner stops before the failsafe resends it.
+        // The delivery is lost, and station A's runner stops before the failsafe resends it.
         Files.delete(inboxB.resolve(delivered.getFirst()));
 
-        FileKourierNode reopened = FileKourierNode.open(bench.folderA, bench.registry);
+        FileKourierStation reopened = FileKourierStation.open(bench.folderA, bench.registry);
         StationRunner restarted = runnerA(reopened);
         PassReport recovered = restarted.runOnce(T0.plusSeconds(30));
         assertEquals(List.of(), recovered.failures());
@@ -457,23 +457,23 @@ class StationRunnerTest {
         assertEquals(List.of(), next.deliveries(), "only the first pass delivers again");
         assertEquals(List.of(), next.resends());
 
-        TwoNodes nodes = new TwoNodes(reopened, restarted, nodeB, runnerB(nodeB));
-        for (PassReport report : alternate(nodes, T0.plusSeconds(50), 12)) {
+        TwoStations stations = new TwoStations(reopened, restarted, stationB, runnerB(stationB));
+        for (PassReport report : alternate(stations, T0.plusSeconds(50), 12)) {
             assertEquals(List.of(), report.failures());
         }
-        assertBothNodesAgree(nodes);
+        assertBothStationsAgree(stations);
     }
 
     /**
-     * A first delivery that the transport cannot make, because node B's delivery folder does not
+     * A first delivery that the transport cannot make, because station B's delivery folder does not
      * exist yet, is reported and sent again on the failsafe's schedule: not before five minutes,
      * and at five minutes as attempt 2.
      */
     @Test
     void aDeliveryTheTransportCannotMakeIsReportedAndSentAgainOnTheSchedule() throws Exception {
         bench = new TriageBench(folder, true, HOP_BUDGET);
-        FileKourierNode nodeA = FileKourierNode.open(bench.folderA, bench.registry);
-        StationRunner runnerA = runnerA(nodeA);
+        FileKourierStation stationA = FileKourierStation.open(bench.folderA, bench.registry);
+        StationRunner runnerA = runnerA(stationA);
         assertFalse(Files.exists(bench.folderB));
 
         RunReport failed = runnerA.runUntilQuiet(T0, 10);
@@ -486,8 +486,8 @@ class StationRunnerTest {
         assertTrue(failure.message().startsWith(bench.locatorB), failure.message());
         assertEquals(List.of(), failed.passes().getFirst().deliveries());
 
-        FileKourierNode nodeB = FileKourierNode.open(bench.folderB, bench.registry);
-        TwoNodes nodes = new TwoNodes(nodeA, runnerA, nodeB, runnerB(nodeB));
+        FileKourierStation stationB = FileKourierStation.open(bench.folderB, bench.registry);
+        TwoStations stations = new TwoStations(stationA, runnerA, stationB, runnerB(stationB));
         PassReport early = runnerA.runOnce(T0.plus(Duration.ofMinutes(5)).minusSeconds(1));
         assertEquals(List.of(), early.failures());
         assertEquals(List.of(), early.deliveries());
@@ -501,47 +501,47 @@ class StationRunnerTest {
         assertEquals(2, retried.resends().getFirst().attempt());
         assertEquals(1, names(FileKourierTransport.folder(bench.locatorB)).size());
 
-        List<PassReport> reports = alternate(nodes, T0.plus(Duration.ofMinutes(5)).plusSeconds(10), 12);
+        List<PassReport> reports = alternate(stations, T0.plus(Duration.ofMinutes(5)).plusSeconds(10), 12);
         for (PassReport report : reports) {
             assertEquals(List.of(), report.failures());
             assertEquals(List.of(), report.resends());
         }
-        assertBothNodesAgree(nodes);
+        assertBothStationsAgree(stations);
     }
 
-    /** A station that always throws. */
-    private static final class ThrowingStation implements Station {
-        private static final UUID ID = Ids.t5(Ids.STARTER_SET, "Station runner test station that always fails");
+    /** A service that always throws. */
+    private static final class ThrowingService implements Service {
+        private static final UUID ID = Ids.t5(Ids.STARTER_SET, "Service runner test service that always fails");
         private int shown;
 
         @Override
-        public UUID station() {
+        public UUID service() {
             return ID;
         }
 
         @Override
         public Optional<Commit> contribute(List<Commit> commits) {
             shown++;
-            throw new IllegalStateException("This station always fails.");
+            throw new IllegalStateException("This service always fails.");
         }
     }
 
-    /** A station that throws is reported, and the other stations still contribute. */
+    /** A service that throws is reported, and the other services still contribute. */
     @Test
-    void aStationThatThrowsIsReportedAndTheOthersStillContribute() throws Exception {
+    void aServiceThatThrowsIsReportedAndTheOthersStillContribute() throws Exception {
         bench = new TriageBench(folder, false, HOP_BUDGET);
-        FileKourierNode node = FileKourierNode.open(bench.folderA, bench.registry);
-        ThrowingStation throwing = new ThrowingStation();
-        StationRunner runner = StationRunner.on(node, bench.registry)
-                .launcher(MAIL_ADAPTER, bench.launcher(node))
+        FileKourierStation station = FileKourierStation.open(bench.folderA, bench.registry);
+        ThrowingService throwing = new ThrowingService();
+        StationRunner runner = StationRunner.on(station, bench.registry)
+                .launcher(MAIL_ADAPTER, bench.launcher(station))
                 .launcher(MAIL_ADAPTER, now -> {
                     throw new IOException("This launcher always fails.");
                 })
-                .station(Phase.CONTRIBUTE, throwing)
-                .station(Phase.CONTRIBUTE, bench.scoring)
-                .station(Phase.CONTRIBUTE, bench.language)
-                .station(Phase.CLOSE, bench.kernel)
-                .station(Phase.EFFECT, bench.effector)
+                .service(Phase.CONTRIBUTE, throwing)
+                .service(Phase.CONTRIBUTE, bench.scoring)
+                .service(Phase.CONTRIBUTE, bench.language)
+                .service(Phase.CLOSE, bench.kernel)
+                .service(Phase.EFFECT, bench.effector)
                 .transport(bench.transport)
                 .build();
 
@@ -549,45 +549,45 @@ class StationRunnerTest {
         assertEquals(List.of(
                         new PassReport.Failure(Stage.LAUNCH, Optional.of(MAIL_ADAPTER), Optional.empty(),
                                 "This launcher always fails."),
-                        new PassReport.Failure(Stage.STATION, Optional.of(ThrowingStation.ID), Optional.of(KOURIER),
-                                "This station always fails.")),
+                        new PassReport.Failure(Stage.SERVICE, Optional.of(ThrowingService.ID), Optional.of(KOURIER),
+                                "This service always fails.")),
                 pass.failures());
         assertEquals(List.of(SCORING, LANGUAGE),
-                pass.contributions().stream().map(PassReport.Contribution::station).toList());
-        assertEquals(3, node.commits(KOURIER).orElseThrow().size());
+                pass.contributions().stream().map(PassReport.Contribution::service).toList());
+        assertEquals(3, station.commits(KOURIER).orElseThrow().size());
 
         RunReport rest = runner.runUntilQuiet(T0, 10);
         assertTrue(rest.quiet());
-        assertNotNull(TriageBench.roundClose(node.commits(KOURIER).orElseThrow(), 1),
-                "the round still closes over the other stations' bundles");
-        assertEquals(1 + rest.passes().size(), throwing.shown, "the station is shown the kourier in every pass");
+        assertNotNull(TriageBench.roundClose(station.commits(KOURIER).orElseThrow(), 1),
+                "the round still closes over the other services' bundles");
+        assertEquals(1 + rest.passes().size(), throwing.shown, "the service is shown the kourier in every pass");
         for (PassReport.Failure failure : rest.failures()) {
-            assertTrue(failure.stage() == Stage.STATION || failure.stage() == Stage.LAUNCH);
+            assertTrue(failure.stage() == Stage.SERVICE || failure.stage() == Stage.LAUNCH);
         }
     }
 
-    /** A commit the node refuses is reported, not thrown, and the node keeps what it had. */
+    /** A commit the station refuses is reported, not thrown, and the station keeps what it had. */
     @Test
-    void aCommitTheNodeRefusesIsReported() throws Exception {
+    void aCommitTheStationRefusesIsReported() throws Exception {
         bench = new TriageBench(folder, false, HOP_BUDGET);
-        FileKourierNode node = FileKourierNode.open(bench.folderA, bench.registry);
-        // A real scoring station whose key the node's registry does not trust.
+        FileKourierStation station = FileKourierStation.open(bench.folderA, bench.registry);
+        // A real scoring service whose key the station's registry does not trust.
         FileKeyVault other = new FileKeyVault(folder.resolve("other-vault"));
         other.enroll(SCORING);
-        Station untrusted = ScoringStation.of(other, SCORING, ScoringHistory.empty());
-        StationRunner runner = StationRunner.on(node, bench.registry)
-                .launcher(MAIL_ADAPTER, bench.launcher(node))
-                .station(Phase.CONTRIBUTE, untrusted)
-                .station(Phase.CONTRIBUTE, bench.language)
+        Service untrusted = ScoringService.of(other, SCORING, ScoringHistory.empty());
+        StationRunner runner = StationRunner.on(station, bench.registry)
+                .launcher(MAIL_ADAPTER, bench.launcher(station))
+                .service(Phase.CONTRIBUTE, untrusted)
+                .service(Phase.CONTRIBUTE, bench.language)
                 .build();
 
         PassReport pass = runner.runOnce(T0);
         assertEquals(1, pass.failures().size());
         assertEquals(Stage.ACCEPT, pass.failures().getFirst().stage());
-        assertEquals(Optional.of(SCORING), pass.failures().getFirst().station());
+        assertEquals(Optional.of(SCORING), pass.failures().getFirst().service());
         assertEquals(Optional.of(KOURIER), pass.failures().getFirst().kourier());
-        assertEquals(List.of(LANGUAGE), pass.contributions().stream().map(PassReport.Contribution::station).toList());
-        List<Commit> commits = node.commits(KOURIER).orElseThrow();
+        assertEquals(List.of(LANGUAGE), pass.contributions().stream().map(PassReport.Contribution::service).toList());
+        List<Commit> commits = station.commits(KOURIER).orElseThrow();
         assertEquals(2, commits.size());
         assertEquals(List.of(), TriageBench.by(commits, SCORING));
     }
@@ -599,14 +599,14 @@ class StationRunnerTest {
     @Test
     void theCuratorsRetractionClosesTheThreadAndNoMailIsChanged() throws Exception {
         bench = new TriageBench(folder, false, HOP_BUDGET);
-        FileKourierNode node = FileKourierNode.open(bench.folderA, bench.registry);
-        StationRunner runner = bench.allOn(node).build();
+        FileKourierStation station = FileKourierStation.open(bench.folderA, bench.registry);
+        StationRunner runner = bench.allOn(station).build();
         List<LocalMailServer.Held> inboxAtStart = bench.mail.held("INBOX");
         assertTrue(runner.runUntilQuiet(T0, 10).quiet());
-        List<Commit> surfaced = node.commits(KOURIER).orElseThrow();
+        List<Commit> surfaced = station.commits(KOURIER).orElseThrow();
 
         Commit retracted = bench.retraction(surfaced);
-        assertEquals(2, retracted.records().size(), "one retraction for each station's assertion");
+        assertEquals(2, retracted.records().size(), "one retraction for each service's assertion");
         bench.deliver(bench.locatorA, KourierFile.merge(surfaced, List.of(retracted)));
         RunReport run = runner.runUntilQuiet(T0.plus(Duration.ofHours(3)), 10);
 
@@ -617,7 +617,7 @@ class StationRunnerTest {
             written.addAll(pass.contributions());
         }
         assertEquals(List.of(Phase.CLOSE), written.stream().map(PassReport.Contribution::phase).toList());
-        List<Commit> ended = node.commits(KOURIER).orElseThrow();
+        List<Commit> ended = station.commits(KOURIER).orElseThrow();
         assertEquals(surfaced.size() + 2, ended.size());
         KourierFile.verify(ended, bench.registry);
         assertEquals(1, KourierFile.heads(ended).size());
@@ -635,7 +635,7 @@ class StationRunnerTest {
         assertEquals(List.of(), view.outstandingRequests());
         assertEquals(List.of(), view.latest(KourierPattern.EFFECT_RECORD));
         assertEquals(List.of(), TriageBench.by(ended, EFFECTOR));
-        assertFalse(node.isSetAside(KOURIER));
+        assertFalse(station.isSetAside(KOURIER));
         assertEquals(inboxAtStart, bench.mail.held("INBOX"), "no flag is set");
         assertEquals(List.of(), bench.mail.held("Drafts"));
         assertEquals(1, bench.api.requests().size(), "the model is not asked again");
@@ -643,25 +643,25 @@ class StationRunnerTest {
         RunReport later = runner.runUntilQuiet(T0.plus(Duration.ofDays(1)), 10);
         assertTrue(later.quiet());
         assertEquals(1, later.passes().size());
-        assertEquals(ended, node.commits(KOURIER).orElseThrow());
+        assertEquals(ended, station.commits(KOURIER).orElseThrow());
         assertEquals(inboxAtStart, bench.mail.held("INBOX"));
     }
 
-    /** With a hop budget too small to finish, the runner goes quiet and the node sets the kourier aside. */
+    /** With a hop budget too small to finish, the runner goes quiet and the station sets the kourier aside. */
     @Test
     void aSpentHopBudgetLeavesTheRunnerQuietAndTheKourierSetAside() throws Exception {
         bench = new TriageBench(folder, false, 2L);
-        FileKourierNode node = FileKourierNode.open(bench.folderA, bench.registry);
-        StationRunner runner = bench.allOn(node).build();
+        FileKourierStation station = FileKourierStation.open(bench.folderA, bench.registry);
+        StationRunner runner = bench.allOn(station).build();
         List<LocalMailServer.Held> inboxAtStart = bench.mail.held("INBOX");
 
         RunReport run = runner.runUntilQuiet(T0, 10);
         assertTrue(run.quiet());
         assertEquals(List.of(), run.failures());
-        assertTrue(node.isSetAside(KOURIER));
-        assertEquals(List.of(KOURIER), node.setAside());
-        List<Commit> commits = node.commits(KOURIER).orElseThrow();
-        assertEquals(3, commits.size(), "no station writes a commit past the budget");
+        assertTrue(station.isSetAside(KOURIER));
+        assertEquals(List.of(KOURIER), station.setAside());
+        List<Commit> commits = station.commits(KOURIER).orElseThrow();
+        assertEquals(3, commits.size(), "no service writes a commit past the budget");
         assertEquals(List.of(), TriageBench.by(commits, KERNEL), "the kernel closes no round past the budget");
         assertEquals(List.of(), TriageBench.by(commits, EFFECTOR));
         assertEquals(inboxAtStart, bench.mail.held("INBOX"));
@@ -670,30 +670,30 @@ class StationRunnerTest {
         RunReport later = runner.runUntilQuiet(T0.plus(Duration.ofDays(1)), 10);
         assertTrue(later.quiet());
         assertEquals(1, later.passes().size());
-        assertEquals(commits, node.commits(KOURIER).orElseThrow());
+        assertEquals(commits, station.commits(KOURIER).orElseThrow());
     }
 
     /** A run stops at the most passes it is allowed and says that it was not quiet. */
     @Test
     void aRunStopsAtItsPassLimit() throws Exception {
         bench = new TriageBench(folder, false, HOP_BUDGET);
-        FileKourierNode node = FileKourierNode.open(bench.folderA, bench.registry);
-        StationRunner runner = bench.allOn(node).build();
+        FileKourierStation station = FileKourierStation.open(bench.folderA, bench.registry);
+        StationRunner runner = bench.allOn(station).build();
 
         RunReport run = runner.runUntilQuiet(T0, 2);
         assertFalse(run.quiet());
         assertEquals(2, run.passes().size());
-        assertNull(TriageBench.roundClose(node.commits(KOURIER).orElseThrow(), 1));
+        assertNull(TriageBench.roundClose(station.commits(KOURIER).orElseThrow(), 1));
         assertTrue(runner.runUntilQuiet(T0, 10).quiet());
-        assertNotNull(TriageBench.roundClose(node.commits(KOURIER).orElseThrow(), 1));
+        assertNotNull(TriageBench.roundClose(station.commits(KOURIER).orElseThrow(), 1));
     }
 
     /** The optional loop makes passes on its own thread until it is closed. */
     @Test
     void theLoopMakesPassesUntilItIsClosed() throws Exception {
         bench = new TriageBench(folder, false, HOP_BUDGET);
-        FileKourierNode node = FileKourierNode.open(bench.folderA, bench.registry);
-        StationRunner runner = bench.allOn(node).build();
+        FileKourierStation station = FileKourierStation.open(bench.folderA, bench.registry);
+        StationRunner runner = bench.allOn(station).build();
         List<PassReport> reports = new CopyOnWriteArrayList<>();
         CountDownLatch surfaced = new CountDownLatch(1);
         int passes;
@@ -711,7 +711,7 @@ class StationRunnerTest {
             assertEquals(Optional.empty(), loop.lastError());
         }
         assertTrue(passes >= 4, "three busy passes and a quiet one");
-        assertNotNull(TriageBench.roundClose(node.commits(KOURIER).orElseThrow(), 1));
+        assertNotNull(TriageBench.roundClose(station.commits(KOURIER).orElseThrow(), 1));
         assertEquals(passes, reports.size(), "no pass begins after the loop is closed");
         for (int i = 1; i < passes; i++) {
             assertFalse(reports.get(i).now().isBefore(reports.get(i - 1).now()));

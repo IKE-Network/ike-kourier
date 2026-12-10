@@ -1,6 +1,6 @@
 package network.ike.kourier.endtoend;
 
-import network.ike.kourier.station.language.ClaudeDispositionModel;
+import network.ike.kourier.service.language.ClaudeDispositionModel;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -24,7 +24,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 /**
  * A real HTTP/1.1 server on 127.0.0.1 that answers as the Claude Messages API does and records
  * the requests it received, so the end-to-end test reaches no outside host. It is a copy of what
- * the test needs from the language station's own test server, which is package-private there.
+ * the test needs from the language service's own test server, which is package-private there.
  * It answers one request for each connection and closes it.
  */
 final class LocalMessagesApi implements AutoCloseable {

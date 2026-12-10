@@ -48,7 +48,7 @@ class ResendFailsafeTest {
     }
 
     @Test
-    void theScheduleStopsWhenAnotherStationAnswersTheHead() {
+    void theScheduleStopsWhenAnotherServiceAnswersTheHead() {
         ResendFailsafe failsafe = new ResendFailsafe();
         failsafe.sent(kourier, launch.id(), LOCATOR, START);
         assertEquals(1, failsafe.due(START.plus(Duration.ofMinutes(5))).size());
@@ -77,8 +77,8 @@ class ResendFailsafeTest {
     }
 
     @Test
-    void aLaterCommitByTheSameStationIsNoAnswer() {
-        UUID kernel = GoldenKouriers.station("Golden kernel");
+    void aLaterCommitByTheSameServiceIsNoAnswer() {
+        UUID kernel = GoldenKouriers.service("Golden kernel");
         Commit again = new CommitBuilder(kourier, kernel, KourierTerm.KOURIER_MODULE.id(), roundOne.time() + 1,
                 List.of(roundOne)).seal(GoldenKouriers.key("Golden kernel"));
         List<Commit> commits = new ArrayList<>(settled.subList(0, 4));

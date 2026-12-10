@@ -1,34 +1,34 @@
 package network.ike.kourier.api;
 
-import network.ike.kourier.StationKey;
+import network.ike.kourier.ServiceKey;
 
 import java.util.UUID;
 
 /**
- * Where a node keeps the private keys of the stations that run on it. Workstream: station keys.
+ * Where a station keeps the private keys of the services that run on it. Workstream: service keys.
  *
- * <p>A private key never leaves the node that generated it and is never written into a synced
+ * <p>A private key never leaves the station that generated it and is never written into a synced
  * folder, a kourier or a registry file.
  */
 public interface KeyVault {
 
     /**
-     * The current keys of a station that runs on this node: the key it signs with and the key
+     * The current keys of a service that runs on this station: the key it signs with and the key
      * it opens content grants with.
      *
-     * @param station the station concept's UUID
+     * @param service the service concept's UUID
      * @return the keys, with their private halves
-     * @throws network.ike.kourier.KourierException if the station has no key on this node
+     * @throws network.ike.kourier.KourierException if the service has no key on this station
      */
-    StationKey stationKey(UUID station);
+    ServiceKey serviceKey(UUID service);
 
     /**
-     * Replaces a station's keys with new ones. The caller publishes the new Station key
-     * semantic, whose Prior station keys field names the old one, in a commit signed with the
+     * Replaces a service's keys with new ones. The caller publishes the new Service key
+     * semantic, whose Prior service keys field names the old one, in a commit signed with the
      * old key.
      *
-     * @param station the station concept's UUID
+     * @param service the service concept's UUID
      * @return the new keys, with their private halves
      */
-    StationKey rotate(UUID station);
+    ServiceKey rotate(UUID service);
 }

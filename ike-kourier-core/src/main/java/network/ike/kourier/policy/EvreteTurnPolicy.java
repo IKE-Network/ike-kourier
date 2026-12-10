@@ -27,8 +27,8 @@ public final class EvreteTurnPolicy implements TurnPolicy, AutoCloseable {
     /**
      * Creates the policy with its own Evrete service.
      *
-     * @param curators the curator stations of the deployment, by concept UUID: the stations whose
-     *                 Station kind in the registry is Curator station
+     * @param curators the curator services of the deployment, by concept UUID: the services whose
+     *                 Service kind in the registry is Curator service
      */
     public EvreteTurnPolicy(Set<UUID> curators) {
         this.curators = Set.copyOf(curators);

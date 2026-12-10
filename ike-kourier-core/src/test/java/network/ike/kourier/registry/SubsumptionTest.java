@@ -12,11 +12,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Subsumption by equality and over a parent table. */
 class SubsumptionTest {
 
-    private static final UUID LEAF = GoldenStations.invented("leaf");
-    private static final UUID MIDDLE = GoldenStations.invented("middle");
-    private static final UUID ROOT = GoldenStations.invented("root");
-    private static final UUID SECOND_ROOT = GoldenStations.invented("second root");
-    private static final UUID STRANGER = GoldenStations.invented("stranger");
+    private static final UUID LEAF = GoldenServices.invented("leaf");
+    private static final UUID MIDDLE = GoldenServices.invented("middle");
+    private static final UUID ROOT = GoldenServices.invented("root");
+    private static final UUID SECOND_ROOT = GoldenServices.invented("second root");
+    private static final UUID STRANGER = GoldenServices.invented("stranger");
 
     @Test
     void equalityKnowsOnlyTheSameConcept() {

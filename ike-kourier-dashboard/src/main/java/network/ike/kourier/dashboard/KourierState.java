@@ -3,11 +3,11 @@ package network.ike.kourier.dashboard;
 import java.util.Optional;
 
 /**
- * The states of a kourier that a node names, each with the words a person reads.
+ * The states of a kourier that a station names, each with the words a person reads.
  */
 public enum KourierState {
 
-    /** Stations are still passing the kourier between them. */
+    /** Services are still passing the kourier between them. */
     IN_DIALOG("In dialog"),
     /** The kourier waits for the curator's answer. */
     WAITING_FOR_CURATOR("Waiting for the curator"),
@@ -34,9 +34,9 @@ public enum KourierState {
     }
 
     /**
-     * The state a node's text names.
+     * The state a station's text names.
      *
-     * @param text the state as the node wrote it, such as {@code WAITING_FOR_CURATOR}
+     * @param text the state as the station wrote it, such as {@code WAITING_FOR_CURATOR}
      * @return the state, empty for a text this dashboard does not know
      */
     public static Optional<KourierState> of(String text) {
@@ -49,9 +49,9 @@ public enum KourierState {
     }
 
     /**
-     * A node's state text in words: the known state's words, and an unknown one as its own text.
+     * A station's state text in words: the known state's words, and an unknown one as its own text.
      *
-     * @param text the state as the node wrote it; may be null
+     * @param text the state as the station wrote it; may be null
      * @return the words, empty for null
      */
     public static String wordsFor(String text) {

@@ -21,9 +21,9 @@ Its tests verify every statement in sections 2 to 6 that a test can verify.
 When this text and the code disagree, that is a defect in one of them, and the tests say which behavior is the current one.
 
 One word needs settling first.
-The Kourier topics call the travelling artifact a kourier and the participants stations.
-The Tabula topics call the stations "Kouriers" in several places, for example "Six Kouriers Around the Tabula" in `tab-engine-stations`.
-This contract uses the Kourier topics' meaning throughout: a *kourier* travels, a *station* reads it and writes on it.
+The Kourier topics call the travelling artifact a kourier and the participants services.
+The Tabula topics call the services "Kouriers" in several places, for example "Six Kouriers Around the Tabula" in `tab-engine-services`.
+This contract uses the Kourier topics' meaning throughout: a *kourier* travels, a *service* reads it and writes on it.
 
 == What exists and is reused
 
@@ -56,10 +56,10 @@ This contract uses the Kourier topics' meaning throughout: a *kourier* travels, 
 | The inbox and the chain viewer are tool areas, as `AnfArea` is.
 
 | `SharedFolderSync` and the folder-of-change-sets pattern
-| The model for the file node: a folder of files that are written once and never changed.
+| The model for the file station: a folder of files that are written once and never changed.
 |===
 
-Nothing in the Komet workspace implements a kourier, a station, a hash chain or a signature over content.
+Nothing in the Komet workspace implements a kourier, a service, a hash chain or a signature over content.
 The `signing-keys` sibling verifies git commit signatures with `ssh-keygen` and writes nothing of a signature to the store, so it is not reused here.
 There is no Postgres provider and no mail code.
 
@@ -74,15 +74,15 @@ No concept is created for a kourier, so every kourier of a kind is found from th
 Everything else about the kourier is a `SemanticChronology` whose referenced component is the envelope or another semantic of the kourier.
 
 That is the property graph the anatomy topic asks for.
-A semantic is a node.
+A semantic is a station.
 Its pattern gives each field a meaning concept, so the fields are properties keyed by concept.
-Its referenced component is an edge to the node it is about.
+Its referenced component is an edge to the station it is about.
 An ANF statement is a `DiTree` field, whose vertices have properties keyed by concept.
 No kourier-only construct is needed, which is what `kourier-anatomy` says: "None of them is a special kourier-only construct."
 
 The patterns and concepts themselves are not in the kourier.
 A v0 commit writes semantics only.
-A kourier names them by PublicId and a node resolves them in its knowledge base.
+A kourier names them by PublicId and a station resolves them in its knowledge base.
 
 === A commit is one STAMP and the versions written with it
 
@@ -90,13 +90,13 @@ A *commit* is one `StampChronology`, then one chronology message for each compon
 Each chronology message has exactly one version, and that version names the commit's STAMP.
 A commit writes one version of a component at most.
 
-A commit is one station's bundle.
-The station is the STAMP author.
+A commit is one service's bundle.
+The service is the STAMP author.
 The bundle is atomic because a commit is whole or absent: a reader that does not find the seal has no commit.
 
-The STAMP's UUID follows from its five values by the existing formula, so the same commit has the same identity on every node.
+The STAMP's UUID follows from its five values by the existing formula, so the same commit has the same identity on every station.
 All v0 commits are active, on the development path, in the proposed `Kourier module`.
-Two commits by one station on one kourier at the same millisecond would be the same STAMP, so a station writes one commit per millisecond per kourier at most.
+Two commits by one service on one kourier at the same millisecond would be the same STAMP, so a service writes one commit per millisecond per kourier at most.
 
 === The kourier file
 
@@ -135,7 +135,7 @@ These are the limits, and how v0 lives with each.
 | The seal is a semantic of the proposed Commit seal pattern.
 
 | A time is epoch milliseconds.
-| One commit per station per kourier per millisecond.
+| One commit per service per kourier per millisecond.
 
 | The format 3 component table has no meaning outside a change set zip.
 | Kourier files use word-form PublicIds only.
@@ -169,7 +169,7 @@ Its UUID is derived from the kourier's UUID and the text `commit-seal|` followed
 | 4 | Content hash | The hash of what the commit wrote.
 | 5 | Commit hash | The hash the next commit links to.
 | 6 | Signature algorithm | A concept. Ed25519 in v0.
-| 7 | Signing key | The Station key semantic the signature is checked with.
+| 7 | Signing key | The Service key semantic the signature is checked with.
 | 8 | Signature | 64 bytes.
 |===
 
@@ -211,7 +211,7 @@ commit hash  = SHA-256( "IKE-KOURIER-COMMIT-V0" 00
                         for each prior commit: its STAMP UUID, its commit hash
                         content hash )
 
-signature    = Ed25519( author station's private key,
+signature    = Ed25519( author service's private key,
                         "IKE-KOURIER-SIGNATURE-V0" 00  commit hash )
 ----
 
@@ -223,8 +223,8 @@ It also covers the kourier's UUID, so a commit cannot be moved to another kourie
 
 === The chain forks inside a round and the round close joins it
 
-The Tabula has stations compute "against the same snapshot, blind to the others".
-Two stations that read the same head and each write a bundle produce two commits with the same prior commit.
+The Tabula has services compute "against the same snapshot, blind to the others".
+Two services that read the same head and each write a bundle produce two commits with the same prior commit.
 So during a round the kourier has more than one head.
 
 The kernel's *Round close* commit names every bundle of the round as a prior commit, and so joins them.
@@ -237,13 +237,13 @@ The launch commit and the kernel's own commits count as they stand.
 
 === Keys
 
-A station has two keys: an Ed25519 key that signs its commits and an X25519 key that content keys are granted to.
-Both public keys are published in one semantic of the proposed *Station key pattern* on the station concept.
-A node trusts the keys in its registry file and no others.
-The owner places that file on each node, the way an allowed-signers file is kept.
-A signature by a key the node does not trust, or by a key that belongs to a station other than the STAMP author, is refused.
+A service has two keys: an Ed25519 key that signs its commits and an X25519 key that content keys are granted to.
+Both public keys are published in one semantic of the proposed *Service key pattern* on the service concept.
+A station trusts the keys in its registry file and no others.
+The owner places that file on each station, the way an allowed-signers file is kept.
+A signature by a key the station does not trust, or by a key that belongs to a service other than the STAMP author, is refused.
 
-A private key stays on the node that generated it.
+A private key stays on the station that generated it.
 It is never written to a kourier, a registry file or a synced folder.
 
 === Content is encrypted at rest
@@ -252,57 +252,57 @@ The whole mail message is encrypted before it is written to the kourier, so a ko
 
 . The mail adapter makes a random 32 byte *content key* for the kourier.
 . The Message content field holds a 12 byte nonce, then the message encrypted with AES-256-GCM under the content key. The kourier's UUID is the associated data, so the bytes open on no other kourier.
-. For each station that may read the message, the launch commit writes a semantic of the proposed *Content grant pattern* on the Mail message semantic. A grant holds the station key it is made to, a one-time X25519 public key, and the content key wrapped for that station.
-. The wrapping key is HKDF with SHA-256 over the X25519 shared secret. The salt is the one-time public key followed by the station's encryption public key. The info is `"IKE-KOURIER-GRANT-V0\0"`, the kourier's UUID, the station's UUID and the byte 1. The content key is wrapped with AES-256-GCM under that key and a zero nonce, which is safe because each wrapping key is used once.
-. A station that can open the content may grant another station in a later commit. `MailKourier.grant` writes it.
-. The Grounds text field of a Recommendation is encrypted under the same content key. Its nonce is the first 12 bytes of HMAC-SHA256 under the content key over `"IKE-KOURIER-FIELD-V0\0"`, the semantic's UUID and the text, so a station that repeats a commit repeats its bytes and a replay compares equal. The kourier's and the semantic's UUIDs are the associated data. Empty grounds are written as no bytes.
+. For each service that may read the message, the launch commit writes a semantic of the proposed *Content grant pattern* on the Mail message semantic. A grant holds the service key it is made to, a one-time X25519 public key, and the content key wrapped for that service.
+. The wrapping key is HKDF with SHA-256 over the X25519 shared secret. The salt is the one-time public key followed by the service's encryption public key. The info is `"IKE-KOURIER-GRANT-V0\0"`, the kourier's UUID, the service's UUID and the byte 1. The content key is wrapped with AES-256-GCM under that key and a zero nonce, which is safe because each wrapping key is used once.
+. A service that can open the content may grant another service in a later commit. `MailKourier.grant` writes it.
+. The Grounds text field of a Recommendation is encrypted under the same content key. Its nonce is the first 12 bytes of HMAC-SHA256 under the content key over `"IKE-KOURIER-FIELD-V0\0"`, the semantic's UUID and the text, so a service that repeats a commit repeats its bytes and a replay compares equal. The kourier's and the semantic's UUIDs are the associated data. Empty grounds are written as no bytes.
 
-The readers of a kourier are named by the registry: the launch grants every station that handles the kourier's topic and whose Station capability has Reads content true. `CapabilityRegistry.readersFor` returns their keys.
+The readers of a kourier are named by the registry: the launch grants every service that handles the kourier's topic and whose Service capability has Reads content true. `CapabilityRegistry.readersFor` returns their keys.
 
-The hashes and the signature are over the encrypted bytes, so a node verifies a kourier without being able to read it.
+The hashes and the signature are over the encrypted bytes, so a station verifies a kourier without being able to read it.
 The Message digest field is the SHA-256 of the message before encryption, so a reader checks what it opened.
 
 What this does not cover:
 
-* *The header fields are in the clear.* The subject line, sender, recipients and the other header fields are separate fields that stations route and score on.
-* *A station with no grant writes no grounds text.* It cannot encrypt under a key it does not hold. The golden scoring station gives its reason as a score and a ground class only.
-* *Everything else a station writes is in the clear*: the move, the value, the ground class, the scores, the routing and the disposition.
-* *A grant cannot be withdrawn.* A station that was granted the content key can read that kourier for as long as it has its private key.
+* *The header fields are in the clear.* The subject line, sender, recipients and the other header fields are separate fields that services route and score on.
+* *A service with no grant writes no grounds text.* It cannot encrypt under a key it does not hold. The golden scoring service gives its reason as a score and a ground class only.
+* *Everything else a service writes is in the clear*: the move, the value, the ground class, the scores, the routing and the disposition.
+* *A grant cannot be withdrawn.* A service that was granted the content key can read that kourier for as long as it has its private key.
 
-=== What a node checks before it accepts
+=== What a station checks before it accepts
 
 . Every commit is on the same kourier.
 . Every STAMP UUID follows from its five values.
 . Every record has one version, with the commit's STAMP, and no component is written twice in a commit.
 . Every prior commit is present, is earlier, and has the commit hash the seal records for it.
 . There is one launch commit, and it writes the kourier's envelope.
-. The content hash and the commit hash are what the node computes.
+. The content hash and the commit hash are what the station computes.
 . The signing key is trusted, belongs to the author, and verifies the signature.
 
-A kourier that fails any check is refused whole and goes to the node's dead-letter area with the reason.
+A kourier that fails any check is refused whole and goes to the station's dead-letter area with the reason.
 
 == Delivery semantics
 
-These are the rules a transport and a node honor.
+These are the rules a transport and a station honor.
 They are numbered so a test can cite them.
 
 D1. *The unit of delivery is the whole kourier file*: every commit the sender has for that kourier. The launch commit holds the whole mail message, so a kourier is as large as its message plus a few kilobytes, and each delivery sends all of it. Delivering only the commits a receiver lacks is left for later.
 
-D2. *Delivery is at-least-once.* A sender may deliver the same file any number of times. A transport reports success when the file is at its final name, and never claims a station has read it.
+D2. *Delivery is at-least-once.* A sender may deliver the same file any number of times. A transport reports success when the file is at its final name, and never claims a service has read it.
 
-D3. *A receiver removes duplicates by PublicId.* The kourier's PublicId finds the kourier. Each commit's STAMP PublicId finds the commit. A node keeps the union of the commits it has accepted. Accepting a file with no new commit changes nothing and is reported as a duplicate.
+D3. *A receiver removes duplicates by PublicId.* The kourier's PublicId finds the kourier. Each commit's STAMP PublicId finds the commit. A station keeps the union of the commits it has accepted. Accepting a file with no new commit changes nothing and is reported as a duplicate.
 
-D4. *A node verifies before it accepts, and accepts whole.* It runs the checks of section 4 on the merged kourier, makes the result durable, and only then reports the delivery accepted. Either every new commit is kept or none is.
+D4. *A station verifies before it accepts, and accepts whole.* It runs the checks of section 4 on the merged kourier, makes the result durable, and only then reports the delivery accepted. Either every new commit is kept or none is.
 
 D5. *File and scp delivery write, then rename.* The sender writes the bytes to `.<final name>.part` in the destination folder, flushes them to disk, and renames the file to its final name. For scp, the copy goes to the temporary name and a second command on the receiving host renames it. A reader ignores every name that starts with a dot. The same content has the same final name, so a repeated delivery replaces a file with identical bytes.
 
-D6. *A node never changes or drops a commit.* A file node moves each delivered file to `accepted/` or `dead-letter/` after reading it, and keeps one file per kourier as its state, replaced by write then rename.
+D6. *A station never changes or drops a commit.* A file station moves each delivered file to `accepted/` or `dead-letter/` after reading it, and keeps one file per kourier as its state, replaced by write then rename.
 
-D7. *The failsafe resends the last signed head.* A station that delivered a kourier whose head is its own commit waits for a later commit by another station that descends from that head. If none arrives within the timeout, it delivers the same file again, byte for byte. It never writes a new commit to do so. The wait starts at five minutes and doubles with each attempt, up to one hour. It stops when the head is acknowledged or the kourier has no outstanding request.
+D7. *The failsafe resends the last signed head.* A service that delivered a kourier whose head is its own commit waits for a later commit by another service that descends from that head. If none arrives within the timeout, it delivers the same file again, byte for byte. It never writes a new commit to do so. The wait starts at five minutes and doubles with each attempt, up to one hour. It stops when the head is acknowledged or the kourier has no outstanding request.
 
 D8. *No order of arrival is assumed.* Two files for one kourier may arrive in either order, and the merge is the same.
 
-D9. *The hop budget is a count, not a rewrite.* A node sets a kourier aside for a person when the number of commits after the launch commit reaches the envelope's hop budget. No station decrements a field.
+D9. *The hop budget is a count, not a rewrite.* A station sets a kourier aside for a person when the number of commits after the launch commit reaches the envelope's hop budget. No service decrements a field.
 
 D10. *An effect on the outside world is recorded, never implied.* An effector writes an Effect record for each change it makes. A resend, a replay or a second delivery never repeats an effect, because the effector reads its own Effect records first.
 
@@ -326,9 +326,9 @@ The wording is a proposal: it is the architect's to settle before anything is ap
 | Round close | the kourier | round number, cast bundles, side-logged bundles, routing decision
 | Kourier disposition | the kourier | thread outcome, chosen disposition, settled recommendations
 | Effect record | the disposition | effect kind, action outcome, effect reference, outcome message
-| Station capability | the station | station kind, handled topic, admissible moves, match priority, delivery locator, reads content, coordinate signature
-| Station key | the station | signature algorithm, public key, key agreement algorithm, encryption public key, prior station keys
-| Content grant | the semantic with encrypted content | granted station key, key agreement algorithm, one-time public key, wrapped content key
+| Service capability | the service | service kind, handled topic, admissible moves, match priority, delivery locator, reads content, coordinate signature
+| Service key | the service | signature algorithm, public key, key agreement algorithm, encryption public key, prior service keys
+| Content grant | the semantic with encrypted content | granted service key, key agreement algorithm, one-time public key, wrapped content key
 | Commit seal | the kourier | see section 4
 | Mail message | the kourier | Message-ID, subject, sender, recipients, copied recipients, sent time, received time, List-Id, Authentication-Results, In-Reply-To, References, other headers, size, digest, content cipher, whole content encrypted
 | Mail store location | the mail message | account, store kind, folder, UIDVALIDITY, UID, immutable identifier
@@ -337,13 +337,13 @@ The wording is a proposal: it is the architect's to settle before anything is ap
 
 Points of design in the patterns:
 
-* *The moves are concepts under Dialog move*: assert, challenge, defend, retract, concede, refine, clarify. A move is a semantic of the Recommendation pattern, with the station as STAMP author, as `tab-recommendation-pattern` requires.
-* *The write-binding of a move is its STAMP.* The module and path of the commit say where the move writes. The read-binding is a field: the commits the station read.
-* *The idempotence key of a move* is the target, the move, the operation and the value. The semantic's UUID is derived from the station and that key, so a station that repeats a move writes the same semantic. Two stations that make the same move write two semantics, and the tally counts them as agreement.
-* *A person's ratification is a concede move* by the curator station, as `tab-dialog-kernel` says. The curator has a key and signs like any station.
+* *The moves are concepts under Dialog move*: assert, challenge, defend, retract, concede, refine, clarify. A move is a semantic of the Recommendation pattern, with the service as STAMP author, as `tab-recommendation-pattern` requires.
+* *The write-binding of a move is its STAMP.* The module and path of the commit say where the move writes. The read-binding is a field: the commits the service read.
+* *The idempotence key of a move* is the target, the move, the operation and the value. The semantic's UUID is derived from the service and that key, so a service that repeats a move writes the same semantic. Two services that make the same move write two semantics, and the tally counts them as agreement.
+* *A person's ratification is a concede move* by the curator service, as `tab-dialog-kernel` says. The curator has a key and signs like any service.
 * *The mail message is identified by its Message-ID.* The kourier's UUID is derived from it, so two scans of one mailbox launch one kourier. A message with no Message-ID is identified by its digest.
-* *The whole mail message travels in the kourier, encrypted.* The Message content field of the launch commit holds the message as the store returns it, headers, body and attachments, encrypted to the stations granted the content key. Every granted station and every replay with a granted key reads the same bytes without reaching the store. The digest is the SHA-256 of the message before encryption.
-* *A station's kind is a field of its capability.* A running station is a local concept declared in the node's registry file, and the Station kind field says which sort of station it is.
+* *The whole mail message travels in the kourier, encrypted.* The Message content field of the launch commit holds the message as the store returns it, headers, body and attachments, encrypted to the services granted the content key. Every granted service and every replay with a granted key reads the same bytes without reaching the store. The digest is the SHA-256 of the message before encryption.
+* *A service's kind is a field of its capability.* A running service is a local concept declared in the station's registry file, and the Service kind field says which sort of service it is.
 * *The store location is its own pattern* because it changes when a message is moved, and the message record does not.
 * *A header a message does not have is an empty string.* No field is guessed.
 
@@ -363,13 +363,13 @@ The folder `golden/` has one invented mail message triaged from launch to dispos
 | The launch commit by the mail adapter: the envelope, the mail message with its whole content, the store location, the reply state and one outstanding request to triage. One head.
 
 | `mail-mid-round.kourier.pb`
-| The launch commit and two bundles written side by side against it. The scoring station asserts Archive mail with a score. The language station asserts Reply needed. Two heads, not yet joined.
+| The launch commit and two bundles written side by side against it. The scoring service asserts Archive mail with a score. The language service asserts Reply needed. Two heads, not yet joined.
 
 | `mail-settled.kourier.pb`
-| Six commits. The kernel closes round one over both bundles and surfaces the kourier. The curator concedes the language station's recommendation. The kernel closes round two, writes the disposition Reply needed, marks the request satisfied and attaches the performance. One head, no outstanding request.
+| Six commits. The kernel closes round one over both bundles and surfaces the kourier. The curator concedes the language service's recommendation. The kernel closes round two, writes the disposition Reply needed, marks the request satisfied and attaches the performance. One head, no outstanding request.
 
-| `stations.registry.pb`
-| Five stations, each with its concept, its key and its capability with its kind.
+| `services.registry.pb`
+| Five services, each with its concept, its key and its capability with its kind.
 
 | `*.dump.txt`
 | Each file printed for a reader, with names in place of UUIDs.
@@ -383,7 +383,7 @@ To regenerate them, run `network.ike.kourier.golden.GoldenKouriers` with the gol
 
 Three cautions.
 
-* The station keys are derived from seeds written in `GoldenKouriers`. They are test keys and protect nothing.
+* The service keys are derived from seeds written in `GoldenKouriers`. They are test keys and protect nothing.
 * The ANF trees are minimal: a statement, a context with a topic, and a circumstance. They have not been checked by `AnfExpressionBuilder`, and the ANF workstream owns their conformance.
 * The golden files name proposed concepts by the UUIDs their proposed names derive. If a name changes in review, the UUIDs change and the files are regenerated.
 
@@ -396,19 +396,19 @@ The briefs are in link:workstream-briefs.adoc[workstream-briefs.adoc].
 |===
 | Workstream | Implements or uses | Starts from
 
-| JavaFX/Komet inbox | reads `KourierNode`, `KourierView`; writes curator commits with `CommitBuilder` | `mail-mid-round`, `mail-settled`
+| JavaFX/Komet inbox | reads `KourierStation`, `KourierView`; writes curator commits with `CommitBuilder` | `mail-mid-round`, `mail-settled`
 | scp transport and failsafe | `KourierTransport`, `Failsafe` | any golden file
-| File-based node | `KourierNode` | all three, delivered in every order
-| Postgres node | `KourierNode` | all three, delivered in every order
-| Mail adapters | `MailAdapter`, `Station`; `MailKourier.launch` | `mail-fresh`
+| File-based station | `KourierStation` | all three, delivered in every order
+| Postgres station | `KourierStation` | all three, delivered in every order
+| Mail adapters | `MailAdapter`, `Service`; `MailKourier.launch` | `mail-fresh`
 | Evrete turn policy | `TurnPolicy` | `mail-mid-round`
-| Scoring | `Station` | `mail-fresh`
-| Language station | `Station`; reads the Message content field | `mail-fresh`
-| Effectors | `Effector`, `Station` | `mail-settled`
-| Capability registry | `CapabilityRegistry` | `stations.registry`
-| Station keys | `KeyVault`, `StationKeys` | `stations.registry`
+| Scoring | `Service` | `mail-fresh`
+| Language service | `Service`; reads the Message content field | `mail-fresh`
+| Effectors | `Effector`, `Service` | `mail-settled`
+| Capability registry | `CapabilityRegistry` | `services.registry`
+| Service keys | `KeyVault`, `ServiceKeys` | `services.registry`
 | Replay harness | `ReplayHarness` | `mail-settled`
-| Chain viewer | reads `KourierNode`, `KourierFile.heads`, `Commit` | `mail-settled`
+| Chain viewer | reads `KourierStation`, `KourierFile.heads`, `Commit` | `mail-settled`
 |===
 
 == Settled in review, 2026-12-09
@@ -416,21 +416,21 @@ The briefs are in link:workstream-briefs.adoc[workstream-briefs.adoc].
 Keith settled these points.
 The draft follows each one.
 
-. *The chain forks inside a round and the Round close joins it.* Blind stations each link to the head they read.
-. *A bundle has its station's own STAMP time.* The uncommitted sentinel is not on the wire. The round's time is the time of the Round close that lists the bundle.
+. *The chain forks inside a round and the Round close joins it.* Blind services each link to the head they read.
+. *A bundle has its service's own STAMP time.* The uncommitted sentinel is not on the wire. The round's time is the time of the Round close that lists the bundle.
 . *A kourier is a semantic, not a concept.* It is its envelope, on the kourier kind concept.
-. *Trust is a registry file on each node.*
+. *Trust is a registry file on each station.*
 . *Dialog bundles are exempt from the progress rule.* Only the kernel's settling commit satisfies the triage request, and the hop budget is the backstop.
-. *Two commits by one station with the same prior commits are both kept.* The kernel casts the earlier and side-logs the other.
-. *A running station is a local concept declared in the registry file.* Nothing per station goes in the starter set, and the curator station is its own concept.
+. *Two commits by one service with the same prior commits are both kept.* The kernel casts the earlier and side-logs the other.
+. *A running service is a local concept declared in the registry file.* Nothing per service goes in the starter set, and the curator service is its own concept.
 . *Ed25519 and SHA-256.*
-. *The idempotence key of a move* is the station with the target, the move, the operation and the value.
+. *The idempotence key of a move* is the service with the target, the move, the operation and the value.
 . *The failsafe waits five minutes, doubling to one hour.*
 . *The entire mail message travels in the kourier.*
-. *The message content is encrypted at rest*, to the keys of the stations that may read it.
+. *The message content is encrypted at rest*, to the keys of the services that may read it.
 . *A delivery sends the whole kourier file*, whatever its size.
 . *One path and one module* for every v0 commit: the development path and the Kourier module.
-. *The registry names the readers.* A station's capability says whether it reads content.
+. *The registry names the readers.* A service's capability says whether it reads content.
 . *The header fields stay in the clear in v0.*
 . *Grounds text is encrypted* under the kourier's content key.
 . *The workstreams build against the drafted wording.* The names of the patterns and concepts are settled after the mail adapters report what real mail holds. A changed name changes its UUID, so the golden files are regenerated then.
@@ -439,7 +439,7 @@ Settled 2026-12-10:
 
 . *The curator closes a dialog without settling by retracting.* A new routing decision, Close thread, is reached when a round's only bundle is the curator's retraction and no assertion in the kourier still stands. No new dialog move is added. The kernel then writes the Kourier disposition with the outcome Thread closed unsettled and marks the request Request unsatisfiable. No effect follows.
 +
-Three points in the build go beyond the sentence Keith settled and await his review. A curator station's Retract move withdraws another station's recommendation, where the Retract move was defined as withdrawing only the station's own. The Chosen disposition of an unsettled close is a new concept, No disposition chosen. The turn policy rules keep their version 0 identity although a rule was added.
+Three points in the build go beyond the sentence Keith settled and await his review. A curator service's Retract move withdraws another service's recommendation, where the Retract move was defined as withdrawing only the service's own. The Chosen disposition of an unsettled close is a new concept, No disposition chosen. The turn policy rules keep their version 0 identity although a rule was added.
 
 [[open-issues]]
 == Open issues
@@ -448,11 +448,11 @@ Three points in the build go beyond the sentence Keith settled and await his rev
 
 . *The dialog type and the charter.* `tab-open-questions` lists the charter pattern and the dialog-type catalog as missing. This draft has neither. Mail triage runs as one implied dialog type.
 . *Ground classes for mail.* The four proposed ground classes are a first list, not a terminology.
-. *Key rotation.* The Prior station keys field is there for it. Rotation is not built or tested.
+. *Key rotation.* The Prior service keys field is there for it. Rotation is not built or tested.
 . *`clarify`.* The topics list the move and give it no rules. It is proposed as a concept and nothing uses it.
-. *Grounds from a station with no grant.* A scoring station that reads only header fields cannot write a grounds text. Whether such a station is granted the content key anyway, so that it can give reasons, is the registry's choice for each station.
+. *Grounds from a service with no grant.* A scoring service that reads only header fields cannot write a grounds text. Whether such a service is granted the content key anyway, so that it can give reasons, is the registry's choice for each service.
 . *The kernel reads no grounds.* The golden kernel has no grant. A turn policy rule that needs the words of a reason, and not only its ground class, would need one.
-. *A rotated encryption key.* A kourier granted to a station's old key stays readable only with the old private key. Whether a vault keeps old keys or content is granted again is not settled.
+. *A rotated encryption key.* A kourier granted to a service's old key stays readable only with the old private key. Whether a vault keeps old keys or content is granted again is not settled.
 . *The wording of the proposed patterns and concepts*, deferred as settled above.
 
 === Not verified
