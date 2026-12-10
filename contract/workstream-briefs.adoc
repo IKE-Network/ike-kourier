@@ -87,6 +87,18 @@ Hand one to a person or a session together with link:kourier-contract-v0.adoc[th
 
 *Not in scope.* Legality of a bundle and the Round close commit, both the kernel's.
 
+== Kernel
+
+*Goal.* The station that closes a round: it checks each station bundle, asks the turn policy what happens next, writes the Round close that joins the round's bundles, and settles the kourier when the policy says so.
+
+*Codes against.* `Station` for its own commits, `TurnPolicy` for the routing, `CapabilityRegistry` for each station's admissible moves, `KourierView` for the kourier's state. `MailKourier.roundCloseId`, `performanceId` and `performanceTree` name and build what it writes.
+
+*Starts from.* `mail-mid-round` is the input to the first close, and commit 4 of `mail-settled` is its output. Commit 5 with commit 4 is the input to the second close, and commit 6 is its output.
+
+*Done when.* Given `mail-mid-round` and a policy that routes to the curator, its commit has the content hash of commit 4 of `mail-settled`. Given the curator's concession and a policy that settles, its commit has the content hash of commit 6: the Round close, the Kourier disposition, the request marked satisfied and the Performance. A bundle is cast only when it is legal: its author is a station in the registry, each move is one the station's capability admits, each target is the kourier's envelope or a recommendation in the commits the bundle read, and a concede, challenge, defend, retract or refine names a recommendation. A bundle that is not legal is listed under Side-logged bundles and changes nothing else. Of two bundles by one station with the same prior commits, the earlier in canonical order is cast and the other is side-logged. A kourier whose hop budget is used up is not closed again. The same inputs always give the same commit. The kernel holds no content grant and reads no message content or grounds text.
+
+*Not in scope.* Choosing the routing, which is the turn policy's. Delivering the kourier to the next station, which is the node's and the transport's. The rules of the `clarify` move, which the topics do not give.
+
 == Scoring
 
 *Goal.* A station that scores each open recommendation and may assert the likeliest disposition.
