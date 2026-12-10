@@ -74,6 +74,7 @@ final class StandIns {
                 echo "stand-in node: $1 done"
                 ;;
               launch-example) echo "11111111-2222-3333-4444-555555555555" ;;
+              launch-test) echo "22222222-2222-3333-4444-555555555555" ;;
               *) echo "stand-in node: unknown command $1" >&2; exit 64 ;;
             esac
             """;

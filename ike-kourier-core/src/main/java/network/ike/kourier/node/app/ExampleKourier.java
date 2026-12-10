@@ -49,6 +49,19 @@ public final class ExampleKourier {
      * @throws KourierException if the node is not set up or the kourier cannot be delivered
      */
     public static UUID launch(NodeHome home, Instant now) {
+        return launch(home, now, TestAgent.APPROVAL);
+    }
+
+    /**
+     * Launches a standard test agent and delivers it to the node's delivery folder.
+     *
+     * @param home  the node's home, set up
+     * @param now   the time the invented message is received
+     * @param agent the test agent
+     * @return the kourier's UUID
+     * @throws KourierException if the node is not set up or the kourier cannot be delivered
+     */
+    public static UUID launch(NodeHome home, Instant now, TestAgent agent) {
         if (!home.initialised()) {
             throw new KourierException("The node at " + home.folder() + " is not set up. Run: kourier init");
         }
@@ -65,8 +78,8 @@ public final class ExampleKourier {
         Path scratch = home.spool().resolve("example-" + UUID.randomUUID());
         try {
             FileKourierNode node = FileKourierNode.open(scratch, registry);
-            MailLaunchStation station = new MailLaunchStation(since -> List.of(message(now)), registry,
-                    vault.stationKey(adapter), TurnRules.ID, settings.hopBudget(), node);
+            MailLaunchStation station = new MailLaunchStation(since -> List.of(message(now, agent)), registry,
+                    vault.stationKey(adapter), TurnRules.ID, agent.hopBudget(settings.hopBudget()), node);
             List<UUID> launched = station.scan(Instant.EPOCH).launched();
             UUID kourier = launched.getFirst();
             List<Commit> commits = node.commits(kourier).orElseThrow();
@@ -81,21 +94,22 @@ public final class ExampleKourier {
         }
     }
 
-    private static MailFact message(Instant now) {
+    private static MailFact message(Instant now, TestAgent agent) {
         String identifier = "example-" + UUID.randomUUID() + "@example.org";
         String content = String.join("\r\n",
                 "Message-ID: <" + identifier + ">",
-                "From: Dana Example <dana@example.org>",
+                "From: " + agent.sender(),
                 "To: Owner Example <owner@example.net>",
-                "Subject: Draft agenda for Thursday",
+                "Subject: " + agent.subject(),
                 "MIME-Version: 1.0",
                 "Content-Type: text/plain; charset=utf-8",
                 "",
                 "An invented message, written by the kourier node to try itself out.",
                 "");
         byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
-        return new MailFact(identifier, "Draft agenda for Thursday", "Dana Example <dana@example.org>",
-                "Owner Example <owner@example.net>", "", now.minusSeconds(4), now, "", "", "", "", "",
+        return new MailFact(identifier, agent.subject(), agent.sender(),
+                "Owner Example <owner@example.net>", "", now.minusSeconds(4), now, agent.listIdentifier(),
+                agent.authenticationResults(), "", "", agent.otherHeaders(),
                 bytes.length, Ids.digest("SHA-256").digest(bytes), bytes,
                 new MailLocation("example", KourierTerm.IMAP_STORE.id(), "INBOX", 1L, now.toEpochMilli(), ""),
                 false, "");

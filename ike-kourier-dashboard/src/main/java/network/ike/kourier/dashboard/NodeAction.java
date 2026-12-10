@@ -16,7 +16,22 @@ public enum NodeAction {
     /** Reads the machine again now. */
     REFRESH("Refresh", "Reading"),
     /** Puts one invented example kourier into the node; a developer option. */
-    LAUNCH_EXAMPLE("Add an example kourier", "Adding an example kourier");
+    LAUNCH_EXAMPLE("Add an example kourier", "Adding an example kourier"),
+
+    /** Launches the test agent whose hop budget is one, which the node sets aside. */
+    LAUNCH_FAILSAFE("Failsafe agent", "Launching the failsafe agent"),
+
+    /** Launches the test agent whose message asks the owner for an approval. */
+    LAUNCH_APPROVAL("Agent for approval", "Launching the agent for approval"),
+
+    /** Launches the test agent whose message asks nothing of the owner. */
+    LAUNCH_INFORMATION("Agent for information only", "Launching the agent for information only"),
+
+    /** Launches the test agent whose message is junk. */
+    LAUNCH_JUNK("Agent with junk", "Launching the agent with junk"),
+
+    /** Launches the test agent whose message is urgent. */
+    LAUNCH_CRITICAL("Agent with critical information", "Launching the agent with critical information");
 
     private final String label;
     private final String under;
@@ -59,7 +74,8 @@ public enum NodeAction {
             case START -> state == NodeState.STOPPED;
             case STOP -> state == NodeState.RUNNING;
             case REFRESH -> true;
-            case LAUNCH_EXAMPLE -> state == NodeState.STOPPED || state == NodeState.RUNNING;
+            case LAUNCH_EXAMPLE, LAUNCH_FAILSAFE, LAUNCH_APPROVAL, LAUNCH_INFORMATION, LAUNCH_JUNK,
+                 LAUNCH_CRITICAL -> state == NodeState.STOPPED || state == NodeState.RUNNING;
         };
     }
 
@@ -69,6 +85,22 @@ public enum NodeAction {
      * @param state the node's state
      * @return whether to ask
      */
+    /**
+     * The word of the test agent this action launches, as the node's command takes it.
+     *
+     * @return the word, or empty for an action that launches no test agent
+     */
+    public java.util.Optional<String> testAgent() {
+        return java.util.Optional.ofNullable(switch (this) {
+            case LAUNCH_FAILSAFE -> "failsafe";
+            case LAUNCH_APPROVAL -> "approval";
+            case LAUNCH_INFORMATION -> "information";
+            case LAUNCH_JUNK -> "junk";
+            case LAUNCH_CRITICAL -> "critical";
+            case INSTALL, INITIALISE, START, STOP, REFRESH, LAUNCH_EXAMPLE -> null;
+        });
+    }
+
     public boolean confirmedIn(NodeState state) {
         return this == STOP || (this == INSTALL && reinstalls(state));
     }

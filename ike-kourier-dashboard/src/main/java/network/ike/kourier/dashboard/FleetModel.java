@@ -532,6 +532,9 @@ public final class FleetModel implements AutoCloseable {
                             case START -> client.start(machine);
                             case STOP -> client.stop(machine);
                             case LAUNCH_EXAMPLE -> "Example kourier " + client.launchExample(machine);
+                            case LAUNCH_FAILSAFE, LAUNCH_APPROVAL, LAUNCH_INFORMATION, LAUNCH_JUNK,
+                                 LAUNCH_CRITICAL -> action.label(NodeState.RUNNING) + " launched as kourier "
+                                    + client.launchTest(machine, action.testAgent().orElseThrow());
                             case REFRESH -> "";
                         };
                         entry.lastAnswer = answer;

@@ -20,6 +20,8 @@ import java.util.concurrent.CountDownLatch;
  * <li>{@code start}, {@code stop}: load and unload the launchd agent that runs the node.</li>
  * <li>{@code run}: runs the node in this process until it is ended. The agent runs this.</li>
  * <li>{@code launch-example}: gives the node one kourier for an invented message.</li>
+ * <li>{@code launch-test <agent>}: gives the node one standard test agent: {@code failsafe},
+ * {@code approval}, {@code information}, {@code junk} or {@code critical}.</li>
  * </ul>
  *
  * <p>An answer goes to standard output and the exit code is 0; a failure is one line on
@@ -81,6 +83,13 @@ public final class NodeCommand {
                 case "stop" -> out.println(agent(agent).stop() ? "The node is stopped." : "The node was not running.");
                 case "run" -> runNode(home, out);
                 case "launch-example" -> out.println(ExampleKourier.launch(home, Instant.now()));
+                case "launch-test" -> {
+                    if (args.length != 2) {
+                        err.println(usage());
+                        return 2;
+                    }
+                    out.println(ExampleKourier.launch(home, Instant.now(), TestAgent.of(args[1])));
+                }
                 default -> {
                     err.println(usage());
                     return 2;
@@ -139,6 +148,7 @@ public final class NodeCommand {
     }
 
     private static String usage() {
-        return "Usage: kourier status | kouriers | show <kourier> | init | start | stop | run | launch-example";
+        return "Usage: kourier status | kouriers | show <kourier> | init | start | stop | run | launch-example\n"
+                + "       kourier launch-test failsafe | approval | information | junk | critical";
     }
 }

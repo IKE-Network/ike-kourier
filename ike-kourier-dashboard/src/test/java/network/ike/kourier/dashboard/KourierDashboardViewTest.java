@@ -143,6 +143,12 @@ class KourierDashboardViewTest {
         assertFalse(onFx(() -> view.buttons.get(NodeAction.LAUNCH_EXAMPLE).isVisible()));
         onFx(() -> view.developerOptions.setSelected(true));
         assertTrue(onFx(() -> view.buttons.get(NodeAction.LAUNCH_EXAMPLE).isVisible()));
+
+        // The five standard test agents are one menu, offered where the node can take a kourier.
+        assertEquals(List.of("Failsafe agent", "Agent for approval", "Agent for information only",
+                "Agent with junk", "Agent with critical information"),
+                onFx(() -> view.testAgents.getItems().stream().map(item -> item.getText()).toList()));
+        assertFalse(onFx(() -> view.testAgents.isDisable()));
     }
 
     @Test

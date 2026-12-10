@@ -18,7 +18,10 @@ public enum NodeCommand {
     /** Stops the node's background service. */
     STOP("stop", 0),
     /** Puts one invented example kourier into the node. */
-    LAUNCH_EXAMPLE("launch-example", 0);
+    LAUNCH_EXAMPLE("launch-example", 0),
+
+    /** Puts one standard test agent into the node; its argument is the agent's word. */
+    LAUNCH_TEST("launch-test", 1);
 
     private final String word;
     private final int arguments;

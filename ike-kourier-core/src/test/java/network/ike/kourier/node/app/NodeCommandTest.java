@@ -137,7 +137,7 @@ class NodeCommandTest {
             assertEquals(1, rows.size());
             JsonNode row = rows.get(0);
             assertEquals(kourier.toString(), row.get("kourier").asString());
-            assertEquals("Draft agenda for Thursday", row.get("subject").asString());
+            assertEquals(TestAgent.APPROVAL.subject(), row.get("subject").asString());
             assertEquals("Dana Example <dana@example.org>", row.get("sender").asString());
             assertEquals("WAITING_FOR_CURATOR", row.get("state").asString());
             assertTrue(row.get("disposition").isNull());
@@ -152,6 +152,52 @@ class NodeCommandTest {
         }
         // The node has stopped: its status file is gone.
         assertFalse(JSON.readTree(run("status").out()).get("running").asBoolean());
+    }
+
+    @Test
+    void eachTestAgentIsLaunchedAndTheFailsafeAgentIsSetAsideAfterOneCommit() throws IOException {
+        run("init");
+        java.util.Map<String, TestAgent> launched = new java.util.LinkedHashMap<>();
+        for (TestAgent agent : TestAgent.values()) {
+            Answer answer = run("launch-test", agent.word());
+            assertEquals(0, answer.exit(), answer.err());
+            launched.put(answer.out().strip(), agent);
+        }
+        assertEquals(5, launched.size());
+        try (NodeService service = new NodeService(home())) {
+            Instant now = Instant.now();
+            for (int pass = 0; pass < 6; pass++) {
+                assertEquals(java.util.List.of(), service.pass(now.plusSeconds(60L * pass)).failures());
+            }
+            JsonNode rows = JSON.readTree(run("kouriers").out());
+            assertEquals(5, rows.size());
+            for (JsonNode row : rows) {
+                TestAgent agent = launched.get(row.get("kourier").asString());
+                assertEquals(agent.subject(), row.get("subject").asString());
+                assertEquals(agent.sender(), row.get("sender").asString());
+                if (agent == TestAgent.FAILSAFE) {
+                    assertEquals("SET_ASIDE", row.get("state").asString());
+                    assertEquals(2, row.get("commits").asInt());
+                    assertEquals(1, row.get("hopBudget").asInt());
+                } else {
+                    // Version 0's rules bring every first round to the curator.
+                    assertEquals("WAITING_FOR_CURATOR", row.get("state").asString(), agent.word());
+                    assertEquals(3, row.get("commits").asInt());
+                }
+            }
+            JsonNode status = JSON.readTree(run("status").out());
+            assertEquals(4, status.get("outstanding").asInt());
+            assertEquals(1, status.get("setAside").asInt());
+        }
+    }
+
+    @Test
+    void aTestAgentThatDoesNotExistIsAFailure() throws IOException {
+        run("init");
+        Answer answer = run("launch-test", "surprise");
+        assertEquals(1, answer.exit());
+        assertTrue(answer.err().contains("No test agent is called surprise"), answer.err());
+        assertEquals(2, run("launch-test").exit());
     }
 
     @Test

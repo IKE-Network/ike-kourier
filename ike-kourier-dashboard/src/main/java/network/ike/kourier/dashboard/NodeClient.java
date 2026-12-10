@@ -283,6 +283,18 @@ public final class NodeClient {
     }
 
     /**
+     * Puts one standard test agent into the node.
+     *
+     * @param machine the machine
+     * @param agent   the agent's word: failsafe, approval, information, junk or critical
+     * @return the UUID of the agent's kourier
+     * @throws NodeException if the node could not be asked or refused
+     */
+    public String launchTest(Machine machine, String agent) throws NodeException {
+        return run(machine, NodeCommand.LAUNCH_TEST, agent).strip();
+    }
+
+    /**
      * Builds and installs the node on a machine, from the source that machine has. It can take
      * minutes. A second install on a machine where one is under way is refused.
      *

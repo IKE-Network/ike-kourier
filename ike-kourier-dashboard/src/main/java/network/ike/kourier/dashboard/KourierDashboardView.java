@@ -16,6 +16,8 @@ import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuButton;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.SplitPane;
@@ -82,6 +84,9 @@ public final class KourierDashboardView {
 
     final ListView<Machine> machines = new ListView<>();
     final Map<NodeAction, Button> buttons = new EnumMap<>(NodeAction.class);
+
+    /** The standard test agents, each launched into the chosen machine's node. */
+    final MenuButton testAgents = new MenuButton("Launch test agent");
     final CheckBox developerOptions = new CheckBox("Developer options");
     final SelectableText machineHeading = SelectableText.of("");
     final SelectableText machineDetails = SelectableText.of("");
@@ -184,7 +189,8 @@ public final class KourierDashboardView {
         return switch (action) {
             case STOP -> "Stop the node on " + machine.host() + "?";
             case INSTALL -> "Reinstall the node on " + machine.host() + "?";
-            case INITIALISE, START, REFRESH, LAUNCH_EXAMPLE ->
+            case INITIALISE, START, REFRESH, LAUNCH_EXAMPLE, LAUNCH_FAILSAFE, LAUNCH_APPROVAL,
+                 LAUNCH_INFORMATION, LAUNCH_JUNK, LAUNCH_CRITICAL ->
                     action.label(NodeState.STOPPED) + " on " + machine.host() + "?";
         };
     }
@@ -203,7 +209,8 @@ public final class KourierDashboardView {
             case INSTALL -> "This builds the node again from the source on " + machine.host() + " and replaces the"
                     + " one installed there. It can take several minutes. The node's settings, keys and kouriers"
                     + " are kept.";
-            case INITIALISE, START, REFRESH, LAUNCH_EXAMPLE -> "";
+            case INITIALISE, START, REFRESH, LAUNCH_EXAMPLE, LAUNCH_FAILSAFE, LAUNCH_APPROVAL,
+                 LAUNCH_INFORMATION, LAUNCH_JUNK, LAUNCH_CRITICAL -> "";
         };
     }
 
@@ -212,6 +219,12 @@ public final class KourierDashboardView {
         bar.setPadding(new Insets(8, 10, 8, 10));
         bar.setAlignment(Pos.CENTER_LEFT);
         for (NodeAction action : NodeAction.values()) {
+            if (action.testAgent().isPresent()) {
+                MenuItem item = new MenuItem(action.label(NodeState.RUNNING));
+                item.setOnAction(event -> act(action));
+                testAgents.getItems().add(item);
+                continue;
+            }
             Button button = new Button(action.label(NodeState.NOT_INSTALLED));
             button.setOnAction(event -> act(action));
             buttons.put(action, button);
@@ -222,6 +235,7 @@ public final class KourierDashboardView {
         example.managedProperty().bind(developerOptions.selectedProperty());
         Region gap = new Region();
         HBox.setHgrow(gap, Priority.ALWAYS);
+        bar.getChildren().add(testAgents);
         bar.getChildren().addAll(gap, developerOptions);
         return bar;
     }
@@ -354,6 +368,7 @@ public final class KourierDashboardView {
                 button.getValue().setText(button.getKey().label(state));
                 button.getValue().setDisable(machine == null || !model.allowed(machine, button.getKey()));
             }
+            testAgents.setDisable(machine == null || !model.allowed(machine, NodeAction.LAUNCH_APPROVAL));
             showMachine(machine);
             showKouriers();
             showChain();

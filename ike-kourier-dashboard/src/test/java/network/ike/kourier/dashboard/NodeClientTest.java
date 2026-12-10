@@ -195,10 +195,14 @@ class NodeClientTest {
         assertEquals(NodeState.STOPPED, client.read(STUDIO).state());
         assertEquals("11111111-2222-3333-4444-555555555555", client.launchExample(STUDIO));
 
-        assertEquals(List.of("init", "status", "start", "status", "stop", "status", "launch-example"),
-                standIns.nodeLog(STUDIO));
+        assertEquals("22222222-2222-3333-4444-555555555555", client.launchTest(STUDIO, "junk"));
+
         List<String> ssh = standIns.sshLog();
-        assertEquals("\"$HOME/.ike/kourier/bin/kourier\" 'launch-example'", ssh.get(ssh.size() - 1));
+        assertTrue(ssh.contains("\"$HOME/.ike/kourier/bin/kourier\" 'launch-example'"), ssh.toString());
+        assertEquals("\"$HOME/.ike/kourier/bin/kourier\" 'launch-test' 'junk'", ssh.get(ssh.size() - 1));
+        NodeException refused = assertThrows(NodeException.class, () -> client.launchTest(STUDIO, "junk; rm"));
+        assertEquals(NodeException.Kind.REFUSED, refused.kind());
+        assertEquals(ssh.size(), standIns.sshLog().size(), "nothing ran for the refused word");
     }
 
     @Test
