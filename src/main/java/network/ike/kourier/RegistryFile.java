@@ -30,6 +30,7 @@ import java.util.UUID;
 public final class RegistryFile implements CapabilityRegistry {
 
     private final Map<UUID, StationKey> keys = new LinkedHashMap<>();
+    private final Set<UUID> replacedKeys = new HashSet<>();
     private final List<Capability> capabilities = new ArrayList<>();
     private final Subsumption subsumption;
 
@@ -71,6 +72,10 @@ public final class RegistryFile implements CapabilityRegistry {
             byte[] encryptionKey = fields.get(KourierPattern.STATION_KEY.indexOf("Encryption public key"))
                     .getBytesValue().toByteArray();
             keys.put(id, StationKey.published(station, id, publicKey, encryptionKey));
+            for (PublicId prior : fields.get(KourierPattern.STATION_KEY.indexOf("Prior station keys"))
+                    .getPublicIds().getPublicIdsList()) {
+                replacedKeys.add(Ids.uuid(prior));
+            }
         } else if (pattern.equals(KourierPattern.STATION_CAPABILITY.id())) {
             KourierPattern p = KourierPattern.STATION_CAPABILITY;
             Set<UUID> moves = new HashSet<>();
@@ -98,16 +103,34 @@ public final class RegistryFile implements CapabilityRegistry {
             if (!capability.readsContent()) {
                 continue;
             }
-            StationKey current = null;
-            int number = 1;
-            while (keys.containsKey(StationKey.keySemanticId(capability.station(), number))) {
-                current = keys.get(StationKey.keySemanticId(capability.station(), number++));
-            }
-            if (current != null) {
-                readers.add(current);
-            }
+            currentKey(capability.station()).ifPresent(readers::add);
         }
         return readers;
+    }
+
+    /**
+     * The current key of a station: the one key of that station in this registry that no other
+     * key names in its Prior station keys field. Keys that were replaced may be absent from the
+     * registry.
+     *
+     * @param station the station concept's UUID
+     * @return the current key, or empty when the registry has no key for the station
+     * @throws KourierException if two keys of the station are both unreplaced, because the
+     *                          registry then does not say which is current
+     */
+    public Optional<StationKey> currentKey(UUID station) {
+        StationKey current = null;
+        for (StationKey key : keys.values()) {
+            if (!key.station().equals(station) || replacedKeys.contains(key.keySemantic())) {
+                continue;
+            }
+            if (current != null) {
+                throw new KourierException("The registry has two unreplaced keys for station " + station
+                        + ": " + current.keySemantic() + " and " + key.keySemantic() + ".");
+            }
+            current = key;
+        }
+        return Optional.ofNullable(current);
     }
 
     @Override

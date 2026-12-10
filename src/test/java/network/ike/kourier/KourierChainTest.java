@@ -221,6 +221,56 @@ class KourierChainTest {
         assertTrue(readers.stream().noneMatch(k -> k.station().equals(GoldenKouriers.station("Golden scoring station"))));
     }
 
+    /** The golden registry with further Station key semantics for the language station appended. */
+    private static RegistryFile registryWith(Object[]... keysAndPriors) {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        out.writeBytes(GoldenKouriers.registry());
+        for (Object[] entry : keysAndPriors) {
+            StationKey key = (StationKey) entry[0];
+            List<?> priors = (List<?>) entry[1];
+            SemanticVersion.Builder version = SemanticVersion.newBuilder()
+                    .setStampChronologyPublicId(Ids.pb(UUID.nameUUIDFromBytes(new byte[] {1})))
+                    .addFields(CommitBuilder.field(FieldType.CONCEPT, KourierTerm.ED25519_SIGNATURE.id()))
+                    .addFields(CommitBuilder.field(FieldType.BYTE_ARRAY, key.publicKey()))
+                    .addFields(CommitBuilder.field(FieldType.CONCEPT, KourierTerm.X25519_KEY_AGREEMENT.id()))
+                    .addFields(CommitBuilder.field(FieldType.BYTE_ARRAY, key.encryptionPublicKey()))
+                    .addFields(CommitBuilder.field(FieldType.ID_LIST, priors));
+            try {
+                TinkarMsg.newBuilder().setSemanticChronology(SemanticChronology.newBuilder()
+                        .setPublicId(Ids.pb(key.keySemantic()))
+                        .setReferencedComponentPublicId(Ids.pb(key.station()))
+                        .setPatternForSemanticPublicId(Ids.pb(KourierPattern.STATION_KEY.id()))
+                        .addSemanticVersions(version)).build().writeDelimitedTo(out);
+            } catch (java.io.IOException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+        return RegistryFile.read(out.toByteArray(), UUID::equals);
+    }
+
+    @Test
+    void theCurrentKeyIsTheOneNoOtherKeyReplaces() {
+        UUID language = GoldenKouriers.station("Golden language station");
+        UUID keyOne = StationKey.keySemanticId(language, 1);
+        StationKey keyTwo = StationKey.testKeyFromSeed(language, 2, "rotation test 2");
+        StationKey keyThree = StationKey.testKeyFromSeed(language, 3, "rotation test 3");
+        assertEquals(keyOne, REGISTRY.currentKey(language).orElseThrow().keySemantic());
+
+        RegistryFile rotated = registryWith(new Object[] {keyTwo, List.of(keyOne)});
+        assertEquals(keyTwo.keySemantic(), rotated.currentKey(language).orElseThrow().keySemantic());
+        assertTrue(rotated.readersFor(KourierTerm.MAIL_TRIAGE.id()).stream()
+                .anyMatch(k -> k.keySemantic().equals(keyTwo.keySemantic())));
+        assertTrue(rotated.key(keyOne).isPresent(), "the replaced key still verifies old commits");
+
+        RegistryFile pruned = registryWith(new Object[] {keyThree, List.of(keyTwo.keySemantic())},
+                new Object[] {keyTwo, List.of(keyOne)});
+        assertEquals(keyThree.keySemantic(), pruned.currentKey(language).orElseThrow().keySemantic());
+
+        RegistryFile ambiguous = registryWith(new Object[] {keyTwo, List.of()});
+        assertThrows(KourierException.class, () -> ambiguous.currentKey(language));
+        assertTrue(REGISTRY.currentKey(UUID.randomUUID()).isEmpty());
+    }
+
     @Test
     void aGrantOpensOnlyForItsStationAndKourier() {
         StationKey language = GoldenKouriers.key("Golden language station");
