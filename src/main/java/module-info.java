@@ -1,7 +1,7 @@
 /**
  * The v0 kourier contract: core classes, the workstream interfaces, the golden kouriers, and
- * the node-side implementations: the file-based node, the transports and failsafe, the key vault
- * and the replay harness.
+ * the implementations: the file-based node, the transports and failsafe, the key vault, the
+ * replay harness, the capability registry, the kernel, the turn policy and the scoring station.
  */
 module network.ike.kourier {
     requires transitive dev.ikm.tinkar.schema;
@@ -11,8 +11,12 @@ module network.ike.kourier {
     exports network.ike.kourier;
     exports network.ike.kourier.api;
     exports network.ike.kourier.golden;
+    exports network.ike.kourier.kernel;
     exports network.ike.kourier.keys;
     exports network.ike.kourier.node.file;
+    exports network.ike.kourier.policy;
+    exports network.ike.kourier.registry;
     exports network.ike.kourier.replay;
+    exports network.ike.kourier.station.scoring;
     exports network.ike.kourier.transport;
 }
