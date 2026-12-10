@@ -67,7 +67,7 @@ Hand one to a person or a session together with link:kourier-contract-v0.adoc[th
 
 *Goal.* Read a mail store and launch one kourier for each new message. One adapter for IMAP, one for Microsoft Graph.
 
-*Codes against.* `MailAdapter` for reading. `Station` for the launching side, with `MailKourier.launch` building the commit, which encrypts the message and grants its content key to the readers it is given.
+*Codes against.* `MailAdapter` for reading. `Station` for the launching side, with `MailKourier.launch` building the commit, which encrypts the message and grants its content key to the readers `CapabilityRegistry.readersFor` names.
 
 *Starts from.* `mail-fresh` is the shape of a launch. `GoldenKouriers.message()` is the `MailFact` that produces it.
 
@@ -107,7 +107,7 @@ Hand one to a person or a session together with link:kourier-contract-v0.adoc[th
 
 *Starts from.* `mail-fresh` as input. Commit 3 of `mail-mid-round` is the shape of the output.
 
-*Done when.* Its bundle is one Recommendation with the Assert move, a Mail disposition as value and the reason in Grounds text. Text inside a message never becomes anything but evidence for a recommendation about that message: an instruction in a message body changes no move's standing, as `tab-open-questions` requires. The model, its version and its prompt are recorded in the station's coordinate signature so a replay can name them.
+*Done when.* Its bundle is one Recommendation with the Assert move, a Mail disposition as value and the reason in Grounds text, encrypted with `ContentCrypto.encryptText` under the content key from `MailKourier.contentKey`. Text inside a message never becomes anything but evidence for a recommendation about that message: an instruction in a message body changes no move's standing, as `tab-open-questions` requires. The model, its version and its prompt are recorded in the station's coordinate signature so a replay can name them.
 
 *Not in scope.* Reaching the mail store. Sending the message anywhere the owner has not approved: the deployment's data scope is the owner's decision.
 

@@ -17,6 +17,7 @@ stamp 39adc70b-25d5-52ed-9f09-40a8fdf41abc
     - Admissible moves: {}
     - Match priority: 1
     - Delivery locator: "file:/var/kourier/golden-mail-adapter/in"
+    - Reads content: false
     - Coordinate signature: "development latest"
   concept Golden scoring station <8d082b77>
   semantic dfedcdda-b43c-5ad1-92aa-f42b69e94ce5
@@ -35,6 +36,7 @@ stamp 39adc70b-25d5-52ed-9f09-40a8fdf41abc
     - Admissible moves: {Refine move <404d5994>, Assert move <a51ccec9>, Retract move <e74645b3>}
     - Match priority: 2
     - Delivery locator: "file:/var/kourier/golden-scoring-station/in"
+    - Reads content: false
     - Coordinate signature: "development latest"
   concept Golden language station <545c46c5>
   semantic 9e3408c3-0e22-512d-a277-6a971649db8a
@@ -53,6 +55,7 @@ stamp 39adc70b-25d5-52ed-9f09-40a8fdf41abc
     - Admissible moves: {Refine move <404d5994>, Assert move <a51ccec9>, Retract move <e74645b3>}
     - Match priority: 3
     - Delivery locator: "file:/var/kourier/golden-language-station/in"
+    - Reads content: true
     - Coordinate signature: "development latest"
   concept Golden kernel <b04f04f6>
   semantic 7a3d5052-0617-5b68-a36e-03444f347c79
@@ -71,6 +74,7 @@ stamp 39adc70b-25d5-52ed-9f09-40a8fdf41abc
     - Admissible moves: {}
     - Match priority: 4
     - Delivery locator: "file:/var/kourier/golden-kernel/in"
+    - Reads content: false
     - Coordinate signature: "development latest"
   concept Golden curator <3db825f9>
   semantic 3361c2f4-deb9-523c-9489-cfc9dfde5ed9
@@ -89,4 +93,5 @@ stamp 39adc70b-25d5-52ed-9f09-40a8fdf41abc
     - Admissible moves: {Challenge move <9363e8ac>, Assert move <a51ccec9>, Retract move <e74645b3>, Concede move <fa7affac>}
     - Match priority: 5
     - Delivery locator: "file:/var/kourier/golden-curator/in"
+    - Reads content: true
     - Coordinate signature: "development latest"

@@ -1,5 +1,7 @@
 package network.ike.kourier.api;
 
+import network.ike.kourier.StationKey;
+
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -21,10 +23,12 @@ public interface CapabilityRegistry extends StationKeys {
      * @param admissibleMoves     the dialog moves the station may make
      * @param matchPriority       the station's order of preference, lower first
      * @param deliveryLocator     where kouriers for the station are delivered
+     * @param readsContent        whether the station is granted the content key of the kouriers
+     *                            it handles
      * @param coordinateSignature the view the station computes with
      */
     record Capability(UUID station, UUID handledTopic, Set<UUID> admissibleMoves, long matchPriority,
-                      String deliveryLocator, String coordinateSignature) {
+                      String deliveryLocator, boolean readsContent, String coordinateSignature) {
     }
 
     /** Whether one concept is a kind of another, answered by the knowledge base's reasoner. */
@@ -48,4 +52,13 @@ public interface CapabilityRegistry extends StationKeys {
      * @return the matching capabilities, by match priority and then station UUID
      */
     List<Capability> stationsFor(UUID requestTopic);
+
+    /**
+     * The current keys of the stations that are granted the content of a kourier with a
+     * request topic: every station that handles the topic and whose capability reads content.
+     *
+     * @param requestTopic the request's topic concept
+     * @return the published keys to grant the content key to, in match order
+     */
+    List<StationKey> readersFor(UUID requestTopic);
 }

@@ -34,7 +34,7 @@ class KourierChainTest {
         return assertThrows(KourierException.class, () -> KourierFile.verify(commits, keys));
     }
 
-    /** Rebuilds a commit with one record's first text field changed, leaving the seal as it was. */
+    /** Rebuilds a commit with one record's first text or bytes field changed, leaving the seal as it was. */
     private static Commit withChangedText(Commit commit) {
         List<TinkarMsg> records = new ArrayList<>();
         boolean changed = false;
@@ -45,6 +45,9 @@ class KourierChainTest {
                 for (int i = 0; i < version.getFieldsCount() && !changed; i++) {
                     if (version.getFields(i).hasStringValue()) {
                         version.setFields(i, Field.newBuilder().setStringValue("changed"));
+                        changed = true;
+                    } else if (version.getFields(i).hasBytesValue()) {
+                        version.setFields(i, Field.newBuilder().setBytesValue(ByteString.copyFromUtf8("changed")));
                         changed = true;
                     }
                 }
@@ -185,6 +188,37 @@ class KourierChainTest {
         String file = new String(KourierFile.bytes(fresh), java.nio.charset.StandardCharsets.ISO_8859_1);
         assertTrue(file.contains("Draft agenda for Thursday"), "the subject line is a header field, in the clear");
         assertTrue(!file.contains("Open items from last week"), "the body is not in the file in the clear");
+    }
+
+    @Test
+    void groundsTextIsEncryptedAndRepeatable() {
+        List<Commit> settled = GoldenKouriers.settled();
+        KourierView.Entry byLanguage = null;
+        for (KourierView.Entry entry : KourierView.of(settled).latest(KourierPattern.RECOMMENDATION)) {
+            if (entry.author().equals(GoldenKouriers.station("Golden language station"))) {
+                byLanguage = entry;
+            }
+        }
+        UUID recommendation = byLanguage.semantic();
+        assertEquals(GoldenKouriers.GROUNDS,
+                MailKourier.groundsText(settled, recommendation, GoldenKouriers.key("Golden curator")));
+        assertThrows(KourierException.class,
+                () -> MailKourier.groundsText(settled, recommendation, GoldenKouriers.key("Golden kernel")));
+        String file = new String(KourierFile.bytes(settled), java.nio.charset.StandardCharsets.ISO_8859_1);
+        assertTrue(!file.contains("confirm an agenda"), "grounds text is not in the file in the clear");
+        byte[] contentKey = MailKourier.contentKey(settled, GoldenKouriers.key("Golden curator"));
+        UUID kourier = settled.getFirst().kourier();
+        assertArrayEquals(ContentCrypto.encryptText(contentKey, kourier, recommendation, "a reason"),
+                ContentCrypto.encryptText(contentKey, kourier, recommendation, "a reason"));
+        assertThrows(KourierException.class, () -> ContentCrypto.decryptText(contentKey, kourier, UUID.randomUUID(),
+                ContentCrypto.encryptText(contentKey, kourier, recommendation, "a reason")));
+    }
+
+    @Test
+    void theRegistryNamesTheReaders() {
+        List<StationKey> readers = REGISTRY.readersFor(KourierTerm.MAIL_TRIAGE.id());
+        assertEquals(2, readers.size());
+        assertTrue(readers.stream().noneMatch(k -> k.station().equals(GoldenKouriers.station("Golden scoring station"))));
     }
 
     @Test

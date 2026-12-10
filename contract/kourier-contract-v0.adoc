@@ -255,6 +255,9 @@ The whole mail message is encrypted before it is written to the kourier, so a ko
 . For each station that may read the message, the launch commit writes a semantic of the proposed *Content grant pattern* on the Mail message semantic. A grant holds the station key it is made to, a one-time X25519 public key, and the content key wrapped for that station.
 . The wrapping key is HKDF with SHA-256 over the X25519 shared secret. The salt is the one-time public key followed by the station's encryption public key. The info is `"IKE-KOURIER-GRANT-V0\0"`, the kourier's UUID, the station's UUID and the byte 1. The content key is wrapped with AES-256-GCM under that key and a zero nonce, which is safe because each wrapping key is used once.
 . A station that can open the content may grant another station in a later commit. `MailKourier.grant` writes it.
+. The Grounds text field of a Recommendation is encrypted under the same content key. Its nonce is the first 12 bytes of HMAC-SHA256 under the content key over `"IKE-KOURIER-FIELD-V0\0"`, the semantic's UUID and the text, so a station that repeats a commit repeats its bytes and a replay compares equal. The kourier's and the semantic's UUIDs are the associated data. Empty grounds are written as no bytes.
+
+The readers of a kourier are named by the registry: the launch grants every station that handles the kourier's topic and whose Station capability has Reads content true. `CapabilityRegistry.readersFor` returns their keys.
 
 The hashes and the signature are over the encrypted bytes, so a node verifies a kourier without being able to read it.
 The Message digest field is the SHA-256 of the message before encryption, so a reader checks what it opened.
@@ -262,7 +265,8 @@ The Message digest field is the SHA-256 of the message before encryption, so a r
 What this does not cover:
 
 * *The header fields are in the clear.* The subject line, sender, recipients and the other header fields are separate fields that stations route and score on.
-* *What stations write is in the clear.* A grounds text that quotes the message puts that quote in the kourier unencrypted.
+* *A station with no grant writes no grounds text.* It cannot encrypt under a key it does not hold. The golden scoring station gives its reason as a score and a ground class only.
+* *Everything else a station writes is in the clear*: the move, the value, the ground class, the scores, the routing and the disposition.
 * *A grant cannot be withdrawn.* A station that was granted the content key can read that kourier for as long as it has its private key.
 
 === What a node checks before it accepts
@@ -317,12 +321,12 @@ The wording is a proposal: it is the architect's to settle before anything is ap
 | Kourier envelope | the kourier kind concept | subject, classification cache, governing policy, hop budget
 | Kourier request | the kourier | request topic, ANF statement tree, request state, state reason
 | Kourier performance | the request it satisfies | ANF statement tree
-| Recommendation | the target of the move | dialog move, operation, formal system, value, ground class, grounds text, read binding, superseded recommendations
+| Recommendation | the target of the move | dialog move, operation, formal system, value, ground class, content cipher, grounds text encrypted, read binding, superseded recommendations
 | Recommendation score | the recommendation | score kind, value, evidence count
 | Round close | the kourier | round number, cast bundles, side-logged bundles, routing decision
 | Kourier disposition | the kourier | thread outcome, chosen disposition, settled recommendations
 | Effect record | the disposition | effect kind, action outcome, effect reference, outcome message
-| Station capability | the station | station kind, handled topic, admissible moves, match priority, delivery locator, coordinate signature
+| Station capability | the station | station kind, handled topic, admissible moves, match priority, delivery locator, reads content, coordinate signature
 | Station key | the station | signature algorithm, public key, key agreement algorithm, encryption public key, prior station keys
 | Content grant | the semantic with encrypted content | granted station key, key agreement algorithm, one-time public key, wrapped content key
 | Commit seal | the kourier | see section 4
@@ -426,6 +430,9 @@ The draft follows each one.
 . *The message content is encrypted at rest*, to the keys of the stations that may read it.
 . *A delivery sends the whole kourier file*, whatever its size.
 . *One path and one module* for every v0 commit: the development path and the Kourier module.
+. *The registry names the readers.* A station's capability says whether it reads content.
+. *The header fields stay in the clear in v0.*
+. *Grounds text is encrypted* under the kourier's content key.
 . *The workstreams build against the drafted wording.* The names of the patterns and concepts are settled after the mail adapters report what real mail holds. A changed name changes its UUID, so the golden files are regenerated then.
 
 [[open-issues]]
@@ -437,9 +444,8 @@ The draft follows each one.
 . *Ground classes for mail.* The four proposed ground classes are a first list, not a terminology.
 . *Key rotation.* The Prior station keys field is there for it. Rotation is not built or tested.
 . *`clarify`.* The topics list the move and give it no rules. It is proposed as a concept and nothing uses it.
-. *Which stations are granted the content.* The golden launch grants the language station and the curator. Who decides the readers of a kourier, the turn policy or the registry, is not settled.
-. *The header fields are not encrypted.* A kourier file at rest shows who wrote to the owner, when, and the subject line. Encrypting them would mean a station must hold a grant to route or score.
-. *Quoted text in grounds.* Nothing stops a station from writing message text into a Grounds text field in the clear.
+. *Grounds from a station with no grant.* A scoring station that reads only header fields cannot write a grounds text. Whether such a station is granted the content key anyway, so that it can give reasons, is the registry's choice for each station.
+. *The kernel reads no grounds.* The golden kernel has no grant. A turn policy rule that needs the words of a reason, and not only its ground class, would need one.
 . *A rotated encryption key.* A kourier granted to a station's old key stays readable only with the old private key. Whether a vault keeps old keys or content is granted again is not settled.
 . *The wording of the proposed patterns and concepts*, deferred as settled above.
 

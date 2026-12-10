@@ -8,6 +8,7 @@ import dev.ikm.tinkar.schema.StampChronology;
 import dev.ikm.tinkar.schema.StampVersion;
 import dev.ikm.tinkar.schema.TinkarMsg;
 import network.ike.kourier.Commit;
+import network.ike.kourier.ContentCrypto;
 import network.ike.kourier.CommitBuilder;
 import network.ike.kourier.Ids;
 import network.ike.kourier.KourierException;
@@ -15,6 +16,7 @@ import network.ike.kourier.KourierFile;
 import network.ike.kourier.KourierPattern;
 import network.ike.kourier.KourierTerm;
 import network.ike.kourier.MailKourier;
+import network.ike.kourier.RegistryFile;
 import network.ike.kourier.StationKey;
 import network.ike.kourier.api.MailAdapter.MailFact;
 import network.ike.kourier.api.MailAdapter.MailLocation;
@@ -106,8 +108,11 @@ public final class GoldenKouriers {
         return names;
     }
 
+    /** The grounds text of the golden language station's recommendation, before encryption. */
+    public static final String GROUNDS = "The message asks the owner to confirm an agenda before Thursday.";
+
     /**
-     * The invented message every golden kourier is about.
+     * The invented message that every golden kourier is about.
      *
      * @return the message as a mail adapter would report it
      */
@@ -198,15 +203,16 @@ public final class GoldenKouriers {
         long t0 = RECEIVED.toEpochMilli();
 
         Commit launch = MailKourier.launch(message(), POLICY, 16L, key("Golden mail adapter"),
-                List.of(key("Golden language station"), key("Golden curator")),
+                RegistryFile.read(registry(), UUID::equals).readersFor(TOPIC),
                 StationKey.testRandom("golden kourier content|" + message().messageIdentifier()));
         UUID kourier = launch.kourier();
+        UUID cipher = KourierTerm.AES_256_GCM_CIPHER.id();
+        byte[] noGrounds = new byte[0];
 
         UUID archiveRec = MailKourier.recommendationId(kourier, scoring, kourier, assertMove, choose, archive);
         Commit scored = new CommitBuilder(kourier, scoring, MODULE, t0 + 1, List.of(launch))
                 .semantic(archiveRec, KourierPattern.RECOMMENDATION, kourier,
-                        assertMove, choose, selection, archive, noGround,
-                        "No earlier message from this sender has a reply by the owner.",
+                        assertMove, choose, selection, archive, noGround, cipher, noGrounds,
                         List.of(launch.id()), List.of())
                 .semantic(MailKourier.scoreId(archiveRec, scoring, KourierTerm.CALIBRATED_PROBABILITY.id()),
                         KourierPattern.RECOMMENDATION_SCORE, archiveRec,
@@ -214,10 +220,11 @@ public final class GoldenKouriers {
                 .seal(key("Golden scoring station"));
 
         UUID replyRec = MailKourier.recommendationId(kourier, language, kourier, assertMove, choose, reply);
+        byte[] contentKey = MailKourier.contentKey(List.of(launch), key("Golden language station"));
         Commit read = new CommitBuilder(kourier, language, MODULE, t0 + 1, List.of(launch))
                 .semantic(replyRec, KourierPattern.RECOMMENDATION, kourier,
-                        assertMove, choose, selection, reply, noGround,
-                        "The message asks the owner to confirm an agenda before Thursday.",
+                        assertMove, choose, selection, reply, noGround, cipher,
+                        ContentCrypto.encryptText(contentKey, kourier, replyRec, GROUNDS),
                         List.of(launch.id()), List.of())
                 .seal(key("Golden language station"));
 
@@ -231,7 +238,7 @@ public final class GoldenKouriers {
         UUID ratification = MailKourier.recommendationId(kourier, curator, replyRec, concede, choose, reply);
         Commit ratified = new CommitBuilder(kourier, curator, MODULE, RATIFIED.toEpochMilli(), List.of(roundOne))
                 .semantic(ratification, KourierPattern.RECOMMENDATION, replyRec,
-                        concede, choose, selection, reply, noGround, "",
+                        concede, choose, selection, reply, noGround, cipher, noGrounds,
                         List.of(roundOne.id()), List.of())
                 .seal(key("Golden curator"));
 
@@ -296,7 +303,10 @@ public final class GoldenKouriers {
             messages.add(semantic(stampId, Ids.t5(station, "station-capability|" + TOPIC),
                     KourierPattern.STATION_CAPABILITY, station,
                     STATIONS.get(name).id(), TOPIC, moves, priority,
-                    "file:/var/kourier/" + folder + "/in", "development latest"));
+                    "file:/var/kourier/" + folder + "/in",
+                    STATIONS.get(name) == KourierTerm.LANGUAGE_STATION
+                            || STATIONS.get(name) == KourierTerm.CURATOR_STATION,
+                    "development latest"));
         }
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try {

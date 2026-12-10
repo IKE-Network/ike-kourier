@@ -1,7 +1,7 @@
 kourier 2dc39aaa-be84-59a9-ab89-0f4f5fb66e99
 commits 3
-head    048bca88-2795-54b1-b0df-188562403538  commit hash 6777bfa87154f1c35225624a807cd9235e15cd60cbe1352c808a54602903b004
-head    f3e98b6a-f863-5855-96ae-6ff7f730b2d2  commit hash 7f0ca76311c8abfd057f4a7882c3a88370d627da041130767e248164457f93c7
+head    048bca88-2795-54b1-b0df-188562403538  commit hash c88525605c01835588ff70ba971ac46c60bd61996391e589c54f205eaf9a002e
+head    f3e98b6a-f863-5855-96ae-6ff7f730b2d2  commit hash 5be755f76401bdbc1f31bcf55008b8d213105fc84c28468a57e7a1ea3d64a035
 
 == commit 1: 3a33479c-c10a-5cb7-8890-a985995701ae
   status Active state <09f12001> | time 2026-12-07T15:32:14Z | author Golden mail adapter <6f8a7929> | module Kourier module <90f83144> | path Development path <1f200ca6>
@@ -93,7 +93,8 @@ head    f3e98b6a-f863-5855-96ae-6ff7f730b2d2  commit hash 7f0ca76311c8abfd057f4a
     - Formal system: Concept selection <c38c5ba7>
     - Recommended value: Archive mail <4841b986>
     - Ground class: Ground not applicable <d5f000db>
-    - Grounds text: "No earlier message from this sender has a reply by the owner."
+    - Content cipher: AES-256-GCM cipher <916c80e8>
+    - Grounds text: 0 bytes 
     - Read binding: [3a33479c-c10a-5cb7-8890-a985995701ae]
     - Superseded recommendations: []
   semantic ed9d28a1-a491-582a-b0a0-61d8a151deb6
@@ -109,11 +110,11 @@ head    f3e98b6a-f863-5855-96ae-6ff7f730b2d2  commit hash 7f0ca76311c8abfd057f4a
     - Prior commits: [3a33479c-c10a-5cb7-8890-a985995701ae]
     - Prior commit hashes: 32 bytes 547a2a872a7043ef8eb5dcc4e2f1814d0765ee894ed29f500fbd897cbfefec40
     - Hash algorithm: SHA-256 hash <75b5a27d>
-    - Content hash: 32 bytes 920c02a608cd192f41d109c761c5d952224d4ac4d13cd393bcc643fd4b105241
-    - Commit hash: 32 bytes 6777bfa87154f1c35225624a807cd9235e15cd60cbe1352c808a54602903b004
+    - Content hash: 32 bytes 02ba752db5ed9103523b11d5931a73136c8a3ff1301a33cab1614bb051b73cab
+    - Commit hash: 32 bytes c88525605c01835588ff70ba971ac46c60bd61996391e589c54f205eaf9a002e
     - Signature algorithm: Ed25519 signature <7e8d51ce>
     - Signing key: Golden scoring station key 1 <dfedcdda>
-    - Signature: 64 bytes 7d8925ec6ce6ae516f64ce925925e9fdf67a1917cd241369c1ada642e3656d412ef21c1f72c87007d13747147f90075e72d7c24d1658a678898fa3b23b1d6700
+    - Signature: 64 bytes 4e532df400c97584919dfe7d6f5a90fb8b82df9594cb36e4b4b159daabac7701f509109988b7f17196ac3b1ade45949a0acfbdba2a6683abc35309de8ea6de09
 
 == commit 3: f3e98b6a-f863-5855-96ae-6ff7f730b2d2
   status Active state <09f12001> | time 2026-12-07T15:32:14.001Z | author Golden language station <545c46c5> | module Kourier module <90f83144> | path Development path <1f200ca6>
@@ -125,7 +126,8 @@ head    f3e98b6a-f863-5855-96ae-6ff7f730b2d2  commit hash 7f0ca76311c8abfd057f4a
     - Formal system: Concept selection <c38c5ba7>
     - Recommended value: Reply needed <bf22c022>
     - Ground class: Ground not applicable <d5f000db>
-    - Grounds text: "The message asks the owner to confirm an agenda before Thursday."
+    - Content cipher: AES-256-GCM cipher <916c80e8>
+    - Grounds text: 92 bytes ee4b28e59f2183a75e10eee8a9e0058c974d24813e0cf6f9177fb771b17684c4af021abfff4c9a36e959d47659f447bb198f11e39b185d142592e3223138c32779c219eaab71668a268d2c74a2d9481910108851832f5ac94b7062ec
     - Read binding: [3a33479c-c10a-5cb7-8890-a985995701ae]
     - Superseded recommendations: []
   seal
@@ -135,8 +137,8 @@ head    f3e98b6a-f863-5855-96ae-6ff7f730b2d2  commit hash 7f0ca76311c8abfd057f4a
     - Prior commits: [3a33479c-c10a-5cb7-8890-a985995701ae]
     - Prior commit hashes: 32 bytes 547a2a872a7043ef8eb5dcc4e2f1814d0765ee894ed29f500fbd897cbfefec40
     - Hash algorithm: SHA-256 hash <75b5a27d>
-    - Content hash: 32 bytes 8fc6ffe7cf3827905199729c6f315ce40e12e1f3caecd03e65e7c8f07ee554d9
-    - Commit hash: 32 bytes 7f0ca76311c8abfd057f4a7882c3a88370d627da041130767e248164457f93c7
+    - Content hash: 32 bytes 9ad4223098ffd9569219975594531d91a8712eb3f180a80eb81ee7ec1087a3de
+    - Commit hash: 32 bytes 5be755f76401bdbc1f31bcf55008b8d213105fc84c28468a57e7a1ea3d64a035
     - Signature algorithm: Ed25519 signature <7e8d51ce>
     - Signing key: Golden language station key 1 <9e3408c3>
-    - Signature: 64 bytes 53244599be07dc47a98bbe36974500dfa876673c72d5441e080c4d0249be958011584b386a269e71487df59faa702d51f39c6d1e1132bf155adabc98c7f16006
+    - Signature: 64 bytes 5361811ef01bd751f9439fc9d92d0e57e9a52e831f07d50a92344ed2e0e835f32985b81fd6c1a3de2a994d5e9d3bb47a74d85c74bb5bbf8ea21615d788253f00

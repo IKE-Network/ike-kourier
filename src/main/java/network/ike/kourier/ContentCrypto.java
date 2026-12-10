@@ -27,6 +27,9 @@ public final class ContentCrypto {
     /** The text bound into every grant's key derivation. */
     public static final String GRANT_DOMAIN = "IKE-KOURIER-GRANT-V0\0";
 
+    /** The text bound into the nonce of every encrypted text field. */
+    public static final String FIELD_DOMAIN = "IKE-KOURIER-FIELD-V0\0";
+
     private static final int NONCE_BYTES = 12;
     private static final int TAG_BITS = 128;
 
@@ -71,6 +74,64 @@ public final class ContentCrypto {
         out.writeBytes(nonce);
         out.writeBytes(gcm(Cipher.ENCRYPT_MODE, contentKey, nonce, Ids.raw(kourier), content));
         return out.toByteArray();
+    }
+
+    /**
+     * Encrypts the text of one field of one semantic, the same bytes every time for the same
+     * text. The nonce is the first 12 bytes of HMAC-SHA256 under the content key over the field
+     * domain text, the semantic's UUID and the text, so a station that repeats a commit repeats
+     * its bytes. The kourier's and the semantic's UUIDs are bound in. Empty text is written as
+     * no bytes.
+     *
+     * @param contentKey the 32 byte content key
+     * @param kourier    the kourier's UUID
+     * @param semantic   the UUID of the semantic that holds the field
+     * @param text       the text
+     * @return the encrypted text, or no bytes for empty text
+     */
+    public static byte[] encryptText(byte[] contentKey, UUID kourier, UUID semantic, String text) {
+        if (text.isEmpty()) {
+            return new byte[0];
+        }
+        byte[] plain = text.getBytes(StandardCharsets.UTF_8);
+        ByteArrayOutputStream nonceInput = new ByteArrayOutputStream();
+        nonceInput.writeBytes(FIELD_DOMAIN.getBytes(StandardCharsets.US_ASCII));
+        nonceInput.writeBytes(Ids.raw(semantic));
+        nonceInput.writeBytes(plain);
+        byte[] nonce = Arrays.copyOf(hmac(contentKey, nonceInput.toByteArray()), NONCE_BYTES);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        out.writeBytes(nonce);
+        out.writeBytes(gcm(Cipher.ENCRYPT_MODE, contentKey, nonce, fieldData(kourier, semantic), plain));
+        return out.toByteArray();
+    }
+
+    /**
+     * Decrypts text that {@link #encryptText} wrote.
+     *
+     * @param contentKey the 32 byte content key
+     * @param kourier    the kourier's UUID
+     * @param semantic   the UUID of the semantic that holds the field
+     * @param encrypted  the nonce and ciphertext, or no bytes
+     * @return the text, empty for no bytes
+     * @throws KourierException if the key is wrong or the bytes were changed or moved
+     */
+    public static String decryptText(byte[] contentKey, UUID kourier, UUID semantic, byte[] encrypted) {
+        if (encrypted.length == 0) {
+            return "";
+        }
+        if (encrypted.length < NONCE_BYTES + TAG_BITS / 8) {
+            throw new KourierException("Encrypted text is at least a nonce and a tag.");
+        }
+        return new String(gcm(Cipher.DECRYPT_MODE, contentKey, Arrays.copyOf(encrypted, NONCE_BYTES),
+                fieldData(kourier, semantic), Arrays.copyOfRange(encrypted, NONCE_BYTES, encrypted.length)),
+                StandardCharsets.UTF_8);
+    }
+
+    private static byte[] fieldData(UUID kourier, UUID semantic) {
+        ByteArrayOutputStream data = new ByteArrayOutputStream();
+        data.writeBytes(Ids.raw(kourier));
+        data.writeBytes(Ids.raw(semantic));
+        return data.toByteArray();
     }
 
     /**

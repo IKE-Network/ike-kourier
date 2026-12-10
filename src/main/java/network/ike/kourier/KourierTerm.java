@@ -142,7 +142,9 @@ public enum KourierTerm {
     OWNER_INSTRUCTION("Owner instruction", "Ground class",
             "A ground class: the reason is a standing instruction the owner gave."),
     GROUNDS_TEXT("Grounds text", "Kourier model",
-            "The reason for a move in words a person can read. It may be empty."),
+            "The reason for a move in words a person can read, encrypted with the content cipher"
+                    + " under the kourier's content key. It is empty when the station gives no"
+                    + " reason or holds no content grant."),
     READ_BINDING("Read binding", "Kourier model",
             "The commits a recommendation was computed against: the heads of the kourier the"
                     + " station read."),
@@ -272,6 +274,8 @@ public enum KourierTerm {
                     + " number is preferred."),
     DELIVERY_LOCATOR("Delivery locator", "Kourier model",
             "Where a kourier for a station is delivered, such as a folder on a host."),
+    READS_CONTENT("Reads content", "Kourier model",
+            "Whether a station is granted the content key of the kouriers it handles."),
     COORDINATE_SIGNATURE("Coordinate signature", "Kourier model",
             "The view a station computes with, written down so that a replay uses the same."),
 

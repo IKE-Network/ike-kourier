@@ -57,7 +57,8 @@ public enum KourierPattern {
                     + " recommendations a refinement replaces.",
             f("Dialog move", CONCEPT), f("Recommended operation", CONCEPT),
             f("Formal system", CONCEPT), f("Recommended value", COMPONENT),
-            f("Ground class", CONCEPT), f("Grounds text", STRING),
+            f("Ground class", CONCEPT), f("Content cipher", CONCEPT),
+            f("Grounds text", BYTE_ARRAY),
             f("Read binding", ID_LIST), f("Superseded recommendations", ID_LIST)),
 
     /** On a recommendation: a score. */
@@ -95,11 +96,11 @@ public enum KourierPattern {
     STATION_CAPABILITY("Station capability pattern", "Station capability", "Station matching",
             "the station concept",
             "On a station: its kind, the topic it handles, the moves it may make, its order of"
-                    + " preference, where kouriers for it are delivered and the view it computes"
-                    + " with.",
+                    + " preference, where kouriers for it are delivered, whether it reads content"
+                    + " and the view it computes with.",
             f("Station kind", CONCEPT), f("Handled topic", CONCEPT), f("Admissible moves", ID_SET),
             f("Match priority", LONG), f("Delivery locator", STRING),
-            f("Coordinate signature", STRING)),
+            f("Reads content", BOOLEAN), f("Coordinate signature", STRING)),
 
     /** On a station: its public keys. */
     STATION_KEY("Station key pattern", "Station key", "Station authentication",

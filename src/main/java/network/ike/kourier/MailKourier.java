@@ -191,6 +191,23 @@ public final class MailKourier {
     }
 
     /**
+     * Reads the grounds text of a recommendation with a station's keys.
+     *
+     * @param commits        the kourier's commits
+     * @param recommendation the UUID of the Recommendation semantic
+     * @param reader         the station's keys, with the encryption private key
+     * @return the grounds text, empty when the station gave none
+     * @throws KourierException if the kourier has no grant to the station's key
+     */
+    public static String groundsText(Collection<Commit> commits, UUID recommendation, StationKey reader) {
+        KourierPattern p = KourierPattern.RECOMMENDATION;
+        UUID kourier = commits.iterator().next().kourier();
+        KourierView.Entry entry = KourierView.of(commits).history(recommendation).getLast();
+        return ContentCrypto.decryptText(contentKey(commits, reader), kourier, recommendation,
+                entry.field(p, "Grounds text").getBytesValue().toByteArray());
+    }
+
+    /**
      * Opens the content key of a mail triage kourier with a station's keys.
      *
      * @param commits the kourier's commits

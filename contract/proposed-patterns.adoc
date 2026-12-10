@@ -75,9 +75,10 @@ Identifier:: `3abb7f9e-eb48-51ab-b206-d3dbb6d361c9`
 | 2 | Formal system | Concept | `public_id`
 | 3 | Recommended value | Component | `public_id`
 | 4 | Ground class | Concept | `public_id`
-| 5 | Grounds text | String | `string_value`
-| 6 | Read binding | Component id list | `public_ids`
-| 7 | Superseded recommendations | Component id list | `public_ids`
+| 5 | Content cipher | Concept | `public_id`
+| 6 | Grounds text | Byte array | `bytes_value`
+| 7 | Read binding | Component id list | `public_ids`
+| 8 | Superseded recommendations | Component id list | `public_ids`
 |===
 
 === Recommendation score pattern
@@ -156,7 +157,7 @@ Identifier:: `fcb38857-e0c0-522f-8dd7-a04a24376f86`
 
 === Station capability pattern
 
-On a station: its kind, the topic it handles, the moves it may make, its order of preference, where kouriers for it are delivered and the view it computes with.
+On a station: its kind, the topic it handles, the moves it may make, its order of preference, where kouriers for it are delivered, whether it reads content and the view it computes with.
 
 [horizontal]
 Referenced component:: the station concept
@@ -172,7 +173,8 @@ Identifier:: `655a95cb-2c42-5bf4-9e87-e15cc0de8782`
 | 2 | Admissible moves | Component id set | `public_idset`
 | 3 | Match priority | Long | `long`
 | 4 | Delivery locator | String | `string_value`
-| 5 | Coordinate signature | String | `string_value`
+| 5 | Reads content | Boolean | `boolean_value`
+| 6 | Coordinate signature | String | `string_value`
 |===
 
 === Station key pattern
@@ -356,7 +358,7 @@ Identifier:: `ce5e1853-5309-564e-b848-aa0132c5cc01`
 | Content evidence | Ground class | A ground class: the reason rests on what the message asks or tells.
 | Thread evidence | Ground class | A ground class: the reason rests on the message's thread, such as an earlier reply by the owner.
 | Owner instruction | Ground class | A ground class: the reason is a standing instruction the owner gave.
-| Grounds text | Kourier model | The reason for a move in words a person can read. It may be empty.
+| Grounds text | Kourier model | The reason for a move in words a person can read, encrypted with the content cipher under the kourier's content key. It is empty when the station gives no reason or holds no content grant.
 | Read binding | Kourier model | The commits a recommendation was computed against: the heads of the kourier the station read.
 | Superseded recommendations | Kourier model | The earlier recommendations a refine move replaces. It is empty for every other move.
 | Recommendation score | Kourier model | A number a scoring station computed for a recommendation. This is the meaning of the Recommendation score pattern.
@@ -405,6 +407,7 @@ Identifier:: `ce5e1853-5309-564e-b848-aa0132c5cc01`
 | Admissible moves | Kourier model | The dialog moves a station is allowed to make.
 | Match priority | Kourier model | The order in which stations that handle the same topic are preferred. The lower number is preferred.
 | Delivery locator | Kourier model | Where a kourier for a station is delivered, such as a folder on a host.
+| Reads content | Kourier model | Whether a station is granted the content key of the kouriers it handles.
 | Coordinate signature | Kourier model | The view a station computes with, written down so that a replay uses the same.
 | Station key | Kourier model | The public keys of a station: the key its signatures are checked with and the key content is granted to. This is the meaning of the Station key pattern.
 | Station authentication | Kourier model | The purpose of checking that a commit was written by the station named as its author. This is the purpose of the Station key pattern and of its fields.

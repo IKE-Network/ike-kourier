@@ -81,6 +81,7 @@ public final class RegistryFile implements CapabilityRegistry {
                     Ids.uuid(fields.get(p.indexOf("Handled topic")).getPublicId()), moves,
                     fields.get(p.indexOf("Match priority")).getLong().getValue(),
                     fields.get(p.indexOf("Delivery locator")).getStringValue(),
+                    fields.get(p.indexOf("Reads content")).getBooleanValue(),
                     fields.get(p.indexOf("Coordinate signature")).getStringValue()));
         }
     }
@@ -88,6 +89,25 @@ public final class RegistryFile implements CapabilityRegistry {
     @Override
     public Optional<StationKey> key(UUID keySemantic) {
         return Optional.ofNullable(keys.get(keySemantic));
+    }
+
+    @Override
+    public List<StationKey> readersFor(UUID requestTopic) {
+        List<StationKey> readers = new ArrayList<>();
+        for (Capability capability : stationsFor(requestTopic)) {
+            if (!capability.readsContent()) {
+                continue;
+            }
+            StationKey current = null;
+            int number = 1;
+            while (keys.containsKey(StationKey.keySemanticId(capability.station(), number))) {
+                current = keys.get(StationKey.keySemanticId(capability.station(), number++));
+            }
+            if (current != null) {
+                readers.add(current);
+            }
+        }
+        return readers;
     }
 
     @Override
