@@ -27,6 +27,8 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -165,6 +167,7 @@ public final class StationRunner {
         private final List<Launching> launchers = new ArrayList<>();
         private Intake intake;
         private Function<String, KourierTransport> transports = locator -> null;
+        private Set<UUID> curators = Set.of();
         private Duration quietPeriod = Duration.ZERO;
 
         private Builder(KourierNode node, CapabilityRegistry registry) {
@@ -260,6 +263,20 @@ public final class StationRunner {
         }
 
         /**
+         * Names the fleet's curator stations, in the fleet's order. A kourier that waits for the
+         * curator stays with the curator it reached ({@link CuratorHold}): no other station adds
+         * to it and it is delivered only to that curator's node. A runner that names no
+         * curators holds nothing: every station is shown every kourier, as before.
+         *
+         * @param curators the curator stations
+         * @return this builder
+         */
+        public Builder curators(Collection<UUID> curators) {
+            this.curators = new LinkedHashSet<>(Objects.requireNonNull(curators, "curators"));
+            return this;
+        }
+
+        /**
          * Makes the runner and registers its change listener on the node.
          *
          * @return the runner
@@ -274,6 +291,7 @@ public final class StationRunner {
     private final List<Local> stations;
     private final List<Launching> launchers;
     private final Set<UUID> localStations = new HashSet<>();
+    private final Set<UUID> curators;
     private final Intake intake;
     private final Duration quietPeriod;
     private final PassClock clock = new PassClock();
@@ -290,6 +308,7 @@ public final class StationRunner {
         this.launchers = List.copyOf(builder.launchers);
         this.intake = builder.intake;
         this.quietPeriod = builder.quietPeriod;
+        this.curators = Collections.unmodifiableSet(new LinkedHashSet<>(builder.curators));
         for (Local local : stations) {
             localStations.add(local.id());
         }
@@ -474,9 +493,15 @@ public final class StationRunner {
             return false;
         }
         List<Commit> snapshot = held.get();
+        // A kourier that waits for the curator is shown to that curator alone.
+        boolean waiting = !curators.isEmpty() && CuratorHold.waitingOn(snapshot).isPresent();
+        Optional<UUID> reached = waiting ? CuratorHold.reached(snapshot, curators, locators(snapshot)) : Optional.empty();
         Map<Local, Commit> written = new LinkedHashMap<>();
         for (Local local : stations) {
             if (local.phase() != phase) {
+                continue;
+            }
+            if (waiting && !reached.map(local.id()::equals).orElse(false)) {
                 continue;
             }
             try {
@@ -605,6 +630,16 @@ public final class StationRunner {
      * kourier's requests, without the locators a station of this node declares.
      */
     private List<String> remoteLocators(List<Commit> commits) {
+        if (!curators.isEmpty() && CuratorHold.waitingOn(commits).isPresent()) {
+            // A kourier that waits for the curator goes to that curator's node alone.
+            Map<UUID, String> locators = locators(commits);
+            Optional<UUID> reached = CuratorHold.reached(commits, curators, locators);
+            if (reached.isEmpty() || localStations.contains(reached.get())) {
+                return List.of();
+            }
+            String locator = locators.get(reached.get());
+            return locator == null || locator.isBlank() ? List.of() : List.of(locator);
+        }
         Set<String> own = new HashSet<>();
         Set<String> remote = new LinkedHashSet<>();
         Set<UUID> topics = new LinkedHashSet<>();
@@ -626,6 +661,20 @@ public final class StationRunner {
         }
         remote.removeAll(own);
         return new ArrayList<>(remote);
+    }
+
+    /** The delivery folder of every station that handles a topic of a kourier's requests. */
+    private Map<UUID, String> locators(List<Commit> commits) {
+        Map<UUID, String> locators = new HashMap<>();
+        for (KourierView.Entry request : KourierView.of(commits).latest(KourierPattern.KOURIER_REQUEST)) {
+            UUID topic = Ids.uuid(request.field(KourierPattern.KOURIER_REQUEST, "Request topic").getPublicId());
+            for (CapabilityRegistry.Capability capability : registry.stationsFor(topic)) {
+                if (capability.deliveryLocator() != null && !capability.deliveryLocator().isBlank()) {
+                    locators.putIfAbsent(capability.station(), capability.deliveryLocator());
+                }
+            }
+        }
+        return locators;
     }
 
     private List<UUID> drainNoticed() {

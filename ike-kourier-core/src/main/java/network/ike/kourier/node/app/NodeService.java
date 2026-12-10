@@ -82,7 +82,8 @@ public final class NodeService implements AutoCloseable {
 
         StationRunner.Builder builder = StationRunner.on(node, registry)
                 .quietPeriod(settings.quietPeriod())
-                .transports(NodeService.this::transport);
+                .transports(NodeService.this::transport)
+                .curators(curators);
         UUID scoring = settings.stations().get(Role.SCORING);
         if (scoring != null) {
             builder.station(Phase.CONTRIBUTE, ScoringStation.of(vault, scoring, ScoringHistory.of(node)));

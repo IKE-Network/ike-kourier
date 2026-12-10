@@ -189,6 +189,56 @@ class NodeCommandTest {
     }
 
     @Test
+    void aKourierWaitingForTheCuratorStaysWithTheCuratorItReachedWhenEveryNodeHasOne() throws IOException {
+        // Without the hold, every copy went from curator to curator until set aside.
+        // The field case of 2026-12-10: three nodes that each play every role passed a waiting
+        // kourier from curator to curator until its hop budget set it aside.
+        for (String name : List.of("node-a", "node-b", "node-c")) {
+            run("--node", name, "create", "mail-adapter", "scoring", "kernel", "curator");
+        }
+        applyFleet("node-a", "node-b", "node-c");
+        Answer launched = run("--node", "node-a", "launch-test", "approval");
+        assertEquals(0, launched.exit(), launched.err());
+        String kourier = launched.out().strip();
+
+        try (NodeService a = new NodeService(root().node("node-a"));
+             NodeService b = new NodeService(root().node("node-b"));
+             NodeService c = new NodeService(root().node("node-c"))) {
+            Instant now = Instant.now();
+            Map<String, String> settled = new LinkedHashMap<>();
+            for (int pass = 0; pass < 24; pass++) {
+                for (NodeService service : List.of(a, b, c)) {
+                    assertEquals(List.of(), service.pass(now.plusSeconds(60L * pass)).failures());
+                }
+                if (pass == 11) {
+                    for (String name : List.of("node-a", "node-b", "node-c")) {
+                        settled.put(name, run("--node", name, "kouriers").out());
+                    }
+                }
+            }
+            int waiting = 0;
+            for (String name : List.of("node-a", "node-b", "node-c")) {
+                String now24 = run("--node", name, "kouriers").out();
+                assertEquals(settled.get(name), now24, name + " changed after the kourier came to rest");
+                for (JsonNode row : JSON.readTree(now24)) {
+                    if (!row.get("kourier").asString().equals(kourier)) {
+                        continue;
+                    }
+                    assertFalse(row.get("state").asString().equals("SET_ASIDE"), name + ": " + row);
+                    assertTrue(row.get("commits").asInt() < row.get("hopBudget").asInt(), name + ": " + row);
+                    if (row.get("state").asString().equals("WAITING_FOR_CURATOR")) {
+                        waiting++;
+                        assertEquals(1, row.get("rounds").asInt(), name + ": " + row);
+                    }
+                }
+            }
+            // Each node's kernel closed its own first round, so each node's copy waits at its own
+            // node's curator; a single curator for the fleet needs a single kernel per kourier.
+            assertEquals(3, waiting, "each copy waits for the curator it reached, and stays");
+        }
+    }
+
+    @Test
     void eachTestAgentIsLaunchedAndTheFailsafeAgentIsSetAsideAfterOneCommit() throws IOException {
         run("--node", "solo", "create", "mail-adapter", "scoring", "kernel", "curator");
         Map<String, TestAgent> launched = new LinkedHashMap<>();
