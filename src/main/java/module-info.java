@@ -10,6 +10,7 @@ module network.ike.kourier {
     requires jakarta.mail;
     requires org.eclipse.angus.mail;
     requires java.net.http;
+    requires tools.jackson.databind;
 
     exports network.ike.kourier;
     exports network.ike.kourier.api;
