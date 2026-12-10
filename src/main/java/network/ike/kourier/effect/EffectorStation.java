@@ -3,6 +3,7 @@ package network.ike.kourier.effect;
 import network.ike.kourier.Commit;
 import network.ike.kourier.CommitBuilder;
 import network.ike.kourier.Ids;
+import network.ike.kourier.KourierException;
 import network.ike.kourier.KourierFile;
 import network.ike.kourier.KourierPattern;
 import network.ike.kourier.KourierTerm;
@@ -30,6 +31,14 @@ import java.util.UUID;
  * effect (delivery rule D10). A disposition that is settled again after its effects were
  * recorded is not acted on again: undoing or redoing an effect needs a person's confirmation
  * and is not designed.
+ *
+ * <h2>The hop budget</h2>
+ *
+ * <p>The station does nothing, in the mail store or in the kourier, when the number of commits
+ * after the launch commit has reached the envelope's hop budget (delivery rule D9). Such a
+ * kourier is set aside for a person, and the effect commit would be one commit more than the
+ * budget allows. The budget is read from the launch commit only, as the kernel reads it. The
+ * check comes before the mail store is reached, so a kourier over its budget changes no mail.
  *
  * <h2>Whose records it believes</h2>
  *
@@ -60,6 +69,7 @@ public final class EffectorStation implements Station {
     private static final KourierPattern EFFECT = KourierPattern.EFFECT_RECORD;
     private static final KourierPattern LOCATION = KourierPattern.MAIL_STORE_LOCATION;
     private static final KourierPattern MESSAGE = KourierPattern.MAIL_MESSAGE;
+    private static final KourierPattern ENVELOPE = KourierPattern.KOURIER_ENVELOPE;
 
     private final StationKey key;
     private final MailEffector effector;
@@ -108,8 +118,9 @@ public final class EffectorStation implements Station {
      *
      * @param commits the kourier's commits, in any order
      * @return the station's signed commit with the Effect records, or empty when the kourier
-     *         has no settled disposition by a settling station or already has an Effect record
-     *         on it
+     *         has no settled disposition by a settling station, already has an Effect record
+     *         on it, or has used up its hop budget
+     * @throws KourierException if the launch commit writes no envelope
      */
     @Override
     public Optional<Commit> contribute(List<Commit> commits) {
@@ -138,6 +149,9 @@ public final class EffectorStation implements Station {
             if (record.referencedComponent().equals(disposition.semantic())) {
                 return Optional.empty();
             }
+        }
+        if (ordered.size() - 1 >= hopBudget(view, launch)) {
+            return Optional.empty();
         }
         UUID chosen = Ids.uuid(disposition.field(DISPOSITION, "Chosen disposition").getPublicId());
 
@@ -202,5 +216,15 @@ public final class EffectorStation implements Station {
             }
         }
         return found;
+    }
+
+    /** The hop budget the launch commit's envelope gives the kourier. */
+    private static long hopBudget(KourierView view, Commit launch) {
+        for (KourierView.Entry version : view.history(launch.kourier())) {
+            if (version.commit().equals(launch.id()) && version.patternId().equals(ENVELOPE.id())) {
+                return version.field(ENVELOPE, "Hop budget").getLong().getValue();
+            }
+        }
+        throw new KourierException("The launch commit writes the kourier's envelope.");
     }
 }

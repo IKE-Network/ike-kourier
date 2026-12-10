@@ -2,6 +2,7 @@ package network.ike.kourier.mail.imap;
 
 import jakarta.mail.AuthenticationFailedException;
 import jakarta.mail.FetchProfile;
+import jakarta.mail.Flags;
 import jakarta.mail.Folder;
 import jakarta.mail.Message;
 import jakarta.mail.MessagingException;
@@ -36,6 +37,10 @@ import java.util.function.Supplier;
  * <p><b>The store is never changed.</b> Every folder is opened read-only, which is the IMAP
  * {@code EXAMINE} command, and message bytes are fetched with {@code BODY.PEEK[]}, so a scan
  * sets no flag, the Seen flag included.
+ *
+ * <p><b>Drafts are not mail to triage.</b> A message that carries the IMAP Draft flag is left
+ * out of every scan, in whatever folder it is. A draft is something the owner or an effector is
+ * still writing, so an effector's reply draft never becomes a kourier of its own.
  *
  * <p><b>The content is the message as the store returns it.</b> The whole message is fetched
  * once, byte for byte. The digest is the SHA-256 of those bytes, the size is their count, and
@@ -191,8 +196,12 @@ public final class ImapMailAdapter implements MailAdapter {
             FetchProfile profile = new FetchProfile();
             profile.add(UIDFolder.FetchProfileItem.UID);
             profile.add(FetchProfile.Item.ENVELOPE);
+            profile.add(FetchProfile.Item.FLAGS);
             folder.fetch(messages, profile);
             for (Message message : messages) {
+                if (message.isSet(Flags.Flag.DRAFT)) {
+                    continue;
+                }
                 Instant received = received(message, name);
                 if (received.isBefore(since)) {
                     continue;

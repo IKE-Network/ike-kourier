@@ -463,30 +463,17 @@ class MailTriageEndToEndTest {
         assertArrayEquals(stored, Files.readAllBytes(stateFile));
         assertEquals(inbox, mail.held("INBOX"));
 
-        // Point (a), when Drafts is a scanned folder. This records what the pieces do today, which
-        // is not what one would want: the effector's own empty reply draft is a message like any
-        // other to the adapter, so it gets a kourier of its own with an outstanding triage
-        // request. The draft has no Message-ID, so that kourier is named by the draft's digest.
-        // The original message's kourier is untouched. Nothing in the adapter or the launching
-        // station leaves out messages flagged as drafts or folders the effector writes to.
-        assertEquals("", drafts.getFirst().messageIdentifier());
+        // Point (a), when Drafts is a scanned folder. The effector's reply draft carries the Draft
+        // flag, and the adapter leaves drafts out of every scan, so the draft gets no kourier of
+        // its own and the original message's kourier is untouched.
+        assertEquals("\\Draft", drafts.getFirst().flags());
         MailLaunchStation wide = new MailLaunchStation(adapter(List.of("INBOX", "Drafts")), registry,
                 vault.stationKey(MAIL_ADAPTER), policy.policy(), HOP_BUDGET, node);
         MailLaunchStation.ScanOutcome widened = wide.scan(Instant.EPOCH);
+        assertEquals(List.of(), widened.launched());
         assertEquals(List.of(), widened.relocated());
         assertEquals(List.of(kourier), widened.unchanged());
-        assertEquals(1, widened.launched().size());
-        UUID draftKourier = widened.launched().getFirst();
-        assertFalse(draftKourier.equals(kourier));
-        KourierView draftView = KourierView.of(node.commits(draftKourier).orElseThrow());
-        KourierView.Entry draftMessage = draftView.latest(KourierPattern.MAIL_MESSAGE).getFirst();
-        assertTrue(draftMessage.field(KourierPattern.MAIL_MESSAGE, "Message identifier").getStringValue()
-                .startsWith("digest:"));
-        assertEquals("<" + MESSAGE_IDENTIFIER + ">",
-                draftMessage.field(KourierPattern.MAIL_MESSAGE, "In reply to").getStringValue());
-        assertEquals("Drafts", draftView.latest(KourierPattern.MAIL_STORE_LOCATION).getFirst()
-                .field(KourierPattern.MAIL_STORE_LOCATION, "Mail folder").getStringValue());
-        assertEquals(1, draftView.outstandingRequests().size());
+        assertEquals(1, node.kouriers().size());
         assertArrayEquals(stored, Files.readAllBytes(stateFile), "the original kourier is as it was");
         assertEquals(drafts, mail.held("Drafts"), "a scan changes nothing in the store");
     }

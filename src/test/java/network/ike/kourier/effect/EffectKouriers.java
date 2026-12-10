@@ -85,7 +85,13 @@ final class EffectKouriers {
      * @return five commits, in canonical order
      */
     static List<Commit> ended(MailFact fact, KourierTerm disposition, KourierTerm outcome, String settler) {
-        Commit launch = MailKourier.launch(fact, POLICY, 16L, GoldenKouriers.key("Golden mail adapter"),
+        return ended(fact, disposition, outcome, settler, 16L);
+    }
+
+    /** The same kourier with a hop budget of the caller's choosing. It has four commits after launch. */
+    static List<Commit> ended(MailFact fact, KourierTerm disposition, KourierTerm outcome, String settler,
+                              long hopBudget) {
+        Commit launch = MailKourier.launch(fact, POLICY, hopBudget, GoldenKouriers.key("Golden mail adapter"),
                 registry().readersFor(TOPIC),
                 StationKey.testRandom("effector test content|" + fact.messageIdentifier()));
         UUID kourier = launch.kourier();

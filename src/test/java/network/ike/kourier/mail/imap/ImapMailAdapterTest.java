@@ -160,6 +160,20 @@ class ImapMailAdapterTest {
     }
 
     @Test
+    void aDraftIsLeftOutOfAScanInAnyFolder() throws Exception {
+        Flags draft = new Flags(Flags.Flag.DRAFT);
+        server.createFolder("Drafts");
+        server.deliver("INBOX", numbered(1), RECEIVED, new Flags());
+        server.deliver("INBOX", numbered(2), RECEIVED.plusSeconds(1), draft);
+        server.deliver("Drafts", numbered(3), RECEIVED.plusSeconds(2), draft);
+        Map<Long, String> before = server.flags("INBOX");
+        ImapMailAdapter adapter = server.adapter(List.of("INBOX", "Drafts"), "");
+
+        assertEquals(List.of("n1@mail.example.org"), identifiers(adapter.scan(Instant.EPOCH)));
+        assertEquals(before, server.flags("INBOX"));
+    }
+
+    @Test
     void aScanReturnsMessagesReceivedAtOrAfterTheTimeOldestFirst() throws Exception {
         Instant early = Instant.parse("2026-12-01T08:00:00Z");
         Instant middle = Instant.parse("2026-12-05T08:00:00Z");

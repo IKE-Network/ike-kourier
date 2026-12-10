@@ -139,6 +139,21 @@ class EffectorStationTest {
     }
 
     @Test
+    void aKourierThatHasUsedUpItsHopBudgetIsNotActedOn() {
+        List<Commit> atBudget = EffectKouriers.ended(second, KourierTerm.ARCHIVE_MAIL,
+                KourierTerm.THREAD_SETTLED, "Golden kernel", 4L);
+        KourierFile.verify(atBudget, EffectKouriers.registry());
+
+        assertTrue(station().contribute(atBudget).isEmpty());
+        assertNothingChanged();
+
+        List<Commit> oneLeft = EffectKouriers.ended(second, KourierTerm.ARCHIVE_MAIL,
+                KourierTerm.THREAD_SETTLED, "Golden kernel", 5L);
+        assertTrue(station().contribute(oneLeft).isPresent());
+        assertEquals(1, mailbox.held("Archive").size());
+    }
+
+    @Test
     void runTwiceTheStationWritesOneEffectRecordAndActsOnce() {
         List<Commit> kourier = EffectKouriers.settled(second, KourierTerm.ARCHIVE_MAIL);
         EffectorStation station = station();
