@@ -7,19 +7,16 @@ import java.nio.file.Path;
 import java.util.Objects;
 
 /**
- * The home folder of a machine's kourier node and where each thing in it is kept.
+ * The home folder of one kourier node and where each thing in it is kept. A machine may hold
+ * several nodes, each in its own folder under a {@link KourierRoot}.
  *
- * <p>The home is {@code ~/.ike/kourier} unless the environment variable
- * {@code IKE_KOURIER_HOME} names another folder. It is never under the synced
+ * <p>A home is never under the synced
  * {@code ~/ike-dev}: it holds the stations' private keys and the node's kouriers, and a kourier
  * reaches another machine only through a transport.
  *
  * @param folder the home folder
  */
 public record NodeHome(Path folder) {
-
-    /** The environment variable that names a home other than {@code ~/.ike/kourier}. */
-    public static final String VARIABLE = "IKE_KOURIER_HOME";
 
     /**
      * Checks the folder.
@@ -38,25 +35,21 @@ public record NodeHome(Path folder) {
     }
 
     /**
-     * The home this process should use.
+     * The node's name: the name of its folder.
      *
-     * @return the folder {@code IKE_KOURIER_HOME} names, or {@code ~/.ike/kourier}
+     * @return the name
      */
-    public static NodeHome resolve() {
-        String named = System.getenv(VARIABLE);
-        if (named != null && !named.isBlank()) {
-            return new NodeHome(Path.of(named));
-        }
-        return new NodeHome(standard());
+    public String name() {
+        return folder.getFileName().toString();
     }
 
     /**
-     * The home a node has when nothing names another.
+     * The fleet configuration the node was last given: the cards of every node of the fleet.
      *
-     * @return {@code ~/.ike/kourier}
+     * @return {@code fleet.json} in the home
      */
-    public static Path standard() {
-        return Path.of(System.getProperty("user.home"), ".ike", "kourier");
+    public Path fleet() {
+        return folder.resolve("fleet.json");
     }
 
     /**
@@ -120,15 +113,6 @@ public record NodeHome(Path folder) {
      */
     public Path spool() {
         return folder.resolve("spool");
-    }
-
-    /**
-     * The command that runs this node's software.
-     *
-     * @return {@code bin/kourier} in the home
-     */
-    public Path command() {
-        return folder.resolve("bin").resolve("kourier");
     }
 
     /**

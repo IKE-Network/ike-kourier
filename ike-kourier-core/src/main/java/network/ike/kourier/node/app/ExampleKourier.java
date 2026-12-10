@@ -63,7 +63,7 @@ public final class ExampleKourier {
      */
     public static UUID launch(NodeHome home, Instant now, TestAgent agent) {
         if (!home.initialised()) {
-            throw new KourierException("The node at " + home.folder() + " is not set up. Run: kourier init");
+            throw new KourierException("The node at " + home.folder() + " has not been created.");
         }
         NodeSettings settings = NodeSettings.read(home.settings());
         UUID adapter = settings.stations().get(Role.MAIL_ADAPTER);

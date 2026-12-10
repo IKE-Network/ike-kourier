@@ -113,6 +113,7 @@ public final class NodeInspection {
     public static String status(NodeHome home, LaunchAgent agent, String version) {
         ObjectNode status = JSON.createObjectNode();
         status.put("machine", NodeHome.machine());
+        status.put("node", home.name());
         status.put("version", version);
         status.put("home", home.folder().toString());
         status.put("initialised", home.initialised());
@@ -159,8 +160,30 @@ public final class NodeInspection {
         status.put("atRest", atRest);
         status.put("setAside", setAside);
         status.put("deadLetters", deadLetters(home));
+        status.put("inFleet", Files.isRegularFile(home.fleet()));
         status.set("stations", stations);
         return write(status);
+    }
+
+    /**
+     * The status of every node created on this machine.
+     *
+     * @param root    the machine's kourier folder
+     * @param agents  gives the launchd agent of a node
+     * @param version the version of the node software
+     * @return one JSON array of status objects, in name order
+     */
+    public static String nodes(KourierRoot root, java.util.function.Function<NodeHome, LaunchAgent> agents,
+                               String version) {
+        ArrayNode array = JSON.createArrayNode();
+        for (NodeHome home : root.nodes()) {
+            try {
+                array.add(JSON.readTree(status(home, agents.apply(home), version)));
+            } catch (JacksonException e) {
+                throw new KourierException("A node's status could not be read back.", e);
+            }
+        }
+        return write(array);
     }
 
     /**
@@ -209,8 +232,11 @@ public final class NodeInspection {
                 .orElseThrow(() -> new KourierException("This node holds no kourier " + kourier + "."));
         Map<UUID, String> names = new LinkedHashMap<>();
         NodeSettings settings = NodeSettings.read(home.settings());
+        if (Files.isRegularFile(home.fleet())) {
+            names.putAll(FleetConfiguration.read(home.fleet()).stationNames());
+        }
         for (Map.Entry<Role, UUID> station : settings.stations().entrySet()) {
-            names.put(station.getValue(), settings.machine() + " " + station.getKey().label().toLowerCase());
+            names.putIfAbsent(station.getValue(), settings.node() + " " + station.getKey().label().toLowerCase());
         }
         return KourierDump.kourier(commits, names);
     }
@@ -222,7 +248,7 @@ public final class NodeInspection {
 
     private static FileKourierNode open(NodeHome home) {
         if (!home.initialised()) {
-            throw new KourierException("The node at " + home.folder() + " is not set up. Run: kourier init");
+            throw new KourierException("The node at " + home.folder() + " has not been created.");
         }
         LiveRegistry registry = new LiveRegistry(home.registry(), UUID::equals);
         if (registry.lastLoadError().isPresent()) {
@@ -234,14 +260,27 @@ public final class NodeInspection {
     private static List<Row> rows(NodeHome home) {
         FileKourierNode node = open(home);
         NodeSettings settings = NodeSettings.read(home.settings());
-        UUID kernel = settings.stations().get(Role.KERNEL);
+        // The kernel may be a station of another node of the fleet.
+        java.util.Set<UUID> kernels = new java.util.LinkedHashSet<>();
+        if (settings.stations().get(Role.KERNEL) != null) {
+            kernels.add(settings.stations().get(Role.KERNEL));
+        }
+        if (Files.isRegularFile(home.fleet())) {
+            for (NodeCard card : FleetConfiguration.read(home.fleet()).nodes()) {
+                for (NodeCard.Station station : card.stations()) {
+                    if (station.role() == Role.KERNEL) {
+                        kernels.add(station.station());
+                    }
+                }
+            }
+        }
         List<Row> rows = new ArrayList<>();
         for (UUID kourier : node.kouriers()) {
             Optional<List<Commit>> held = node.commits(kourier);
             if (held.isEmpty() || held.get().isEmpty()) {
                 continue;
             }
-            rows.add(row(kourier, KourierFile.order(held.get()), node.isSetAside(kourier), kernel,
+            rows.add(row(kourier, KourierFile.order(held.get()), node.isSetAside(kourier), kernels,
                     changed(node, kourier)));
         }
         return rows;
@@ -263,7 +302,8 @@ public final class NodeInspection {
         return Instant.EPOCH;
     }
 
-    private static Row row(UUID kourier, List<Commit> ordered, boolean setAside, UUID kernel, Instant changed) {
+    private static Row row(UUID kourier, List<Commit> ordered, boolean setAside, java.util.Set<UUID> kernels,
+                           Instant changed) {
         KourierView view = KourierView.of(ordered);
         String subject = "";
         String sender = "";
@@ -297,7 +337,7 @@ public final class NodeInspection {
             }
         } else if (setAside) {
             state = State.SET_ASIDE;
-        } else if (heads.size() == 1 && heads.getFirst().author().equals(kernel)
+        } else if (heads.size() == 1 && kernels.contains(heads.getFirst().author())
                 && surfaced(view, heads.getFirst())) {
             state = State.WAITING_FOR_CURATOR;
         } else {
@@ -346,6 +386,16 @@ public final class NodeInspection {
         } catch (IOException e) {
             return 0;
         }
+    }
+
+    /**
+     * Whether the node's process is alive.
+     *
+     * @param home the node's home
+     * @return true while the process the status file names is alive
+     */
+    static boolean isRunning(NodeHome home) {
+        return running(home) != null;
     }
 
     /** What the status file says, when the process it names is alive; otherwise null. */

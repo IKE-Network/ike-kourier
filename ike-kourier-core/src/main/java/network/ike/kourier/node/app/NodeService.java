@@ -30,7 +30,8 @@ import java.util.function.Consumer;
  * The running node of one machine: a file node, the stations the settings name, and a station
  * runner that makes a pass at the settings' interval.
  *
- * <p>Version 0 runs the scoring station and the kernel. It takes in what arrives in the node's
+ * <p>Version 0 runs the scoring station and the kernel, where the node's settings give it those
+ * roles. It takes in what arrives in the node's
  * delivery folder and delivers onward to the stations of other machines that its registry
  * names. It runs no mail adapter, language station or effector: those need a mail account and
  * a model key, and which account a node reads is not settled.
@@ -57,7 +58,7 @@ public final class NodeService implements AutoCloseable {
      */
     public NodeService(NodeHome home) {
         if (!home.initialised()) {
-            throw new KourierException("The node at " + home.folder() + " is not set up. Run: kourier init");
+            throw new KourierException("The node at " + home.folder() + " has not been created.");
         }
         this.home = home;
         this.settings = NodeSettings.read(home.settings());
@@ -68,8 +69,16 @@ public final class NodeService implements AutoCloseable {
         }
         FileKeyVault vault = new FileKeyVault(home.keys());
         this.node = FileKourierNode.open(home.node(), registry);
+        // The curator may be a station of another node: the fleet configuration names every one.
+        Set<UUID> curators = new java.util.LinkedHashSet<>();
+        if (java.nio.file.Files.isRegularFile(home.fleet())) {
+            curators.addAll(FleetConfiguration.read(home.fleet()).curators());
+        }
         UUID curator = settings.stations().get(Role.CURATOR);
-        this.policy = new EvreteTurnPolicy(curator == null ? Set.of() : Set.of(curator));
+        if (curator != null) {
+            curators.add(curator);
+        }
+        this.policy = new EvreteTurnPolicy(curators);
 
         StationRunner.Builder builder = StationRunner.on(node, registry)
                 .quietPeriod(settings.quietPeriod())

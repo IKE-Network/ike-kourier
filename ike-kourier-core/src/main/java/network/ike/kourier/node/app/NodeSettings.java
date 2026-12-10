@@ -20,16 +20,17 @@ import java.util.UUID;
  * here, and the station concept of each role the node plays.
  *
  * <p>The file holds no credential. It is a Java properties file:
- * {@code machine}, {@code interval.seconds}, {@code quiet.seconds}, {@code hop.budget}, and one
+ * {@code machine}, {@code node}, {@code interval.seconds}, {@code quiet.seconds}, {@code hop.budget}, and one
  * {@code station.<role>} line for each role, whose value is the station concept's UUID.
  *
  * @param machine     the machine's name in the fleet
+ * @param node        the node's name on its machine
  * @param interval    the time between two passes
  * @param quietPeriod how long a kourier is unchanged before the kernel is shown it
  * @param hopBudget   the hop budget of a kourier launched on this node
  * @param stations    the station concept of each role, in the order of {@link Role}
  */
-public record NodeSettings(String machine, Duration interval, Duration quietPeriod, long hopBudget,
+public record NodeSettings(String machine, String node, Duration interval, Duration quietPeriod, long hopBudget,
                            Map<Role, UUID> stations) {
 
     /** A role a node's station plays in mail triage. */
@@ -49,6 +50,23 @@ public record NodeSettings(String machine, Duration interval, Duration quietPeri
         Role(String key, String label) {
             this.key = key;
             this.label = label;
+        }
+
+        /**
+         * The role a word names.
+         *
+         * @param word the role's word, such as {@code kernel}
+         * @return the role
+         * @throws IllegalArgumentException if no role has the word
+         */
+        public static Role of(String word) {
+            for (Role role : values()) {
+                if (role.key.equals(word)) {
+                    return role;
+                }
+            }
+            throw new IllegalArgumentException(
+                    "No station role is called " + word + ". There are: mail-adapter, scoring, kernel, curator.");
         }
 
         /**
@@ -100,6 +118,7 @@ public record NodeSettings(String machine, Duration interval, Duration quietPeri
                 }
             }
             return new NodeSettings(properties.getProperty("machine", NodeHome.machine()).strip(),
+                    properties.getProperty("node", file.toAbsolutePath().getParent().getFileName().toString()).strip(),
                     Duration.ofSeconds(Long.parseLong(properties.getProperty("interval.seconds", "5").strip())),
                     Duration.ofSeconds(Long.parseLong(properties.getProperty("quiet.seconds", "10").strip())),
                     Long.parseLong(properties.getProperty("hop.budget", "16").strip()), stations);
@@ -118,6 +137,7 @@ public record NodeSettings(String machine, Duration interval, Duration quietPeri
         StringBuilder text = new StringBuilder();
         text.append("# The kourier node of this machine. This file holds no credential.\n");
         text.append("machine=").append(machine).append('\n');
+        text.append("node=").append(node).append('\n');
         text.append("interval.seconds=").append(interval.toSeconds()).append('\n');
         text.append("quiet.seconds=").append(quietPeriod.toSeconds()).append('\n');
         text.append("hop.budget=").append(hopBudget).append('\n');

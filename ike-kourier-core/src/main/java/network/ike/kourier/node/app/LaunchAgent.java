@@ -25,7 +25,7 @@ import java.util.concurrent.TimeUnit;
  */
 public record LaunchAgent(String label, Path folder, String launchctl, long userNumber) {
 
-    /** The label of a machine's node agent. */
+    /** What the label of a node's agent begins with; the node's name follows a full stop. */
     public static final String LABEL = "network.ike.kourier.node";
 
     /**
@@ -38,19 +38,20 @@ public record LaunchAgent(String label, Path folder, String launchctl, long user
     }
 
     /**
-     * The agent of the person running this process: {@code ~/Library/LaunchAgents}, the
-     * system's {@code launchctl}, and their account's number.
+     * The agent of a node of the person running this process: {@code ~/Library/LaunchAgents},
+     * the system's {@code launchctl}, and their account's number.
      *
+     * @param node the node's name
      * @return the agent
      * @throws KourierException if the account's number cannot be found
      */
-    public static LaunchAgent standard() {
+    public static LaunchAgent standard(String node) {
         Path folder = Path.of(System.getProperty("user.home"), "Library", "LaunchAgents");
         Result id = run(List.of("/usr/bin/id", "-u"));
         if (id.exit() != 0) {
             throw new KourierException("The account's number could not be found: " + id.output());
         }
-        return new LaunchAgent(LABEL, folder, "/bin/launchctl", Long.parseLong(id.output().strip()));
+        return new LaunchAgent(LABEL + "." + node, folder, "/bin/launchctl", Long.parseLong(id.output().strip()));
     }
 
     /**
@@ -65,19 +66,20 @@ public record LaunchAgent(String label, Path folder, String launchctl, long user
     /**
      * Whether the agent's property list file exists.
      *
-     * @return true after {@link #start(NodeHome)}
+     * @return true after {@link #start(KourierRoot, NodeHome)}
      */
     public boolean installed() {
         return Files.isRegularFile(file());
     }
 
     /**
-     * The property list of the agent for a node's home.
+     * The property list of the agent for a node.
      *
+     * @param root the machine's kourier folder, whose command the agent runs
      * @param home the node's home
      * @return the file's text
      */
-    public String propertyList(NodeHome home) {
+    public String propertyList(KourierRoot root, NodeHome home) {
         String log = escape(home.log().toString());
         return """
                 <?xml version="1.0" encoding="UTF-8"?>
@@ -88,6 +90,8 @@ public record LaunchAgent(String label, Path folder, String launchctl, long user
                     <string>%s</string>
                     <key>ProgramArguments</key>
                     <array>
+                        <string>%s</string>
+                        <string>--node</string>
                         <string>%s</string>
                         <string>run</string>
                     </array>
@@ -110,22 +114,23 @@ public record LaunchAgent(String label, Path folder, String launchctl, long user
                     <string>%s</string>
                 </dict>
                 </plist>
-                """.formatted(escape(label), escape(home.command().toString()), NodeHome.VARIABLE,
-                escape(home.folder().toString()), log, log);
+                """.formatted(escape(label), escape(root.command().toString()), escape(home.name()),
+                KourierRoot.VARIABLE, escape(root.folder().toString()), log, log);
     }
 
     /**
      * Writes the property list and loads the agent, which starts the node. An agent that is
      * loaded is unloaded first, so a start after a new installation runs the new software.
      *
+     * @param root the machine's kourier folder
      * @param home the node's home
      * @throws KourierException if the file cannot be written or launchd refuses the agent
      */
-    public void start(NodeHome home) {
+    public void start(KourierRoot root, NodeHome home) {
         try {
             Files.createDirectories(folder);
             Files.createDirectories(home.log().getParent());
-            Files.writeString(file(), propertyList(home), StandardCharsets.UTF_8);
+            Files.writeString(file(), propertyList(root, home), StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new KourierException("The agent's file cannot be written: " + file(), e);
         }
