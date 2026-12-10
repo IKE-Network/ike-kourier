@@ -20,6 +20,7 @@ module network.ike.kourier {
     exports network.ike.kourier.kernel;
     exports network.ike.kourier.keys;
     exports network.ike.kourier.mail.imap;
+    exports network.ike.kourier.node.app;
     exports network.ike.kourier.node.file;
     exports network.ike.kourier.policy;
     exports network.ike.kourier.registry;
