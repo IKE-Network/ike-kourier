@@ -23,6 +23,8 @@
     <properties>
         <!-- The JavaFX build the IKE Dashboard and Komet's working set are on. -->
         <javafx.version>27.0.1.1</javafx.version>
+        <!-- The first ike-maven-plugin that notarizes an application bundle (signed-app). -->
+        <ike-kourier.notarize.version>271</ike-kourier.notarize.version>
     </properties>
 
     <dependencies>
@@ -67,4 +69,208 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!-- The application: a jpackage image of the dashboard's modules on a jlinked runtime, at
+             target/app/Kourier Dashboard.app, unsigned. Opt in with -Papp; the installer build
+             adds -Psigned-app to sign and notarize it. Its version is the build clock's
+             (ike:jpackage-props), so the newest build sorts last. The .pkg people download is
+             made from that same image into target/installer by exec:exec@jpackage-installer, run
+             after the build (and, signed, after the image is notarized). As the IKE Dashboard's. -->
+        <profile>
+            <id>app</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>network.ike.tooling</groupId>
+                        <artifactId>ike-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>jpackage-props</id>
+                                <goals>
+                                    <goal>jpackage-props</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <!-- jpackage reads its options from argfiles, filtered for the version and paths. -->
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-resources-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>jpackage-argfiles</id>
+                                <phase>process-resources</phase>
+                                <goals>
+                                    <goal>copy-resources</goal>
+                                </goals>
+                                <configuration>
+                                    <outputDirectory>${project.build.directory}/jpackage</outputDirectory>
+                                    <resources>
+                                        <resource>
+                                            <directory>src/main/jpackage</directory>
+                                            <filtering>true</filtering>
+                                        </resource>
+                                    </resources>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <!-- The modules the application runs on, beside this module's own jar. -->
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-dependency-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>app-modules</id>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>copy-dependencies</goal>
+                                </goals>
+                                <configuration>
+                                    <includeScope>runtime</includeScope>
+                                    <outputDirectory>${project.build.directory}/app-modules</outputDirectory>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <!-- jpackage refuses to write over an application already there. -->
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-clean-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>clean-app</id>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>clean</goal>
+                                </goals>
+                                <configuration>
+                                    <excludeDefaultDirectories>true</excludeDefaultDirectories>
+                                    <filesets>
+                                        <fileset>
+                                            <directory>${project.build.directory}/app</directory>
+                                        </fileset>
+                                    </filesets>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <!-- The JDK running the build makes the application and its runtime. -->
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <version>3.5.0</version>
+                        <executions>
+                            <execution>
+                                <id>jpackage-app</id>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <executable>${java.home}/bin/jpackage</executable>
+                                    <arguments>
+                                        <argument>@${project.build.directory}/jpackage/app.args</argument>
+                                        <argument>@${project.build.directory}/jpackage/app-mac.args</argument>
+                                        <argument>--dest</argument>
+                                        <argument>${project.build.directory}/app</argument>
+                                        <argument>--module-path</argument>
+                                        <argument>${project.build.directory}/app-modules${path.separator}${project.build.directory}/${project.build.finalName}.jar</argument>
+                                        <!-- The second program, kourier-dashboard: the commands, with no window. -->
+                                        <argument>--add-launcher</argument>
+                                        <argument>kourier-dashboard=${project.build.directory}/jpackage/command-mac.properties</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                            <!-- No phase: run after the build as exec:exec@jpackage-installer. -->
+                            <execution>
+                                <id>jpackage-installer</id>
+                                <phase>none</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <executable>${java.home}/bin/jpackage</executable>
+                                    <arguments>
+                                        <argument>@${project.build.directory}/jpackage/installer-mac.args</argument>
+                                        <argument>--app-image</argument>
+                                        <argument>${project.build.directory}/app/Kourier Dashboard.app</argument>
+                                        <argument>--dest</argument>
+                                        <argument>${project.build.directory}/installer</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+
+        <!-- Signed with the Developer ID under the hardened runtime, then notarized and stapled:
+             what the installer build on the agent holding the build keychain runs, with -Papp. -->
+        <profile>
+            <id>signed-app</id>
+            <properties>
+                <!-- The signing identity's name, as jpackage takes it: Developer ID Application's. -->
+                <codesign.user>Keith Eugene Campbell (8WUE5BZ4BP)</codesign.user>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>jpackage-app</id>
+                                <configuration>
+                                    <arguments combine.children="append">
+                                        <argument>@${project.build.directory}/jpackage/sign.args</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                            <!-- The .pkg is signed with the Developer ID Installer of the same name. -->
+                            <execution>
+                                <id>jpackage-installer</id>
+                                <configuration>
+                                    <arguments combine.children="append">
+                                        <argument>@${project.build.directory}/jpackage/sign.args</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <!-- Application bundles are notarized from ike-tooling 271 on. -->
+                    <plugin>
+                        <groupId>network.ike.tooling</groupId>
+                        <artifactId>ike-maven-plugin</artifactId>
+                        <version>${ike-kourier.notarize.version}</version>
+                        <executions>
+                            <execution>
+                                <id>notarize-app</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>notarize</goal>
+                                </goals>
+                                <configuration>
+                                    <artifactDir>${project.build.directory}/app</artifactDir>
+                                </configuration>
+                            </execution>
+                            <!-- No phase: the .pkg, once made, as ike-maven-plugin:notarize@notarize-installer. -->
+                            <execution>
+                                <id>notarize-installer</id>
+                                <phase>none</phase>
+                                <goals>
+                                    <goal>notarize</goal>
+                                </goals>
+                                <configuration>
+                                    <artifactDir>${project.build.directory}/installer</artifactDir>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

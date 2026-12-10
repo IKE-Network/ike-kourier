@@ -1,0 +1,8 @@
+--type app-image
+--name "Kourier Dashboard"
+--app-version ${jpackage.app.version}
+--vendor "IKE Network"
+--description "Installs, starts, stops and examines the kourier nodes of a fleet"
+--module network.ike.kourier.dashboard/network.ike.kourier.dashboard.KourierDashboardApp
+--java-options --enable-preview
+--java-options --enable-native-access=javafx.graphics
