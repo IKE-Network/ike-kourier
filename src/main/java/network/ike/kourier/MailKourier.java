@@ -25,8 +25,8 @@ public final class MailKourier {
     }
 
     /**
-     * The UUID of the kourier for a mail message: derived from the Message identifier in the
-     * namespace of the Mail triage kourier concept.
+     * The UUID of the kourier for a mail message, which is the UUID of its envelope semantic:
+     * derived from the Message identifier in the namespace of the Mail triage kourier concept.
      *
      * @param messageIdentifier the Message identifier field's value
      * @return the kourier's UUID
@@ -39,7 +39,7 @@ public final class MailKourier {
      * The UUID of a semantic that a kourier has one of, such as its envelope.
      *
      * @param kourier the kourier's UUID
-     * @param role    the semantic's role: {@code "envelope"}, {@code "mail-message"},
+     * @param role    the semantic's role: {@code "mail-message"},
      *                {@code "mail-store-location"}, {@code "mail-reply-state"} or
      *                {@code "disposition"}
      * @return the semantic's UUID
@@ -112,8 +112,7 @@ public final class MailKourier {
     }
 
     /**
-     * Builds the launch commit of a mail triage kourier: the kourier concept, its envelope, the
-     * mail message record, its store location and reply state, and one outstanding request to
+     * Builds the launch commit of a mail triage kourier: its envelope, the mail message record, its store location and reply state, and one outstanding request to
      * triage the message. The commit's time is the message's received time.
      *
      * @param fact      the message, as the mail adapter reports it
@@ -130,14 +129,13 @@ public final class MailKourier {
         MailLocation location = fact.location();
         return new CommitBuilder(kourier, key.station(), KourierTerm.KOURIER_MODULE.id(),
                 fact.receivedTime().toEpochMilli(), List.of())
-                .concept(kourier)
-                .semantic(singleton(kourier, "envelope"), KourierPattern.KOURIER_ENVELOPE, kourier,
-                        KourierTerm.MAIL_TRIAGE_KOURIER.id(), message, Set.of(topic), policy, hopBudget)
+                .semantic(kourier, KourierPattern.KOURIER_ENVELOPE, KourierTerm.MAIL_TRIAGE_KOURIER.id(),
+                        message, Set.of(topic), policy, hopBudget)
                 .semantic(message, KourierPattern.MAIL_MESSAGE, kourier,
                         fact.messageIdentifier(), fact.subjectLine(), fact.sender(), fact.recipients(),
                         fact.copiedRecipients(), fact.sentTime(), fact.receivedTime(), fact.listIdentifier(),
                         fact.authenticationResults(), fact.inReplyTo(), fact.threadReferences(),
-                        fact.otherHeaders(), fact.messageSize(), fact.messageDigest())
+                        fact.otherHeaders(), fact.messageSize(), fact.messageDigest(), fact.messageContent())
                 .semantic(singleton(kourier, "mail-store-location"), KourierPattern.MAIL_STORE_LOCATION, message,
                         location.account(), location.storeKind(), location.folder(), location.folderValidity(),
                         location.messageNumber(), location.immutableIdentifier())

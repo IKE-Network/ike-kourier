@@ -204,6 +204,9 @@ public final class KourierFile {
             throw new KourierException("A kourier has at least its launch commit.");
         }
         UUID kourier = ordered.getFirst().kourier();
+        if (!writesEnvelope(ordered.getFirst(), kourier)) {
+            throw new KourierException("The launch commit writes the kourier's envelope.");
+        }
         Map<UUID, Commit> seen = new LinkedHashMap<>();
         for (Commit commit : ordered) {
             String where = "Commit " + commit.id() + ": ";
@@ -295,6 +298,18 @@ public final class KourierFile {
                 throw new KourierException(where + "it writes a component twice.");
             }
         }
+    }
+
+    private static boolean writesEnvelope(Commit launch, UUID kourier) {
+        for (TinkarMsg record : launch.records()) {
+            if (record.hasSemanticChronology()
+                    && kourier.equals(Ids.uuid(record.getSemanticChronology().getPublicId()))
+                    && KourierPattern.KOURIER_ENVELOPE.id().equals(
+                    Ids.uuid(record.getSemanticChronology().getPatternForSemanticPublicId()))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean before(Commit a, Commit b) {

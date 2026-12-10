@@ -1,7 +1,6 @@
 package network.ike.kourier.api;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -9,8 +8,8 @@ import java.util.UUID;
 /**
  * Reads one mail store. Workstream: mail adapters, one for IMAP and one for Microsoft Graph.
  *
- * <p>An adapter reports what the store holds. A header the message does not have is an empty
- * string, never a guess.
+ * <p>An adapter reports what the store holds, the whole message included. A header the message
+ * does not have is an empty string, never a guess.
  */
 public interface MailAdapter {
 
@@ -45,7 +44,8 @@ public interface MailAdapter {
      * @param threadReferences      the References header, or empty
      * @param otherHeaders          further headers triage reads, one per line
      * @param messageSize           the message's size in bytes
-     * @param messageDigest         the SHA-256 hash of the message as the store returns it
+     * @param messageDigest         the SHA-256 hash of the message content
+     * @param messageContent        the whole message as the store returns it, byte for byte
      * @param location              where the store keeps the message now
      * @param ownerReplied          whether a message the owner sent refers to this one
      * @param replyMessageIdentifiers the Message-IDs of the owner's replies, or empty
@@ -53,7 +53,8 @@ public interface MailAdapter {
     record MailFact(String messageIdentifier, String subjectLine, String sender, String recipients,
                     String copiedRecipients, Instant sentTime, Instant receivedTime, String listIdentifier,
                     String authenticationResults, String inReplyTo, String threadReferences,
-                    String otherHeaders, long messageSize, byte[] messageDigest, MailLocation location,
+                    String otherHeaders, long messageSize, byte[] messageDigest, byte[] messageContent,
+                    MailLocation location,
                     boolean ownerReplied, String replyMessageIdentifiers) {
     }
 
@@ -67,14 +68,4 @@ public interface MailAdapter {
      * @throws IOException if the store cannot be read
      */
     List<MailFact> scan(Instant since) throws IOException;
-
-    /**
-     * Opens the whole message for a station that reads its text. The body is read from the
-     * store when needed and is never copied to a kourier.
-     *
-     * @param location where the store keeps the message
-     * @return the message bytes
-     * @throws IOException if the message is no longer at the location
-     */
-    InputStream open(MailLocation location) throws IOException;
 }

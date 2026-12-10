@@ -157,6 +157,19 @@ class KourierChainTest {
     }
 
     @Test
+    void aLaunchCommitWithoutTheEnvelopeIsRefused() {
+        StationKey adapter = GoldenKouriers.key("Golden mail adapter");
+        UUID kourier = MailKourier.kourierId("no-envelope@mail.example.org");
+        UUID topic = KourierTerm.MAIL_TRIAGE.id();
+        UUID request = MailKourier.requestId(kourier, topic);
+        Commit launch = new CommitBuilder(kourier, adapter.station(), KourierTerm.KOURIER_MODULE.id(), 1L, List.of())
+                .semantic(request, KourierPattern.KOURIER_REQUEST, kourier, topic,
+                        MailKourier.requestTree(request, topic), KourierTerm.REQUEST_OUTSTANDING.id(), "")
+                .seal(adapter);
+        assertTrue(refused(List.of(launch), REGISTRY).getMessage().contains("envelope"));
+    }
+
+    @Test
     void aStationCannotSignAnotherStationsCommit() {
         Commit launch = GoldenKouriers.fresh().getFirst();
         CommitBuilder builder = new CommitBuilder(launch.kourier(), GoldenKouriers.station("Golden kernel"),

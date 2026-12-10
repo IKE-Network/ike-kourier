@@ -1,8 +1,6 @@
 package network.ike.kourier;
 
 import com.google.protobuf.ByteString;
-import dev.ikm.tinkar.schema.ConceptChronology;
-import dev.ikm.tinkar.schema.ConceptVersion;
 import dev.ikm.tinkar.schema.DiTree;
 import dev.ikm.tinkar.schema.Field;
 import dev.ikm.tinkar.schema.PublicId;
@@ -42,7 +40,7 @@ public final class CommitBuilder {
     /**
      * Starts a commit on a kourier, active, on the development path.
      *
-     * @param kourier the kourier's UUID
+     * @param kourier the kourier's UUID, which is the UUID of its envelope semantic
      * @param author  the authoring station's concept UUID
      * @param module  the module's concept UUID
      * @param time    the commit time in epoch milliseconds, later than every prior commit's
@@ -75,21 +73,6 @@ public final class CommitBuilder {
      */
     public UUID stampId() {
         return stampId;
-    }
-
-    /**
-     * Writes a concept version: the concept exists and is active as of this commit.
-     *
-     * @param id the concept's UUID
-     * @return this builder
-     */
-    public CommitBuilder concept(UUID id) {
-        once(id);
-        records.add(TinkarMsg.newBuilder().setConceptChronology(ConceptChronology.newBuilder()
-                .setPublicId(Ids.pb(id))
-                .addConceptVersions(ConceptVersion.newBuilder()
-                        .setStampChronologyPublicId(Ids.pb(stampId)))).build());
-        return this;
     }
 
     /**

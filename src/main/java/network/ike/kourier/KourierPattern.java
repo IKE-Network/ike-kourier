@@ -23,18 +23,20 @@ import static network.ike.kourier.FieldType.STRING;
  */
 public enum KourierPattern {
 
-    /** On a kourier: what a node reads to route it. */
+    /** On a kourier kind: one kourier, and what a node reads to route it. */
     KOURIER_ENVELOPE("Kourier envelope pattern", "Kourier envelope", "Kourier dispatch",
-            "the kourier concept",
-            "On a kourier: its kind, the component it is about, the concepts its outstanding"
-                    + " requests are matched by, the turn policy in force and the hop budget.",
-            f("Kourier kind", CONCEPT), f("Kourier subject", COMPONENT),
+            "the kourier kind concept, such as Mail triage kourier",
+            "On a kourier kind: one kourier of that kind. The semantic's identifier is the"
+                    + " kourier's identifier. Its fields are the component the kourier is about,"
+                    + " the concepts its outstanding requests are matched by, the turn policy in"
+                    + " force and the hop budget.",
+            f("Kourier subject", COMPONENT),
             f("Classification cache", ID_SET), f("Governing policy", COMPONENT),
             f("Hop budget", LONG)),
 
     /** On a kourier: one ANF request and its state. */
     KOURIER_REQUEST("Kourier request pattern", "Kourier request", "Request tracking",
-            "the kourier concept",
+            "the kourier's envelope",
             "On a kourier: one ANF request statement, its topic for matching, its state and the"
                     + " reason for the state.",
             f("Request topic", CONCEPT), f("ANF statement tree", DITREE),
@@ -48,7 +50,7 @@ public enum KourierPattern {
 
     /** On a target component: one dialog move by one station. */
     RECOMMENDATION("Recommendation pattern", "Recommendation", "Dialog contribution",
-            "the target: the kourier concept for an assertion, the recommendation semantic for a"
+            "the target: the kourier's envelope for an assertion, the recommendation semantic for a"
                     + " move about another move",
             "On the target of a move: the move, the operation and its formal system, the value"
                     + " put forward, the grounds, the commits the station read and the"
@@ -67,7 +69,7 @@ public enum KourierPattern {
 
     /** On a kourier: the close of one round. */
     ROUND_CLOSE("Round close pattern", "Round close", "Round record",
-            "the kourier concept",
+            "the kourier's envelope",
             "On a kourier: the number of a round, the bundles it accepted, the bundles it"
                     + " refused and what the turn policy chose next.",
             f("Round number", LONG), f("Cast bundles", ID_LIST),
@@ -75,7 +77,7 @@ public enum KourierPattern {
 
     /** On a kourier: the outcome of its dialog. */
     KOURIER_DISPOSITION("Kourier disposition pattern", "Kourier disposition", "Thread settlement",
-            "the kourier concept",
+            "the kourier's envelope",
             "On a kourier: how its dialog ended, the value it settled on and the recommendations"
                     + " that outcome rests on.",
             f("Thread outcome", CONCEPT), f("Chosen disposition", CONCEPT),
@@ -92,9 +94,10 @@ public enum KourierPattern {
     /** On a station: what it can be given. */
     STATION_CAPABILITY("Station capability pattern", "Station capability", "Station matching",
             "the station concept",
-            "On a station: the topic it handles, the moves it may make, its order of preference,"
-                    + " where kouriers for it are delivered and the view it computes with.",
-            f("Handled topic", CONCEPT), f("Admissible moves", ID_SET),
+            "On a station: its kind, the topic it handles, the moves it may make, its order of"
+                    + " preference, where kouriers for it are delivered and the view it computes"
+                    + " with.",
+            f("Station kind", CONCEPT), f("Handled topic", CONCEPT), f("Admissible moves", ID_SET),
             f("Match priority", LONG), f("Delivery locator", STRING),
             f("Coordinate signature", STRING)),
 
@@ -108,7 +111,7 @@ public enum KourierPattern {
 
     /** On a kourier: the link and signature of one commit. */
     COMMIT_SEAL("Commit seal pattern", "Commit seal", "Chain integrity",
-            "the kourier concept",
+            "the kourier's envelope",
             "On a kourier: for one commit, its STAMP, the commits before it and their hashes,"
                     + " the hash of what it wrote, its commit hash and the author station's"
                     + " signature.",
@@ -120,15 +123,16 @@ public enum KourierPattern {
 
     /** On a kourier: the mail message it is about. */
     MAIL_MESSAGE("Mail message pattern", "Mail message", "Mail message record",
-            "the kourier concept",
-            "On a mail triage kourier: the message as its headers give it, with its size and"
-                    + " digest. The body is not copied.",
+            "the kourier's envelope",
+            "On a mail triage kourier: the message as its headers give it, with its size, its"
+                    + " digest and its whole content.",
             f("Message identifier", STRING), f("Subject line", STRING), f("Sender", STRING),
             f("Recipients", STRING), f("Copied recipients", STRING), f("Sent time", INSTANT),
             f("Received time", INSTANT), f("List identifier", STRING),
             f("Authentication results", STRING), f("In reply to", STRING),
             f("Thread references", STRING), f("Other headers", STRING),
-            f("Message size", LONG), f("Message digest", BYTE_ARRAY)),
+            f("Message size", LONG), f("Message digest", BYTE_ARRAY),
+            f("Message content", BYTE_ARRAY)),
 
     /** On a mail message: where a store keeps it. */
     MAIL_STORE_LOCATION("Mail store location pattern", "Mail store location", "Mail retrieval",

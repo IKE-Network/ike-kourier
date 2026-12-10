@@ -5,10 +5,10 @@
 
 === Kourier envelope pattern
 
-On a kourier: its kind, the component it is about, the concepts its outstanding requests are matched by, the turn policy in force and the hop budget.
+On a kourier kind: one kourier of that kind. The semantic's identifier is the kourier's identifier. Its fields are the component the kourier is about, the concepts its outstanding requests are matched by, the turn policy in force and the hop budget.
 
 [horizontal]
-Referenced component:: the kourier concept
+Referenced component:: the kourier kind concept, such as Mail triage kourier
 Meaning:: Kourier envelope
 Purpose, of the pattern and of every field:: Kourier dispatch
 Identifier:: `884edf68-730f-50cc-9a80-2da18fd87317`
@@ -16,11 +16,10 @@ Identifier:: `884edf68-730f-50cc-9a80-2da18fd87317`
 [cols="1,4,3,3",options="header"]
 |===
 | # | Field meaning | Data type | Protobuf member
-| 0 | Kourier kind | Concept | `public_id`
-| 1 | Kourier subject | Component | `public_id`
-| 2 | Classification cache | Component id set | `public_idset`
-| 3 | Governing policy | Component | `public_id`
-| 4 | Hop budget | Long | `long`
+| 0 | Kourier subject | Component | `public_id`
+| 1 | Classification cache | Component id set | `public_idset`
+| 2 | Governing policy | Component | `public_id`
+| 3 | Hop budget | Long | `long`
 |===
 
 === Kourier request pattern
@@ -28,7 +27,7 @@ Identifier:: `884edf68-730f-50cc-9a80-2da18fd87317`
 On a kourier: one ANF request statement, its topic for matching, its state and the reason for the state.
 
 [horizontal]
-Referenced component:: the kourier concept
+Referenced component:: the kourier's envelope
 Meaning:: Kourier request
 Purpose, of the pattern and of every field:: Request tracking
 Identifier:: `92a86796-8483-542b-854a-0eec2b316788`
@@ -63,7 +62,7 @@ Identifier:: `08b18087-5eee-565e-96c8-965534a89757`
 On the target of a move: the move, the operation and its formal system, the value put forward, the grounds, the commits the station read and the recommendations a refinement replaces.
 
 [horizontal]
-Referenced component:: the target: the kourier concept for an assertion, the recommendation semantic for a move about another move
+Referenced component:: the target: the kourier's envelope for an assertion, the recommendation semantic for a move about another move
 Meaning:: Recommendation
 Purpose, of the pattern and of every field:: Dialog contribution
 Identifier:: `3abb7f9e-eb48-51ab-b206-d3dbb6d361c9`
@@ -104,7 +103,7 @@ Identifier:: `7f6ef430-8c41-5443-88a2-b7f5867fb32f`
 On a kourier: the number of a round, the bundles it accepted, the bundles it refused and what the turn policy chose next.
 
 [horizontal]
-Referenced component:: the kourier concept
+Referenced component:: the kourier's envelope
 Meaning:: Round close
 Purpose, of the pattern and of every field:: Round record
 Identifier:: `b5dcb74b-6855-5d36-8c5b-9cc67bcd3d79`
@@ -123,7 +122,7 @@ Identifier:: `b5dcb74b-6855-5d36-8c5b-9cc67bcd3d79`
 On a kourier: how its dialog ended, the value it settled on and the recommendations that outcome rests on.
 
 [horizontal]
-Referenced component:: the kourier concept
+Referenced component:: the kourier's envelope
 Meaning:: Kourier disposition
 Purpose, of the pattern and of every field:: Thread settlement
 Identifier:: `10489447-812e-5715-a44e-89fae23732e4`
@@ -157,7 +156,7 @@ Identifier:: `fcb38857-e0c0-522f-8dd7-a04a24376f86`
 
 === Station capability pattern
 
-On a station: the topic it handles, the moves it may make, its order of preference, where kouriers for it are delivered and the view it computes with.
+On a station: its kind, the topic it handles, the moves it may make, its order of preference, where kouriers for it are delivered and the view it computes with.
 
 [horizontal]
 Referenced component:: the station concept
@@ -168,11 +167,12 @@ Identifier:: `655a95cb-2c42-5bf4-9e87-e15cc0de8782`
 [cols="1,4,3,3",options="header"]
 |===
 | # | Field meaning | Data type | Protobuf member
-| 0 | Handled topic | Concept | `public_id`
-| 1 | Admissible moves | Component id set | `public_idset`
-| 2 | Match priority | Long | `long`
-| 3 | Delivery locator | String | `string_value`
-| 4 | Coordinate signature | String | `string_value`
+| 0 | Station kind | Concept | `public_id`
+| 1 | Handled topic | Concept | `public_id`
+| 2 | Admissible moves | Component id set | `public_idset`
+| 3 | Match priority | Long | `long`
+| 4 | Delivery locator | String | `string_value`
+| 5 | Coordinate signature | String | `string_value`
 |===
 
 === Station key pattern
@@ -198,7 +198,7 @@ Identifier:: `64b76143-4f87-549c-b1eb-8f85bc34422c`
 On a kourier: for one commit, its STAMP, the commits before it and their hashes, the hash of what it wrote, its commit hash and the author station's signature.
 
 [horizontal]
-Referenced component:: the kourier concept
+Referenced component:: the kourier's envelope
 Meaning:: Commit seal
 Purpose, of the pattern and of every field:: Chain integrity
 Identifier:: `db865950-58ce-588e-8569-5a2c444c0eae`
@@ -219,10 +219,10 @@ Identifier:: `db865950-58ce-588e-8569-5a2c444c0eae`
 
 === Mail message pattern
 
-On a mail triage kourier: the message as its headers give it, with its size and digest. The body is not copied.
+On a mail triage kourier: the message as its headers give it, with its size, its digest and its whole content.
 
 [horizontal]
-Referenced component:: the kourier concept
+Referenced component:: the kourier's envelope
 Meaning:: Mail message
 Purpose, of the pattern and of every field:: Mail message record
 Identifier:: `dcd0e6d3-be67-5fb0-91a1-beef4033d37a`
@@ -244,6 +244,7 @@ Identifier:: `dcd0e6d3-be67-5fb0-91a1-beef4033d37a`
 | 11 | Other headers | String | `string_value`
 | 12 | Message size | Long | `long`
 | 13 | Message digest | Byte array | `bytes_value`
+| 14 | Message content | Byte array | `bytes_value`
 |===
 
 === Mail store location pattern
@@ -290,10 +291,10 @@ Identifier:: `ce5e1853-5309-564e-b848-aa0132c5cc01`
 |===
 | Concept | Parent | Definition
 | Kourier model | IKE base model concept | The parts of a kourier and of the dialog held on it: the envelope, the requests and performances, the recommendations, the round and disposition records, the station records and the seal of each commit.
-| Kourier | Kourier model | A work item that travels between stations with its own history. A mail message awaiting triage is one kourier. Every pattern in this model is about a kourier or about something on one.
-| Kourier envelope | Kourier model | What a node reads to route a kourier without reading the rest of it: the kind, the subject, the classification cache, the policy and the hop budget. This is the meaning of the Kourier envelope pattern.
+| Kourier | Kourier model | A work item that travels between stations with its own history. A mail message awaiting triage is one kourier. A kourier is identified by its envelope, and every other pattern in this model is on an envelope or on something that is.
+| Kourier envelope | Kourier model | What identifies a kourier and what a node reads to route it without reading the rest: the subject, the classification cache, the policy and the hop budget. This is the meaning of the Kourier envelope pattern.
 | Kourier dispatch | Kourier model | The purpose of choosing the next station for a kourier. This is the purpose of the Kourier envelope pattern and of its fields.
-| Kourier kind | Kourier model | What sort of work a kourier is, such as the triage of one mail message.
+| Kourier kind | Kourier model | What sort of work a kourier is, such as the triage of one mail message. A kourier's envelope is on its kind.
 | Mail triage kourier | Kourier kind | A kourier kind: the work of deciding what to do with one mail message.
 | Kourier subject | Kourier model | The component a kourier is about. For a mail triage kourier it is the mail message record.
 | Classification cache | Kourier model | The concepts a node matches a kourier's outstanding requests by, copied from the requests so that routing reads the envelope alone. It can always be recomputed from the requests.
@@ -375,7 +376,8 @@ Identifier:: `ce5e1853-5309-564e-b848-aa0132c5cc01`
 | Kernel station | Kourier station | A kourier station that checks each bundle, closes each round and writes the disposition.
 | Curator station | Kourier station | A kourier station that is a person: the owner of the mail, who ratifies, directs another round or closes the dialog.
 | Effector station | Kourier station | A kourier station that carries out a disposition in the mail store.
-| Station capability | Kourier model | What one station can be given: the topic it handles, the moves it may make and how to reach it. This is the meaning of the Station capability pattern.
+| Station capability | Kourier model | What one station can be given: its kind, the topic it handles, the moves it may make and how to reach it. This is the meaning of the Station capability pattern.
+| Station kind | Kourier model | Which sort of kourier station a station is, such as a scoring station.
 | Station matching | Kourier model | The purpose of finding the stations for a kourier's outstanding requests. This is the purpose of the Station capability pattern and of its fields.
 | Handled topic | Kourier model | The request topic a station handles. A station that handles a topic also handles every kind of it.
 | Admissible moves | Kourier model | The dialog moves a station is allowed to make.
@@ -416,7 +418,8 @@ Identifier:: `ce5e1853-5309-564e-b848-aa0132c5cc01`
 | Thread references | Mail model | The value of the References header: the message identifiers of the thread so far, separated by spaces.
 | Other headers | Mail model | Further headers that triage reads, one per line as the message has them, such as List-Unsubscribe, Reply-To and Auto-Submitted.
 | Message size | Mail model | The size of the whole message in bytes.
-| Message digest | Mail model | The SHA-256 hash of the whole message as the store returns it. The body stays in the store and is not copied to the kourier.
+| Message digest | Mail model | The SHA-256 hash of the message content.
+| Message content | Mail model | The whole message as the store returns it, headers, body and attachments, byte for byte.
 | Mail store location | Mail model | Where one store keeps a message now. A new version is written when the message is moved. This is the meaning of the Mail store location pattern.
 | Mail retrieval | Mail model | The purpose of finding a message in its store again. This is the purpose of the Mail store location pattern and of its fields.
 | Mail account | Mail model | The name the owner's configuration gives the account, never a password or a token.

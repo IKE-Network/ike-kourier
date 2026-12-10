@@ -13,7 +13,7 @@ Nothing in it has changed `tinkar-schema` or the starter set.
 
 The design authority is the Kourier Architecture and Tabula topics in `ike-lab-documents`, under `topics/src/docs/asciidoc/network.ike.lab/arch/kourier-*.adoc` and `tab/tab-*.adoc`.
 Where those topics decide a point, this contract follows them and cites the topic.
-Where they leave a point open, this contract picks the simplest answer that lets work start, and lists the pick in <<open-issues>>.
+Where they leave a point open, this contract records what Keith settled in review, and lists what is still open in <<open-issues>>.
 
 The contract is also code.
 The module `network.ike.kourier:ike-kourier` in this repository holds the identity arithmetic, the canonical hash, the signature, the kourier file reader and writer, the proposed concepts and patterns as enums, the golden kouriers and the workstream interfaces.
@@ -65,11 +65,13 @@ There is no Postgres provider and no mail code.
 
 == How a kourier is written with the existing protobuf
 
-=== The kourier is a concept and the semantics on it
+=== The kourier is its envelope and the semantics on it
 
 A kourier has a PublicId.
-It is written as a `ConceptChronology` with that PublicId.
-Everything else about the kourier is a `SemanticChronology` whose referenced component is the kourier concept or another semantic of the kourier.
+It is the PublicId of the kourier's *envelope*, a `SemanticChronology` of the proposed Kourier envelope pattern.
+The envelope's referenced component is the concept for the kourier's kind, such as Mail triage kourier.
+No concept is created for a kourier, so every kourier of a kind is found from that one concept.
+Everything else about the kourier is a `SemanticChronology` whose referenced component is the envelope or another semantic of the kourier.
 
 That is the property graph the anatomy topic asks for.
 A semantic is a node.
@@ -79,6 +81,7 @@ An ANF statement is a `DiTree` field, whose vertices have properties keyed by co
 No kourier-only construct is needed, which is what `kourier-anatomy` says: "None of them is a special kourier-only construct."
 
 The patterns and concepts themselves are not in the kourier.
+A v0 commit writes semantics only.
 A kourier names them by PublicId and a node resolves them in its knowledge base.
 
 === A commit is one STAMP and the versions written with it
@@ -151,7 +154,7 @@ They are in <<open-issues>>.
 === The seal
 
 Each commit ends with one semantic of the proposed *Commit seal pattern*.
-Its referenced component is the kourier concept.
+Its referenced component is the kourier's envelope.
 It is written with the commit's own STAMP, so it needs no second STAMP.
 Its UUID is derived from the kourier's UUID and the text `commit-seal|` followed by the STAMP's UUID.
 
@@ -183,7 +186,7 @@ A PublicId is a 32-bit count and its UUIDs sorted by their bytes as unsigned val
 
 A *record* is one of:
 
-* for a concept version, the byte 1 and the concept's PublicId;
+* for a concept version, the byte 1 and the concept's PublicId, a form the encoding has and v0 commits do not use;
 * for a semantic version, the byte 2, the semantic's PublicId, the pattern's PublicId, the referenced component's PublicId, a 32-bit field count, and each field.
 
 A *field* is one tag byte, which is the number of the field's member in the protobuf `Field` message, and the value.
@@ -248,7 +251,7 @@ It is never written to a kourier, a registry file or a synced folder.
 . Every STAMP UUID follows from its five values.
 . Every record has one version, with the commit's STAMP, and no component is written twice in a commit.
 . Every prior commit is present, is earlier, and has the commit hash the seal records for it.
-. There is one launch commit.
+. There is one launch commit, and it writes the kourier's envelope.
 . The content hash and the commit hash are what the node computes.
 . The signing key is trusted, belongs to the author, and verifies the signature.
 
@@ -259,7 +262,7 @@ A kourier that fails any check is refused whole and goes to the node's dead-lett
 These are the rules a transport and a node honor.
 They are numbered so a test can cite them.
 
-D1. *The unit of delivery is the whole kourier file*: every commit the sender has for that kourier. Mail kouriers are a few kilobytes, so nothing smaller is needed in v0.
+D1. *The unit of delivery is the whole kourier file*: every commit the sender has for that kourier. The launch commit holds the whole mail message, so a kourier is as large as its message plus a few kilobytes, and each delivery sends all of it. Delivering only the commits a receiver lacks is left for later.
 
 D2. *Delivery is at-least-once.* A sender may deliver the same file any number of times. A transport reports success when the file is at its final name, and never claims a station has read it.
 
@@ -285,11 +288,13 @@ The patterns and concepts are in link:proposed-patterns.adoc[proposed-patterns.a
 There are 14 patterns and their concepts, under two new model roots, *Kourier model* and *Mail model*.
 The wording is a proposal: it is the architect's to settle before anything is applied to the starter set.
 
+"The kourier" in the table means the kourier's envelope semantic.
+
 [cols="3,3,6",options="header"]
 |===
 | Pattern | On | Fields
 
-| Kourier envelope | the kourier | kind, subject, classification cache, governing policy, hop budget
+| Kourier envelope | the kourier kind concept | subject, classification cache, governing policy, hop budget
 | Kourier request | the kourier | request topic, ANF statement tree, request state, state reason
 | Kourier performance | the request it satisfies | ANF statement tree
 | Recommendation | the target of the move | dialog move, operation, formal system, value, ground class, grounds text, read binding, superseded recommendations
@@ -297,10 +302,10 @@ The wording is a proposal: it is the architect's to settle before anything is ap
 | Round close | the kourier | round number, cast bundles, side-logged bundles, routing decision
 | Kourier disposition | the kourier | thread outcome, chosen disposition, settled recommendations
 | Effect record | the disposition | effect kind, action outcome, effect reference, outcome message
-| Station capability | the station | handled topic, admissible moves, match priority, delivery locator, coordinate signature
+| Station capability | the station | station kind, handled topic, admissible moves, match priority, delivery locator, coordinate signature
 | Station key | the station | signature algorithm, public key, prior station keys
 | Commit seal | the kourier | see section 4
-| Mail message | the kourier | Message-ID, subject, sender, recipients, copied recipients, sent time, received time, List-Id, Authentication-Results, In-Reply-To, References, other headers, size, digest
+| Mail message | the kourier | Message-ID, subject, sender, recipients, copied recipients, sent time, received time, List-Id, Authentication-Results, In-Reply-To, References, other headers, size, digest, whole content
 | Mail store location | the mail message | account, store kind, folder, UIDVALIDITY, UID, immutable identifier
 | Mail reply state | the mail message | owner replied, reply Message-IDs
 |===
@@ -312,7 +317,8 @@ Points of design in the patterns:
 * *The idempotence key of a move* is the target, the move, the operation and the value. The semantic's UUID is derived from the station and that key, so a station that repeats a move writes the same semantic. Two stations that make the same move write two semantics, and the tally counts them as agreement.
 * *A person's ratification is a concede move* by the curator station, as `tab-dialog-kernel` says. The curator has a key and signs like any station.
 * *The mail message is identified by its Message-ID.* The kourier's UUID is derived from it, so two scans of one mailbox launch one kourier. A message with no Message-ID is identified by its digest.
-* *The message body is not copied to the kourier.* The kourier has the digest and the store location, and a station that needs the text reads it from the store through the mail adapter.
+* *The whole mail message travels in the kourier.* The Message content field of the launch commit holds the message as the store returns it, headers, body and attachments. Every station and every replay reads the same bytes without reaching the store. The digest is the SHA-256 of that field. The consequence is that mail text is in every copy of the kourier, on every node and in every folder a kourier file is written to.
+* *A station's kind is a field of its capability.* A running station is a local concept declared in the node's registry file, and the Station kind field says which sort of station it is.
 * *The store location is its own pattern* because it changes when a message is moved, and the message record does not.
 * *A header a message does not have is an empty string.* No field is guessed.
 
@@ -329,7 +335,7 @@ The folder `golden/` has one invented mail message triaged from launch to dispos
 | File | What it is
 
 | `mail-fresh.kourier.pb`
-| The launch commit by the mail adapter: the kourier concept, envelope, mail message, store location, reply state and one outstanding request to triage. One head.
+| The launch commit by the mail adapter: the envelope, the mail message with its whole content, the store location, the reply state and one outstanding request to triage. One head.
 
 | `mail-mid-round.kourier.pb`
 | The launch commit and two bundles written side by side against it. The scoring station asserts Archive mail with a score. The language station asserts Reply needed. Two heads, not yet joined.
@@ -338,7 +344,7 @@ The folder `golden/` has one invented mail message triaged from launch to dispos
 | Six commits. The kernel closes round one over both bundles and surfaces the kourier. The curator concedes the language station's recommendation. The kernel closes round two, writes the disposition Reply needed, marks the request satisfied and attaches the performance. One head, no outstanding request.
 
 | `stations.registry.pb`
-| Five stations, each with its concept, its key and its capability.
+| Five stations, each with its concept, its key and its capability with its kind.
 
 | `*.dump.txt`
 | Each file printed for a reader, with names in place of UUIDs.
@@ -372,7 +378,7 @@ The briefs are in link:workstream-briefs.adoc[workstream-briefs.adoc].
 | Mail adapters | `MailAdapter`, `Station`; `MailKourier.launch` | `mail-fresh`
 | Evrete turn policy | `TurnPolicy` | `mail-mid-round`
 | Scoring | `Station` | `mail-fresh`
-| Language station | `Station` | `mail-fresh`
+| Language station | `Station`; reads the Message content field | `mail-fresh`
 | Effectors | `Effector`, `Station` | `mail-settled`
 | Capability registry | `CapabilityRegistry` | `stations.registry`
 | Station keys | `KeyVault`, `StationKeys` | `stations.registry`
@@ -380,28 +386,36 @@ The briefs are in link:workstream-briefs.adoc[workstream-briefs.adoc].
 | Chain viewer | reads `KourierNode`, `KourierFile.heads`, `Commit` | `mail-settled`
 |===
 
+== Settled in review, 2026-12-09
+
+Keith settled these points.
+The draft follows each one.
+
+. *The chain forks inside a round and the Round close joins it.* Blind stations each link to the head they read.
+. *A bundle has its station's own STAMP time.* The uncommitted sentinel is not on the wire. The round's time is the time of the Round close that lists the bundle.
+. *A kourier is a semantic, not a concept.* It is its envelope, on the kourier kind concept.
+. *Trust is a registry file on each node.*
+. *Dialog bundles are exempt from the progress rule.* Only the kernel's settling commit satisfies the triage request, and the hop budget is the backstop.
+. *Two commits by one station with the same prior commits are both kept.* The kernel casts the earlier and side-logs the other.
+. *A running station is a local concept declared in the registry file.* Nothing per station goes in the starter set, and the curator station is its own concept.
+. *Ed25519 and SHA-256.*
+. *The idempotence key of a move* is the station with the target, the move, the operation and the value.
+. *The failsafe waits five minutes, doubling to one hour.*
+. *The entire mail message travels in the kourier.*
+
 [[open-issues]]
 == Open issues
 
-These are the places where this draft chose, or could not check.
-Each is a point for review, not a settled decision.
+=== Still open
 
-=== Choices this draft made where the topics are open
-
-. *A kourier is a concept.* The alternative is a semantic on a shared concept. A concept gives the kourier a PublicId of the ordinary kind, but `tab-vsg-strata` says "Concepts cannot enter the Tabula naked", and a kourier concept has no description. Either the launch commit also writes a description, or the kourier is not a concept.
-. *The chain forks during a round.* The integrity topic describes a chain with one prior hash per commit. This draft allows several prior commits, so that blind stations in a round do not have to take turns. The cost is that "the head" is a set between a bundle and the round close.
-. *The uncommitted sentinel is not on the wire.* `tab-superstep-cycle` has bundles carry the sentinel until the kernel casts them at "the one shared round timestamp". A station cannot sign a STAMP whose time the kernel will change. Here a bundle has the station's own time, and the round's time is the time of the Round close that lists it.
-. *Monotonic progress is not enforced on dialog bundles.* `kourier-routing` requires every handoff to satisfy a request or mark one unsatisfiable. A recommendation does neither. In v0 only the kernel's settling commit satisfies the triage request, and the hop budget is the backstop.
-. *The idempotence key.* `tab-dialog-kernel` and `tab-recommendation-pattern` give two different keys. This draft uses target, move, operation and value, per station.
-. *Trust is a registry file on each node.* `kourier-integrity` leaves key binding open between a signed registry and self-asserting keys. A local file is the one-team answer. The Prior station keys field is there for rotation, and rotation is not built or tested.
-. *Ed25519 and SHA-256.* Neither topic names an algorithm. Both are in the JDK and need no library.
-. *Two commits by one station with the same prior commits and different content.* Both verify. This draft keeps both and leaves it to the kernel to side-log one. Whether a node should refuse the second is open.
-. *Station instances.* The proposal has station kinds, such as Scoring station. A running station is its own concept, an author, of one of those kinds. Where those instance concepts are declared, and whether a station kind is also an author, is open.
 . *Path and module.* Every v0 commit is on the development path in one Kourier module. The Tabula's thread paths, the signatories path and per-thread modules are not modelled.
 . *The dialog type and the charter.* `tab-open-questions` lists the charter pattern and the dialog-type catalog as missing. This draft has neither. Mail triage runs as one implied dialog type.
 . *Ground classes for mail.* The four proposed ground classes are a first list, not a terminology.
-. *The failsafe timeout.* Five minutes doubling to an hour is a placeholder.
+. *Key rotation.* The Prior station keys field is there for it. Rotation is not built or tested.
 . *`clarify`.* The topics list the move and give it no rules. It is proposed as a concept and nothing uses it.
+. *The size of a kourier.* With the whole message in the launch commit, a message with large attachments makes a large kourier that is sent whole on every delivery. Whether to deliver only missing commits, or to cap what a station accepts, is open.
+. *Where mail text may rest.* Every node and every delivery folder now holds mail text. Which folders are allowed, and whether any may be Syncthing-synced, is the owner's to say.
+. *The wording of the proposed patterns and concepts.*
 
 === Not verified
 

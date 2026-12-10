@@ -77,7 +77,7 @@ public record Commit(StampChronology stamp, List<TinkarMsg> records, SemanticChr
     /**
      * The kourier the commit is on.
      *
-     * @return the UUID of the seal's referenced component
+     * @return the UUID of the seal's referenced component, the kourier's envelope semantic
      */
     public UUID kourier() {
         return Ids.uuid(seal.getReferencedComponentPublicId());

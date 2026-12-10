@@ -19,18 +19,20 @@ public enum KourierTerm {
                     + " station records and the seal of each commit."),
     KOURIER("Kourier", "Kourier model",
             "A work item that travels between stations with its own history. A mail message"
-                    + " awaiting triage is one kourier. Every pattern in this model is about a"
-                    + " kourier or about something on one."),
+                    + " awaiting triage is one kourier. A kourier is identified by its envelope,"
+                    + " and every other pattern in this model is on an envelope or on something"
+                    + " that is."),
 
     KOURIER_ENVELOPE("Kourier envelope", "Kourier model",
-            "What a node reads to route a kourier without reading the rest of it: the kind, the"
-                    + " subject, the classification cache, the policy and the hop budget. This is"
-                    + " the meaning of the Kourier envelope pattern."),
+            "What identifies a kourier and what a node reads to route it without reading the"
+                    + " rest: the subject, the classification cache, the policy and the hop budget."
+                    + " This is the meaning of the Kourier envelope pattern."),
     KOURIER_DISPATCH("Kourier dispatch", "Kourier model",
             "The purpose of choosing the next station for a kourier. This is the purpose of the"
                     + " Kourier envelope pattern and of its fields."),
     KOURIER_KIND("Kourier kind", "Kourier model",
-            "What sort of work a kourier is, such as the triage of one mail message."),
+            "What sort of work a kourier is, such as the triage of one mail message. A"
+                    + " kourier's envelope is on its kind."),
     MAIL_TRIAGE_KOURIER("Mail triage kourier", "Kourier kind",
             "A kourier kind: the work of deciding what to do with one mail message."),
     KOURIER_SUBJECT("Kourier subject", "Kourier model",
@@ -252,8 +254,11 @@ public enum KourierTerm {
             "A kourier station that carries out a disposition in the mail store."),
 
     STATION_CAPABILITY("Station capability", "Kourier model",
-            "What one station can be given: the topic it handles, the moves it may make and how"
-                    + " to reach it. This is the meaning of the Station capability pattern."),
+            "What one station can be given: its kind, the topic it handles, the moves it may make"
+                    + " and how to reach it. This is the meaning of the Station capability"
+                    + " pattern."),
+    STATION_KIND("Station kind", "Kourier model",
+            "Which sort of kourier station a station is, such as a scoring station."),
     STATION_MATCHING("Station matching", "Kourier model",
             "The purpose of finding the stations for a kourier's outstanding requests. This is"
                     + " the purpose of the Station capability pattern and of its fields."),
@@ -363,8 +368,10 @@ public enum KourierTerm {
     MESSAGE_SIZE("Message size", "Mail model",
             "The size of the whole message in bytes."),
     MESSAGE_DIGEST("Message digest", "Mail model",
-            "The SHA-256 hash of the whole message as the store returns it. The body stays in"
-                    + " the store and is not copied to the kourier."),
+            "The SHA-256 hash of the message content."),
+    MESSAGE_CONTENT("Message content", "Mail model",
+            "The whole message as the store returns it, headers, body and attachments, byte for"
+                    + " byte."),
 
     MAIL_STORE_LOCATION("Mail store location", "Mail model",
             "Where one store keeps a message now. A new version is written when the message is"

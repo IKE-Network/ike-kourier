@@ -10,6 +10,7 @@ stamp 39adc70b-25d5-52ed-9f09-40a8fdf41abc
   semantic 848052ce-4e0b-5467-81ec-51e3e35482dd
     pattern Station capability pattern <655a95cb>
     on      Golden mail adapter <6f8a7929>
+    - Station kind: Mail adapter station <87c6fddc>
     - Handled topic: Mail triage <7fc53d33>
     - Admissible moves: {}
     - Match priority: 1
@@ -25,6 +26,7 @@ stamp 39adc70b-25d5-52ed-9f09-40a8fdf41abc
   semantic 96a0ca0e-ba97-55a6-91d3-f34f7298ab91
     pattern Station capability pattern <655a95cb>
     on      Golden scoring station <8d082b77>
+    - Station kind: Scoring station <5fe463df>
     - Handled topic: Mail triage <7fc53d33>
     - Admissible moves: {Refine move <404d5994>, Assert move <a51ccec9>, Retract move <e74645b3>}
     - Match priority: 2
@@ -40,6 +42,7 @@ stamp 39adc70b-25d5-52ed-9f09-40a8fdf41abc
   semantic cc00e3e5-21bc-5c2f-8976-b959f1c72ac4
     pattern Station capability pattern <655a95cb>
     on      Golden language station <545c46c5>
+    - Station kind: Language station <88e7f703>
     - Handled topic: Mail triage <7fc53d33>
     - Admissible moves: {Refine move <404d5994>, Assert move <a51ccec9>, Retract move <e74645b3>}
     - Match priority: 3
@@ -55,6 +58,7 @@ stamp 39adc70b-25d5-52ed-9f09-40a8fdf41abc
   semantic a7cf871a-8e0f-5a39-8db3-7c1d7d5fa649
     pattern Station capability pattern <655a95cb>
     on      Golden kernel <b04f04f6>
+    - Station kind: Kernel station <5ef19f9b>
     - Handled topic: Mail triage <7fc53d33>
     - Admissible moves: {}
     - Match priority: 4
@@ -70,6 +74,7 @@ stamp 39adc70b-25d5-52ed-9f09-40a8fdf41abc
   semantic e20709f1-abd2-5ab0-88de-68bdf0f814a6
     pattern Station capability pattern <655a95cb>
     on      Golden curator <3db825f9>
+    - Station kind: Curator station <dfe10af4>
     - Handled topic: Mail triage <7fc53d33>
     - Admissible moves: {Challenge move <9363e8ac>, Assert move <a51ccec9>, Retract move <e74645b3>, Concede move <fa7affac>}
     - Match priority: 5

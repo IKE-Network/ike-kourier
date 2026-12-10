@@ -112,6 +112,30 @@ public final class GoldenKouriers {
      * @return the message as a mail adapter would report it
      */
     public static MailFact message() {
+        byte[] content = String.join("\r\n",
+                "Authentication-Results: mx.example.net; dkim=pass header.d=example.org;"
+                        + " spf=pass smtp.mailfrom=example.org; dmarc=pass header.from=example.org",
+                "Message-ID: <20261207153210.4f2a@mail.example.org>",
+                "Date: Mon, 07 Dec 2026 15:32:10 +0000",
+                "From: Dana Example <dana@example.org>",
+                "Reply-To: dana@example.org",
+                "To: Owner Example <owner@example.net>",
+                "Subject: Draft agenda for Thursday, can you confirm?",
+                "MIME-Version: 1.0",
+                "Content-Type: text/plain; charset=utf-8",
+                "",
+                "Hello,",
+                "",
+                "The draft agenda for Thursday's review is below. Can you confirm the order",
+                "before Thursday morning, or tell me what to move?",
+                "",
+                "1. Open items from last week",
+                "2. Schedule for the next release",
+                "3. Any other business",
+                "",
+                "Thanks,",
+                "Dana",
+                "").getBytes(StandardCharsets.UTF_8);
         return new MailFact(
                 "20261207153210.4f2a@mail.example.org",
                 "Draft agenda for Thursday, can you confirm?",
@@ -126,8 +150,9 @@ public final class GoldenKouriers {
                 "",
                 "",
                 "Reply-To: dana@example.org",
-                4812L,
-                Ids.digest("SHA-256").digest("golden kourier message 1".getBytes(StandardCharsets.UTF_8)),
+                content.length,
+                Ids.digest("SHA-256").digest(content),
+                content,
                 new MailLocation("example-imap", KourierTerm.IMAP_STORE.id(), "INBOX", 1700000001L, 48213L, ""),
                 false,
                 "");
@@ -225,7 +250,8 @@ public final class GoldenKouriers {
     }
 
     /**
-     * The golden station registry: for each station its concept, its key and its capability,
+     * The golden station registry: for each station its concept, its key and its capability with
+     * its kind,
      * written with one STAMP by the curator.
      *
      * @return the bytes of the registry file
@@ -266,7 +292,7 @@ public final class GoldenKouriers {
             String folder = name.toLowerCase().replace(' ', '-');
             messages.add(semantic(stampId, Ids.t5(station, "station-capability|" + TOPIC),
                     KourierPattern.STATION_CAPABILITY, station,
-                    TOPIC, moves, priority,
+                    STATIONS.get(name).id(), TOPIC, moves, priority,
                     "file:/var/kourier/" + folder + "/in", "development latest"));
         }
         ByteArrayOutputStream out = new ByteArrayOutputStream();

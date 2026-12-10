@@ -155,8 +155,15 @@ public final class KourierDump {
             case FLOAT_VALUE -> out.append(field.getFloatValue());
             case TIME_VALUE -> out.append(Instant.ofEpochMilli(field.getTimeValue()));
             case LONG -> out.append(field.getLong().getValue());
-            case BYTES_VALUE -> out.append(field.getBytesValue().size()).append(" bytes ")
-                    .append(hex(field.getBytesValue().toByteArray()));
+            case BYTES_VALUE -> {
+                byte[] bytes = field.getBytesValue().toByteArray();
+                out.append(bytes.length).append(" bytes ");
+                if (bytes.length <= 256) {
+                    out.append(hex(bytes));
+                } else {
+                    out.append("with SHA-256 ").append(hex(Ids.digest("SHA-256").digest(bytes)));
+                }
+            }
             case PUBLIC_ID -> out.append(name(field.getPublicId(), names));
             case PUBLIC_IDS -> out.append(names(field.getPublicIds().getPublicIdsList(), names, "[", "]"));
             case PUBLIC_IDSET -> out.append(names(field.getPublicIdset().getPublicIdsList(), names, "{", "}"));

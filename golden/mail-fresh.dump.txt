@@ -1,17 +1,9 @@
 kourier 2dc39aaa-be84-59a9-ab89-0f4f5fb66e99
 commits 1
-head    3a33479c-c10a-5cb7-8890-a985995701ae  commit hash b78676a99f535b90a162cb7ba6fbeb8402c0c6604e596f43efc98a087b0fb88c
+head    3a33479c-c10a-5cb7-8890-a985995701ae  commit hash da273cab04b1cfb4d127e155aa3fc19e1bbe880f3108c31d38b3a69d8a846976
 
 == commit 1: 3a33479c-c10a-5cb7-8890-a985995701ae
   status Active state <09f12001> | time 2026-12-07T15:32:14Z | author Golden mail adapter <6f8a7929> | module Kourier module <90f83144> | path Development path <1f200ca6>
-  semantic 14f03344-df47-5f34-b80f-0ba92d498574
-    pattern Kourier envelope pattern <884edf68>
-    on      2dc39aaa-be84-59a9-ab89-0f4f5fb66e99
-    - Kourier kind: Mail triage kourier <42ab3bf7>
-    - Kourier subject: e434ef65-c37c-5a3e-8314-0e481f30d965
-    - Classification cache: {Mail triage <7fc53d33>}
-    - Governing policy: Golden turn policy rules <3466f062>
-    - Hop budget: 16
   semantic 2106b982-9687-5361-9dd3-b9f0e7b7371b
     pattern Kourier request pattern <92a86796>
     on      2dc39aaa-be84-59a9-ab89-0f4f5fb66e99
@@ -23,7 +15,13 @@ head    3a33479c-c10a-5cb7-8890-a985995701ae  commit hash b78676a99f535b90a162cb
           3 Request circumstance <2f9582c4>
     - Request state: Request outstanding <a533c1e6>
     - Request state reason: ""
-  concept 2dc39aaa-be84-59a9-ab89-0f4f5fb66e99
+  semantic 2dc39aaa-be84-59a9-ab89-0f4f5fb66e99
+    pattern Kourier envelope pattern <884edf68>
+    on      Mail triage kourier <42ab3bf7>
+    - Kourier subject: e434ef65-c37c-5a3e-8314-0e481f30d965
+    - Classification cache: {Mail triage <7fc53d33>}
+    - Governing policy: Golden turn policy rules <3466f062>
+    - Hop budget: 16
   semantic 9e0a3bc9-9625-597b-bc68-a2815467c210
     pattern Mail store location pattern <ae6fc972>
     on      e434ef65-c37c-5a3e-8314-0e481f30d965
@@ -53,8 +51,9 @@ head    3a33479c-c10a-5cb7-8890-a985995701ae  commit hash b78676a99f535b90a162cb
     - In reply to: ""
     - Thread references: ""
     - Other headers: "Reply-To: dana@example.org"
-    - Message size: 4812
-    - Message digest: 32 bytes 9899dda22db22f63189d36fccef08f90ba0c4d71ea522eecab839abc9dc853c9
+    - Message size: 700
+    - Message digest: 32 bytes 9be30a8001ed1c73b63d084d31509dab4aa433cd0be6256f8ad273b2537d5894
+    - Message content: 700 bytes with SHA-256 9be30a8001ed1c73b63d084d31509dab4aa433cd0be6256f8ad273b2537d5894
   seal
     pattern Commit seal pattern <db865950>
     on      2dc39aaa-be84-59a9-ab89-0f4f5fb66e99
@@ -62,8 +61,8 @@ head    3a33479c-c10a-5cb7-8890-a985995701ae  commit hash b78676a99f535b90a162cb
     - Prior commits: []
     - Prior commit hashes: 0 bytes 
     - Hash algorithm: SHA-256 hash <75b5a27d>
-    - Content hash: 32 bytes 39d23b0b5cddde089a0bc25a20f3570313eb4e27b91b9f636415cc58475ba7fc
-    - Commit hash: 32 bytes b78676a99f535b90a162cb7ba6fbeb8402c0c6604e596f43efc98a087b0fb88c
+    - Content hash: 32 bytes 1a48d950165af61da23a9ac05a79f2bfa0748924ff128b6587169fe38221d2ba
+    - Commit hash: 32 bytes da273cab04b1cfb4d127e155aa3fc19e1bbe880f3108c31d38b3a69d8a846976
     - Signature algorithm: Ed25519 signature <7e8d51ce>
     - Signing key: Golden mail adapter key 1 <3ae5b730>
-    - Signature: 64 bytes fee73951aaaaf6577581c3c7a48957475b1d06f00d3c458fde4632a953a89cd666cd3a0041cf1458e2b94d18415270e51f97fd4589b9ef385b8a283d19b55800
+    - Signature: 64 bytes ec271243f17790fdd8ee7b416b7060982ab6bd2e1bb42ad8e166998d7a25022fda2e95dde68c273d456fed45310b202c60d344a152cc9093c6cfcaf9ba043f00
