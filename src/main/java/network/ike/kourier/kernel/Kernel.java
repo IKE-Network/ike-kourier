@@ -101,6 +101,14 @@ import java.util.UUID;
  * its own value and lists itself alone. The same commit marks every outstanding request
  * Request satisfied, with its topic and statement tree unchanged, and writes a Kourier
  * performance on each whose disposition is the Chosen disposition.
+ *
+ * <h2>Closing unsettled</h2>
+ *
+ * <p>When the policy routes to Close thread, the same commit writes the Kourier disposition
+ * with the outcome Thread closed unsettled, the Chosen disposition No disposition chosen and no
+ * Settled recommendations, and marks every outstanding request Request unsatisfiable with the
+ * reason {@link #CLOSED_UNSETTLED_REASON}. It writes no Kourier performance. The kourier is then
+ * at rest, and an effector has nothing to carry out.
  */
 public final class Kernel implements Station {
 
@@ -112,8 +120,12 @@ public final class Kernel implements Station {
             KourierTerm.CONCEDE_MOVE.id(), KourierTerm.CHALLENGE_MOVE.id(), KourierTerm.DEFEND_MOVE.id(),
             KourierTerm.RETRACT_MOVE.id(), KourierTerm.REFINE_MOVE.id());
 
+    /** The Request state reason the kernel writes when the curator closes a dialog unsettled. */
+    public static final String CLOSED_UNSETTLED_REASON = "The curator closed the dialog without a settled assertion.";
+
     private static final Set<UUID> ROUTING_DECISIONS = Set.of(KourierTerm.ANOTHER_ROUND.id(),
-            KourierTerm.SURFACE_TO_CURATOR.id(), KourierTerm.SETTLE_THREAD.id());
+            KourierTerm.SURFACE_TO_CURATOR.id(), KourierTerm.SETTLE_THREAD.id(),
+            KourierTerm.CLOSE_THREAD.id());
 
     private final StationKey key;
     private final TurnPolicy policy;
@@ -178,6 +190,8 @@ public final class Kernel implements Station {
                         round.number(), ids(round.cast()), sideLogged, routing.decision());
         if (routing.decision().equals(KourierTerm.SETTLE_THREAD.id())) {
             settle(builder, kourier, commits, round, routing.ordered());
+        } else if (routing.decision().equals(KourierTerm.CLOSE_THREAD.id())) {
+            closeUnsettled(builder, kourier, commits);
         }
         return Optional.of(builder.seal(key));
     }
@@ -348,6 +362,21 @@ public final class Kernel implements Station {
                             KourierTerm.REQUEST_SATISFIED.id(), "")
                     .semantic(performance, KourierPattern.KOURIER_PERFORMANCE, request.semantic(),
                             MailKourier.performanceTree(performance, topic, chosen));
+        }
+    }
+
+    private void closeUnsettled(CommitBuilder builder, UUID kourier, List<Commit> commits) {
+        List<Commit> ordered = KourierFile.order(commits);
+        Commit launch = ordered.getFirst();
+        KourierView view = KourierView.of(ordered);
+        builder.semantic(MailKourier.singleton(kourier, "disposition"), KourierPattern.KOURIER_DISPOSITION,
+                kourier, KourierTerm.THREAD_CLOSED_UNSETTLED.id(), KourierTerm.NO_DISPOSITION_CHOSEN.id(),
+                List.of());
+        for (KourierView.Entry request : outstandingRequests(view, launch)) {
+            builder.semantic(request.semantic(), REQUEST, kourier,
+                    Ids.uuid(request.field(REQUEST, "Request topic").getPublicId()),
+                    request.field(REQUEST, "ANF statement tree").getDiTree(),
+                    KourierTerm.REQUEST_UNSATISFIABLE.id(), CLOSED_UNSETTLED_REASON);
         }
     }
 

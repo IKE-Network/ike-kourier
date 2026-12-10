@@ -96,7 +96,8 @@ public enum KourierTerm {
             "A dialog move: the station answers a challenge to the target recommendation, with"
                     + " grounds."),
     RETRACT_MOVE("Retract move", "Dialog move",
-            "A dialog move: the station withdraws the target recommendation, which was its own."),
+            "A dialog move: the station withdraws the target recommendation, which was its own."
+                    + " A curator station may also withdraw a recommendation of another station."),
     CONCEDE_MOVE("Concede move", "Dialog move",
             "A dialog move: the station accepts the target recommendation. A person's"
                     + " ratification is a concede move."),
@@ -192,6 +193,9 @@ public enum KourierTerm {
             "A routing decision: the kourier is shown to the person who decides."),
     SETTLE_THREAD("Settle thread", "Routing decision",
             "A routing decision: the dialog is over and the disposition is written."),
+    CLOSE_THREAD("Close thread", "Routing decision",
+            "A routing decision: the curator withdrew the recommendations and no assertion stands,"
+                    + " so the dialog is closed without a settled assertion."),
 
     KOURIER_DISPOSITION("Kourier disposition", "Kourier model",
             "What the dialog on a kourier came to. This is the meaning of the Kourier"
@@ -210,6 +214,8 @@ public enum KourierTerm {
             "A thread outcome: the dialog waits for the curator."),
     CHOSEN_DISPOSITION("Chosen disposition", "Kourier model",
             "The value the dialog settled on. For mail triage it is a mail disposition."),
+    NO_DISPOSITION_CHOSEN("No disposition chosen", "Kourier model",
+            "The Chosen disposition of a dialog that was closed without a settled assertion."),
     SETTLED_RECOMMENDATIONS("Settled recommendations", "Kourier model",
             "The recommendations the outcome rests on."),
 

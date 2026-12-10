@@ -164,6 +164,53 @@ class EvreteTurnPolicyTest {
         assertEquals(ANOTHER, policy.route(settled.subList(0, 4), List.of(challenge)).decision());
     }
 
+    /** The curator's bundle after round one that retracts the recommendations given. */
+    private static Commit curatorRetraction(List<UUID> targets, List<UUID> values) {
+        Commit close = settled.get(3);
+        CommitBuilder builder = new CommitBuilder(kourier, GoldenKouriers.station(CURATOR), MODULE,
+                close.time() + 1, List.of(close));
+        for (int i = 0; i < targets.size(); i++) {
+            builder.semantic(recommendation(CURATOR, targets.get(i), RETRACT, values.get(i)),
+                    KourierPattern.RECOMMENDATION, targets.get(i),
+                    RETRACT, CHOOSE, KourierTerm.CONCEPT_SELECTION.id(), values.get(i),
+                    KourierTerm.GROUND_NOT_APPLICABLE.id(), KourierTerm.AES_256_GCM_CIPHER.id(), new byte[0],
+                    List.of(close.id()), List.of());
+        }
+        return builder.seal(GoldenKouriers.key(CURATOR));
+    }
+
+    @Test
+    void theCuratorsRetractionThatLeavesNoAssertionStandingClosesTheThread() {
+        Commit retraction = curatorRetraction(
+                List.of(recommendation(SCORING, kourier, ASSERT, ARCHIVE),
+                        recommendation(LANGUAGE, kourier, ASSERT, REPLY)),
+                List.of(ARCHIVE, REPLY));
+
+        assertEquals(KourierTerm.CLOSE_THREAD.id(),
+                policy.route(settled.subList(0, 4), List.of(retraction)).decision());
+    }
+
+    @Test
+    void theCuratorsRetractionThatLeavesAnAssertionStandingGoesToTheCurator() {
+        Commit retraction = curatorRetraction(
+                List.of(recommendation(SCORING, kourier, ASSERT, ARCHIVE)), List.of(ARCHIVE));
+
+        assertEquals(SURFACE, policy.route(settled.subList(0, 4), List.of(retraction)).decision());
+    }
+
+    @Test
+    void aStationsRetractionOfAnotherStationsAssertionDoesNotCloseTheThread() {
+        Commit close = settled.get(3);
+        Commit retraction = bundle(SCORING, List.of(close), recommendation(LANGUAGE, kourier, ASSERT, REPLY),
+                RETRACT, REPLY, new byte[0]);
+        Commit own = bundle(SCORING, List.of(retraction), recommendation(SCORING, kourier, ASSERT, ARCHIVE),
+                RETRACT, ARCHIVE, new byte[0]);
+        List<Commit> before = new ArrayList<>(settled.subList(0, 4));
+        before.add(retraction);
+
+        assertEquals(SURFACE, policy.route(before, List.of(own)).decision());
+    }
+
     @Test
     void theSameInputsGiveTheSameRoutingAndOrderWhateverTheOrderOfTheBundles() {
         Commit archive = settled.get(1);

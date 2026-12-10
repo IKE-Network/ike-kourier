@@ -83,6 +83,7 @@ public record RoundFacts(RoundFact round, List<BundleFact> bundles, List<Recomme
         for (Commit bundle : round) {
             int written = 0;
             int conceded = 0;
+            int retracted = 0;
             for (SemanticChronology semantic : semantics(bundle, RECOMMENDATION)) {
                 Move move = move(semantic, bundle.author());
                 moves.putIfAbsent(move.semantic(), move);
@@ -90,9 +91,13 @@ public record RoundFacts(RoundFact round, List<BundleFact> bundles, List<Recomme
                 if (move.move().equals(KourierTerm.CONCEDE_MOVE.id())) {
                     conceded++;
                 }
+                if (move.move().equals(KourierTerm.RETRACT_MOVE.id())) {
+                    retracted++;
+                }
             }
             bundleFacts.add(new BundleFact(bundle.id(), bundle.author(),
-                    curators.contains(bundle.author()) && written > 0 && conceded == written));
+                    curators.contains(bundle.author()) && written > 0 && conceded == written,
+                    curators.contains(bundle.author()) && written > 0 && retracted == written));
         }
 
         Set<UUID> withdrawn = new HashSet<>();
@@ -124,7 +129,57 @@ public record RoundFacts(RoundFact round, List<BundleFact> bundles, List<Recomme
                     standing ? agreeing.get(move.key()).size() : 0,
                     scores.getOrDefault(move.semantic(), RecommendationFact.UNSCORED)));
         }
-        return new RoundFacts(new RoundFact(round.size()), bundleFacts, recommendations);
+        return new RoundFacts(new RoundFact(round.size(), standingAssertions(all, curators)), bundleFacts,
+                recommendations);
+    }
+
+    /**
+     * The number of Assert moves in the whole kourier that still stand. A move in a bundle that
+     * a Round close lists as side-logged does not count, neither as an assertion nor as a
+     * withdrawal. An assertion is withdrawn when its own station or a curator station retracts
+     * it, or when its own station supersedes it.
+     */
+    private static int standingAssertions(List<Commit> all, Set<UUID> curators) {
+        Set<UUID> sideLogged = new HashSet<>();
+        for (Commit commit : all) {
+            for (SemanticChronology close : semantics(commit, KourierPattern.ROUND_CLOSE)) {
+                for (PublicId id : close.getSemanticVersions(0)
+                        .getFields(KourierPattern.ROUND_CLOSE.indexOf("Side-logged bundles")).getPublicIds()
+                        .getPublicIdsList()) {
+                    sideLogged.add(Ids.uuid(id));
+                }
+            }
+        }
+        Map<UUID, Move> moves = new HashMap<>();
+        for (Commit commit : all) {
+            if (sideLogged.contains(commit.id())) {
+                continue;
+            }
+            for (SemanticChronology semantic : semantics(commit, RECOMMENDATION)) {
+                Move move = move(semantic, commit.author());
+                moves.putIfAbsent(move.semantic(), move);
+            }
+        }
+        Set<UUID> withdrawn = new HashSet<>();
+        for (Move move : moves.values()) {
+            if (move.move().equals(KourierTerm.RETRACT_MOVE.id())) {
+                Move target = moves.get(move.target());
+                if (target != null && (target.station().equals(move.station())
+                        || curators.contains(move.station()))) {
+                    withdrawn.add(move.target());
+                }
+            }
+            for (UUID superseded : move.superseded()) {
+                withdrawIfOwn(moves, move.station(), superseded, withdrawn);
+            }
+        }
+        int standing = 0;
+        for (Move move : moves.values()) {
+            if (move.move().equals(KourierTerm.ASSERT_MOVE.id()) && !withdrawn.contains(move.semantic())) {
+                standing++;
+            }
+        }
+        return standing;
     }
 
     private static boolean standing(Move move, Set<UUID> withdrawn) {

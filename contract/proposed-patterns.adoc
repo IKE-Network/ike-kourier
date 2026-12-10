@@ -340,7 +340,7 @@ Identifier:: `ce5e1853-5309-564e-b848-aa0132c5cc01`
 | Assert move | Dialog move | A dialog move: the station puts a value forward for the target.
 | Challenge move | Dialog move | A dialog move: the station disputes the target recommendation, with grounds. Only the challenger closes a challenge, by retracting it or conceding.
 | Defend move | Dialog move | A dialog move: the station answers a challenge to the target recommendation, with grounds.
-| Retract move | Dialog move | A dialog move: the station withdraws the target recommendation, which was its own.
+| Retract move | Dialog move | A dialog move: the station withdraws the target recommendation, which was its own. A curator station may also withdraw a recommendation of another station.
 | Concede move | Dialog move | A dialog move: the station accepts the target recommendation. A person's ratification is a concede move.
 | Refine move | Dialog move | A dialog move: the station replaces one of its recommendations with a better one, a retraction and an assertion linked in one bundle.
 | Clarify move | Dialog move | A dialog move: the station asks or answers a question about the target without changing what is asserted.
@@ -377,6 +377,7 @@ Identifier:: `ce5e1853-5309-564e-b848-aa0132c5cc01`
 | Another round | Routing decision | A routing decision: the stations are asked again.
 | Surface to curator | Routing decision | A routing decision: the kourier is shown to the person who decides.
 | Settle thread | Routing decision | A routing decision: the dialog is over and the disposition is written.
+| Close thread | Routing decision | A routing decision: the curator withdrew the recommendations and no assertion stands, so the dialog is closed without a settled assertion.
 | Kourier disposition | Kourier model | What the dialog on a kourier came to. This is the meaning of the Kourier disposition pattern.
 | Thread settlement | Kourier model | The purpose of recording the outcome of a dialog. This is the purpose of the Kourier disposition pattern and of its fields.
 | Thread outcome | Kourier model | How a dialog ended or paused.
@@ -384,6 +385,7 @@ Identifier:: `ce5e1853-5309-564e-b848-aa0132c5cc01`
 | Thread closed unsettled | Thread outcome | A thread outcome: the curator closed the dialog without a settled assertion.
 | Thread suspended | Thread outcome | A thread outcome: the dialog waits for the curator.
 | Chosen disposition | Kourier model | The value the dialog settled on. For mail triage it is a mail disposition.
+| No disposition chosen | Kourier model | The Chosen disposition of a dialog that was closed without a settled assertion.
 | Settled recommendations | Kourier model | The recommendations the outcome rests on.
 | Effect record | Kourier model | The record of one change an effector made outside the kourier because of a disposition. Moving a message to the archive folder is one. This is the meaning of the Effect record pattern.
 | External effect tracking | Kourier model | The purpose of knowing which commits changed the outside world, so that none is undone without a person's confirmation. This is the purpose of the Effect record pattern and of its fields.

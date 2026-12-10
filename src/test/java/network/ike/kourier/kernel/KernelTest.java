@@ -176,6 +176,53 @@ class KernelTest {
     }
 
     @Test
+    void theCuratorsRetractionOfEveryAssertionClosesTheThreadUnsettled() {
+        List<Commit> settled = golden("mail-settled");
+        List<Commit> surfaced = settled.subList(0, 4);
+        Commit close = settled.get(3);
+        UUID kourier = close.kourier();
+        StationKey curator = GoldenKouriers.key("Golden curator");
+        CommitBuilder builder = new CommitBuilder(kourier, curator.station(), MODULE, close.time() + 60_000,
+                List.of(close));
+        for (KourierView.Entry assertion : KourierView.of(surfaced).latest(RECOMMENDATION)) {
+            UUID value = Ids.uuid(assertion.field(RECOMMENDATION, "Recommended value").getPublicId());
+            builder.semantic(MailKourier.recommendationId(kourier, curator.station(), assertion.semantic(),
+                            KourierTerm.RETRACT_MOVE.id(), CHOOSE, value), RECOMMENDATION, assertion.semantic(),
+                    KourierTerm.RETRACT_MOVE.id(), CHOOSE, KourierTerm.CONCEPT_SELECTION.id(), value,
+                    KourierTerm.GROUND_NOT_APPLICABLE.id(), KourierTerm.AES_256_GCM_CIPHER.id(), new byte[0],
+                    List.of(close.id()), List.of());
+        }
+        List<Commit> retracted = with(surfaced, builder.seal(curator));
+        try (network.ike.kourier.policy.EvreteTurnPolicy real = new network.ike.kourier.policy.EvreteTurnPolicy(
+                java.util.Set.of(curator.station()))) {
+            Kernel kernel = new Kernel(kernelKey, real, registry);
+
+            Commit closed = kernel.contribute(retracted).orElseThrow();
+
+            List<Commit> ended = with(retracted, closed);
+            KourierFile.verify(ended, registry);
+            KourierView view = KourierView.of(ended);
+            assertEquals(KourierTerm.CLOSE_THREAD.id(), Ids.uuid(roundClose(ended, closed)
+                    .field(ROUND_CLOSE, "Routing decision").getPublicId()));
+            assertEquals(List.of(), roundClose(ended, closed).field(ROUND_CLOSE, "Side-logged bundles")
+                    .getPublicIds().getPublicIdsList());
+            KourierView.Entry disposition = view.latest(KourierPattern.KOURIER_DISPOSITION).getFirst();
+            assertEquals(KourierTerm.THREAD_CLOSED_UNSETTLED.id(), Ids.uuid(
+                    disposition.field(KourierPattern.KOURIER_DISPOSITION, "Thread outcome").getPublicId()));
+            assertEquals(KourierTerm.NO_DISPOSITION_CHOSEN.id(), Ids.uuid(
+                    disposition.field(KourierPattern.KOURIER_DISPOSITION, "Chosen disposition").getPublicId()));
+            assertEquals(List.of(), view.outstandingRequests());
+            KourierView.Entry request = view.latest(KourierPattern.KOURIER_REQUEST).getFirst();
+            assertEquals(KourierTerm.REQUEST_UNSATISFIABLE.id(), Ids.uuid(
+                    request.field(KourierPattern.KOURIER_REQUEST, "Request state").getPublicId()));
+            assertEquals(Kernel.CLOSED_UNSETTLED_REASON,
+                    request.field(KourierPattern.KOURIER_REQUEST, "Request state reason").getStringValue());
+            assertEquals(List.of(), view.latest(KourierPattern.KOURIER_PERFORMANCE));
+            assertTrue(kernel.contribute(ended).isEmpty());
+        }
+    }
+
+    @Test
     void firstCloseReproducesCommitFourOfTheSettledKourier() {
         List<Commit> settled = golden("mail-settled");
         List<Commit> midRound = golden("mail-mid-round");

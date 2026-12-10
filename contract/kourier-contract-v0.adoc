@@ -435,6 +435,12 @@ The draft follows each one.
 . *Grounds text is encrypted* under the kourier's content key.
 . *The workstreams build against the drafted wording.* The names of the patterns and concepts are settled after the mail adapters report what real mail holds. A changed name changes its UUID, so the golden files are regenerated then.
 
+Settled 2026-12-10:
+
+. *The curator closes a dialog without settling by retracting.* A new routing decision, Close thread, is reached when a round's only bundle is the curator's retraction and no assertion in the kourier still stands. No new dialog move is added. The kernel then writes the Kourier disposition with the outcome Thread closed unsettled and marks the request Request unsatisfiable. No effect follows.
++
+Three points in the build go beyond the sentence Keith settled and await his review. A curator station's Retract move withdraws another station's recommendation, where the Retract move was defined as withdrawing only the station's own. The Chosen disposition of an unsettled close is a new concept, No disposition chosen. The turn policy rules keep their version 0 identity although a rule was added.
+
 [[open-issues]]
 == Open issues
 

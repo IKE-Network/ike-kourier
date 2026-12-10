@@ -26,6 +26,8 @@ import java.util.function.Predicate;
  *       every disposition.</li>
  *   <li>A standing Challenge move by the curator asks the stations again.</li>
  *   <li>A round whose only bundle is the curator's concession settles the thread.</li>
+ *   <li>A round whose only bundle is the curator's retraction, after which no assertion in the
+ *       kourier stands, closes the thread without a settled assertion.</li>
  * </ul>
  *
  * <p>Order, most preferred first: a standing recommendation before a withdrawn one, the
@@ -72,6 +74,13 @@ public final class TurnRules {
                 .where((Object[] facts) -> ((RoundFact) facts[0]).bundles() == 1
                         && ((BundleFact) facts[1]).curatorConcession(), ROUND, BUNDLE)
                 .execute(propose(KourierTerm.SETTLE_THREAD))
+
+                .newRule("The curator's retraction that leaves no assertion standing closes the thread")
+                .forEach(ROUND, RoundFact.class, BUNDLE, BundleFact.class, OUTCOME, RoundOutcome.class)
+                .where((Object[] facts) -> ((RoundFact) facts[0]).bundles() == 1
+                        && ((RoundFact) facts[0]).standingAssertions() == 0
+                        && ((BundleFact) facts[1]).curatorRetraction(), ROUND, BUNDLE)
+                .execute(propose(KourierTerm.CLOSE_THREAD))
 
                 .newRule("A standing recommendation comes before a withdrawn one")
                 .forEach(FIRST, RecommendationFact.class, SECOND, RecommendationFact.class,

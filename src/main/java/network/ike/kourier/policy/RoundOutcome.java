@@ -91,6 +91,7 @@ public final class RoundOutcome {
             case SURFACE_TO_CURATOR -> 0;
             case ANOTHER_ROUND -> 1;
             case SETTLE_THREAD -> 2;
+            case CLOSE_THREAD -> 3;
             default -> throw new IllegalArgumentException(routing + " is not a routing decision.");
         };
     }
