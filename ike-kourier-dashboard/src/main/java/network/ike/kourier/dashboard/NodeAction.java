@@ -1,35 +1,36 @@
 package network.ike.kourier.dashboard;
 
+import java.util.Optional;
+
 /**
- * What a person can do to the node of a machine, and in which states of the node each makes sense.
+ * What a person can do to one machine or to one node on it, and where each makes sense.
+ * {@link #INSTALL} and {@link #REFRESH} act on a machine; every other acts on a node.
  */
 public enum NodeAction {
 
-    /** Builds and installs the node from the source on that machine; a reinstall where one is installed. */
+    /** Builds and installs the node software from the source on that machine; a reinstall where it is installed. */
     INSTALL("Install", "Installing"),
-    /** Creates the node's folder, keys and settings. */
-    INITIALISE("Initialise", "Initialising"),
+    /** Reads the machine again now. */
+    REFRESH("Refresh", "Reading"),
     /** Starts the node. */
     START("Start", "Starting"),
     /** Stops the node. */
     STOP("Stop", "Stopping"),
-    /** Reads the machine again now. */
-    REFRESH("Refresh", "Reading"),
-    /** Puts one invented example kourier into the node; a developer option. */
-    LAUNCH_EXAMPLE("Add an example kourier", "Adding an example kourier"),
+    /** Adds a node that exists to the fleet and gives the fleet its configuration. */
+    JOIN("Add to the fleet", "Adding to the fleet"),
+    /** Takes a node out of the fleet without deleting it, and gives the rest their configuration. */
+    LEAVE("Take out of the fleet", "Taking out of the fleet"),
+    /** Stops and deletes a node with its keys and kouriers. */
+    REMOVE("Remove the node…", "Removing"),
 
     /** Launches the test agent whose hop budget is one, which the node sets aside. */
     LAUNCH_FAILSAFE("Failsafe agent", "Launching the failsafe agent"),
-
     /** Launches the test agent whose message asks the owner for an approval. */
     LAUNCH_APPROVAL("Agent for approval", "Launching the agent for approval"),
-
     /** Launches the test agent whose message asks nothing of the owner. */
     LAUNCH_INFORMATION("Agent for information only", "Launching the agent for information only"),
-
     /** Launches the test agent whose message is junk. */
     LAUNCH_JUNK("Agent with junk", "Launching the agent with junk"),
-
     /** Launches the test agent whose message is urgent. */
     LAUNCH_CRITICAL("Agent with critical information", "Launching the agent with critical information");
 
@@ -42,18 +43,27 @@ public enum NodeAction {
     }
 
     /**
-     * The words on the action's button for a node in a state: Install becomes Reinstall where a
-     * node is already installed.
+     * The words on the action's button.
      *
-     * @param state the node's state
      * @return the label
      */
-    public String label(NodeState state) {
-        return this == INSTALL && reinstalls(state) ? "Reinstall" : label;
+    public String label() {
+        return label;
     }
 
     /**
-     * What the machine's row says while the action is under way.
+     * The words on the action's button for a machine in a state: Install becomes Reinstall where
+     * the node software is already installed.
+     *
+     * @param state the machine's state
+     * @return the label
+     */
+    public String label(MachineState state) {
+        return this == INSTALL && state.softwareThere() ? "Reinstall" : label;
+    }
+
+    /**
+     * What the row says while the action is under way.
      *
      * @return the words, such as "Installing"
      */
@@ -62,50 +72,99 @@ public enum NodeAction {
     }
 
     /**
-     * Whether the action makes sense for a node in a state.
+     * Whether the action acts on a machine rather than on one node.
      *
-     * @param state the node's state
-     * @return whether it may be offered
+     * @return whether it needs no node
      */
-    public boolean allowedIn(NodeState state) {
+    public boolean ofMachine() {
+        return this == INSTALL || this == REFRESH;
+    }
+
+    /**
+     * Whether the action changes which nodes the fleet has, so that the fleet's configuration is
+     * given out again after it.
+     *
+     * @return whether it is {@link #JOIN}, {@link #LEAVE} or {@link #REMOVE}
+     */
+    public boolean ofFleet() {
+        return this == JOIN || this == LEAVE || this == REMOVE;
+    }
+
+    /**
+     * Whether an action on a machine makes sense for a machine in a state.
+     *
+     * @param state the machine's state
+     * @return whether it may be offered; never for an action on a node
+     */
+    public boolean allowedOn(MachineState state) {
         return switch (this) {
-            case INSTALL -> state == NodeState.NOT_INSTALLED || reinstalls(state);
-            case INITIALISE -> state == NodeState.NOT_INITIALISED;
-            case START -> state == NodeState.STOPPED;
-            case STOP -> state == NodeState.RUNNING;
+            case INSTALL -> state == MachineState.NOT_INSTALLED || state.softwareThere();
             case REFRESH -> true;
-            case LAUNCH_EXAMPLE, LAUNCH_FAILSAFE, LAUNCH_APPROVAL, LAUNCH_INFORMATION, LAUNCH_JUNK,
-                 LAUNCH_CRITICAL -> state == NodeState.STOPPED || state == NodeState.RUNNING;
+            case START, STOP, JOIN, LEAVE, REMOVE, LAUNCH_FAILSAFE, LAUNCH_APPROVAL, LAUNCH_INFORMATION,
+                 LAUNCH_JUNK, LAUNCH_CRITICAL -> false;
         };
     }
 
     /**
-     * Whether the action is asked about first, in a dialog that names the machine.
+     * Whether an action on a node makes sense for a node as it is.
      *
-     * @param state the node's state
-     * @return whether to ask
+     * @param status  the node's status
+     * @param inFleet whether the node is in the fleet
+     * @return whether it may be offered; never for an action on a machine
      */
+    public boolean allowedFor(NodeStatus status, boolean inFleet) {
+        return switch (this) {
+            case INSTALL, REFRESH -> false;
+            case START -> !status.running();
+            case STOP -> status.running();
+            case JOIN -> !inFleet;
+            case LEAVE -> inFleet;
+            case REMOVE -> true;
+            case LAUNCH_FAILSAFE, LAUNCH_APPROVAL, LAUNCH_INFORMATION, LAUNCH_JUNK, LAUNCH_CRITICAL ->
+                    status.takesMail();
+        };
+    }
+
     /**
      * The word of the test agent this action launches, as the node's command takes it.
      *
      * @return the word, or empty for an action that launches no test agent
      */
-    public java.util.Optional<String> testAgent() {
-        return java.util.Optional.ofNullable(switch (this) {
+    public Optional<String> testAgent() {
+        return Optional.ofNullable(switch (this) {
             case LAUNCH_FAILSAFE -> "failsafe";
             case LAUNCH_APPROVAL -> "approval";
             case LAUNCH_INFORMATION -> "information";
             case LAUNCH_JUNK -> "junk";
             case LAUNCH_CRITICAL -> "critical";
-            case INSTALL, INITIALISE, START, STOP, REFRESH, LAUNCH_EXAMPLE -> null;
+            case INSTALL, REFRESH, START, STOP, JOIN, LEAVE, REMOVE -> null;
         });
     }
 
-    public boolean confirmedIn(NodeState state) {
-        return this == STOP || (this == INSTALL && reinstalls(state));
+    /**
+     * The action that launches the test agent a word names.
+     *
+     * @param word the agent's word: failsafe, approval, information, junk or critical
+     * @return the action
+     * @throws NodeException if no test agent has that word; nothing is run for it
+     */
+    public static NodeAction launching(String word) throws NodeException {
+        for (NodeAction action : values()) {
+            if (action.testAgent().filter(agent -> agent.equals(word)).isPresent()) {
+                return action;
+            }
+        }
+        throw new NodeException(NodeException.Kind.REFUSED, "Refused: \"" + word + "\" is not a test agent. The"
+                + " test agents are failsafe, approval, information, junk and critical. Nothing was run.");
     }
 
-    private static boolean reinstalls(NodeState state) {
-        return state.answered() || state == NodeState.FAILED;
+    /**
+     * Whether the action is asked about first, in a dialog that names what it acts on.
+     *
+     * @param state the state of the machine it acts on, or of the node's machine
+     * @return whether to ask
+     */
+    public boolean confirmedOn(MachineState state) {
+        return this == STOP || this == REMOVE || (this == INSTALL && state.softwareThere());
     }
 }

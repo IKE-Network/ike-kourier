@@ -4,9 +4,11 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -16,16 +18,20 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Supplier;
 
 /**
- * What the window shows, kept current without JavaFX: the state of every machine's node, the
- * kouriers of the chosen machine, and the chain of the chosen kourier.
+ * What the window shows, kept current without JavaFX: the state of every machine and of every
+ * node on it, which nodes are in the fleet, the kouriers of the chosen node, and the chain of the
+ * chosen kourier.
  *
- * <p>Each machine is read on a thread of its own, so a slow or unreachable machine delays no
- * other, and nothing here blocks its caller. A machine that was unreachable is tried again no
- * sooner than {@link #UNREACHABLE_RETRY} after the last try. The chosen kourier's chain is read
- * again when its count of commits changes. Listeners are told of every change, on whichever thread
- * made it.
+ * <p>Each machine is read on a thread of its own, with one run of {@code nodes}, so a slow or
+ * unreachable machine delays no other, and nothing here blocks its caller. A machine that was
+ * unreachable is tried again no sooner than {@link #UNREACHABLE_RETRY} after the last try. Only
+ * the chosen node is asked for its kouriers, and the chosen kourier's chain is read again when its
+ * count of commits changes. Everything done to a machine, a node or the fleet is done off the
+ * caller's thread and followed by a reading. Listeners are told of every change, on whichever
+ * thread made it.
  */
 public final class FleetModel implements AutoCloseable {
 
@@ -55,6 +61,7 @@ public final class FleetModel implements AutoCloseable {
         private volatile MachineReading reading;
         private volatile Instant lastAttempt;
         private volatile NodeAction underWay;
+        private volatile String underWayNode;
         private volatile String lastAnswer = "";
         private CompletableFuture<Void> inFlight;
         private boolean again;
@@ -67,43 +74,57 @@ public final class FleetModel implements AutoCloseable {
 
     private final Fleet fleet;
     private final NodeClient client;
+    private final FleetMembers members;
+    private final FleetOperations operations;
     private final InstantSource clock;
     private final Map<Machine, Entry> entries = new LinkedHashMap<>();
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
     private final AtomicLong failureOrder = new AtomicLong();
     private final Object choice = new Object();
-    private Machine chosen;
+    private final Object actions = new Object();
+    private Machine chosenMachine;
+    private String chosenNode;
     private String chosenKourier;
     private List<KourierRow> kouriers = List.of();
     private String chain = "";
     private String chainOf;
     private int chainCommits = -1;
+    private volatile String fleetUnderWay;
+    private volatile String fleetAnswer = "";
+    private volatile String fleetFailure = "";
+    private volatile String membersFailure = "";
+    private volatile List<FleetMembers.Member> memberList = List.of();
     private ScheduledExecutorService timer;
 
     /**
      * Creates the model of a fleet, on the system's clock.
      *
-     * @param fleet  the machines
-     * @param client asks their nodes
+     * @param fleet   the machines
+     * @param client  asks their nodes
+     * @param members which nodes the fleet has
      */
-    public FleetModel(Fleet fleet, NodeClient client) {
-        this(fleet, client, InstantSource.system());
+    public FleetModel(Fleet fleet, NodeClient client, FleetMembers members) {
+        this(fleet, client, members, InstantSource.system());
     }
 
     /**
      * Creates the model of a fleet.
      *
-     * @param fleet  the machines
-     * @param client asks their nodes
-     * @param clock  tells the time, for leaving an unreachable machine alone
+     * @param fleet   the machines
+     * @param client  asks their nodes
+     * @param members which nodes the fleet has
+     * @param clock   tells the time, for leaving an unreachable machine alone
      */
-    public FleetModel(Fleet fleet, NodeClient client, InstantSource clock) {
+    public FleetModel(Fleet fleet, NodeClient client, FleetMembers members, InstantSource clock) {
         this.fleet = Objects.requireNonNull(fleet, "fleet");
         this.client = Objects.requireNonNull(client, "client");
+        this.members = Objects.requireNonNull(members, "members");
         this.clock = Objects.requireNonNull(clock, "clock");
+        this.operations = new FleetOperations(fleet, client, members);
         for (Machine machine : fleet.machines()) {
             entries.put(machine, new Entry(machine));
         }
+        readMembers();
     }
 
     /**
@@ -113,6 +134,15 @@ public final class FleetModel implements AutoCloseable {
      */
     public List<Machine> machines() {
         return fleet.machines();
+    }
+
+    /**
+     * The machine the dashboard runs on.
+     *
+     * @return this machine
+     */
+    public Machine local() {
+        return fleet.local();
     }
 
     /**
@@ -151,14 +181,67 @@ public final class FleetModel implements AutoCloseable {
      * What was last read of a machine.
      *
      * @param machine the machine
-     * @return the reading; {@link NodeState#CHECKING} until the first reading ends
+     * @return the reading; {@link MachineState#CHECKING} until the first reading ends
      */
     public MachineReading reading(Machine machine) {
         return entry(machine).reading;
     }
 
     /**
-     * What is being done to a machine's node now.
+     * What was last read of a node.
+     *
+     * @param node the node
+     * @return its status, empty when its machine has no node of that name as far as is known
+     */
+    public Optional<NodeStatus> status(NodeRef node) {
+        return entry(node.machine()).reading.node(node.node());
+    }
+
+    /**
+     * Whether a node is in the fleet, as the dashboard's list of the fleet's nodes has it.
+     *
+     * @param node the node
+     * @return whether the list names it
+     */
+    public boolean inFleet(NodeRef node) {
+        return memberList.stream().anyMatch(member -> member.is(node.machine().host(), node.node()));
+    }
+
+    /**
+     * The nodes of the fleet, as last read from the dashboard's list.
+     *
+     * @return the nodes
+     */
+    public List<FleetMembers.Member> members() {
+        return memberList;
+    }
+
+    private void readMembers() {
+        try {
+            memberList = members.read();
+            membersFailure = "";
+        } catch (NodeException e) {
+            membersFailure = e.getMessage();
+        }
+    }
+
+    /**
+     * The machines a node can be added to now: those whose node software answered.
+     *
+     * @return the machines, in the fleet's order
+     */
+    public List<Machine> machinesForANewNode() {
+        List<Machine> ready = new ArrayList<>();
+        for (Entry entry : entries.values()) {
+            if (entry.reading.state() == MachineState.INSTALLED) {
+                ready.add(entry.machine);
+            }
+        }
+        return List.copyOf(ready);
+    }
+
+    /**
+     * What is being done to a machine, or to a node on it, now.
      *
      * @param machine the machine
      * @return the action under way, empty when none is
@@ -168,25 +251,86 @@ public final class FleetModel implements AutoCloseable {
     }
 
     /**
-     * Whether an action may be offered for a machine now: it makes sense in the state of the
-     * machine's node, and nothing else is being done to that node.
+     * What is being done to one node now.
+     *
+     * @param node the node
+     * @return the action under way on that node, empty when none is
+     */
+    public Optional<NodeAction> underWay(NodeRef node) {
+        Entry entry = entry(node.machine());
+        NodeAction action = entry.underWay;
+        return action != null && node.node().equals(entry.underWayNode) ? Optional.of(action) : Optional.empty();
+    }
+
+    /**
+     * What is being done to the fleet as a whole now.
+     *
+     * @return the words, such as "Applying the configuration"; empty when nothing is
+     */
+    public Optional<String> fleetUnderWay() {
+        return Optional.ofNullable(fleetUnderWay);
+    }
+
+    /**
+     * Whether an action on a machine may be offered now: it makes sense in the machine's state,
+     * and nothing else is being done to that machine or to the fleet.
      *
      * @param machine the machine
      * @param action  the action
-     * @return whether it may be offered
+     * @return whether it may be offered; never for an action on a node
      */
     public boolean allowed(Machine machine, NodeAction action) {
         Entry entry = entry(machine);
         if (action == NodeAction.REFRESH) {
             return true;
         }
-        return entry.underWay == null && action.allowedIn(entry.reading.state());
+        return entry.underWay == null && fleetUnderWay == null && action.allowedOn(entry.reading.state());
     }
 
     /**
-     * The last failure of a machine that still stands: of reading it, of listing its kouriers, of
-     * reading a chain, or of something done to its node. A failure is forgotten when the same thing
-     * next succeeds.
+     * Whether an action on a node may be offered now: the node is there, the action makes sense
+     * for it, and nothing else is being done to its machine or to the fleet.
+     *
+     * @param node   the node
+     * @param action the action
+     * @return whether it may be offered
+     */
+    public boolean allowed(NodeRef node, NodeAction action) {
+        Entry entry = entry(node.machine());
+        if (action == NodeAction.REFRESH) {
+            return true;
+        }
+        if (action.ofMachine() || entry.underWay != null || fleetUnderWay != null
+                || entry.reading.state() != MachineState.INSTALLED) {
+            return false;
+        }
+        Optional<NodeStatus> status = entry.reading.node(node.node());
+        return status.isPresent() && action.allowedFor(status.get(), inFleet(node));
+    }
+
+    /**
+     * Whether an action on the fleet may be offered now: nothing else is being done, and there is
+     * something for it to act on. The test fleet is offered when this Mac has the node software,
+     * a new node when any machine has, and the configuration when the fleet has a node.
+     *
+     * @param action the action
+     * @return whether it may be offered
+     */
+    public boolean allowed(FleetAction action) {
+        if (fleetUnderWay != null || entries.values().stream().anyMatch(entry -> entry.underWay != null)) {
+            return false;
+        }
+        return switch (action) {
+            case CREATE_TEST_FLEET -> entry(fleet.local()).reading.state() == MachineState.INSTALLED;
+            case ADD_NODE -> !machinesForANewNode().isEmpty();
+            case APPLY -> !memberList.isEmpty();
+        };
+    }
+
+    /**
+     * The last failure of a machine that still stands: of reading it, of listing a node's kouriers,
+     * of reading a chain, or of something done to it or to a node on it. A failure is forgotten
+     * when the same thing next succeeds.
      *
      * @param machine the machine
      * @return the failure in full, empty when there is none
@@ -219,13 +363,36 @@ public final class FleetModel implements AutoCloseable {
     }
 
     /**
-     * What the last thing done to a machine's node answered, such as the line {@code start} printed.
+     * What the last thing done to a machine or to a node on it answered, such as the line
+     * {@code start} printed.
      *
      * @param machine the machine
      * @return the answer, empty when nothing was done or it failed
      */
     public String lastAnswer(Machine machine) {
         return entry(machine).lastAnswer;
+    }
+
+    /**
+     * What the last thing done to the fleet answered: what was created, which nodes were given the
+     * configuration, and so on.
+     *
+     * @return the answer, empty when nothing was done or it failed
+     */
+    public String fleetAnswer() {
+        return fleetAnswer;
+    }
+
+    /**
+     * Why the last thing done to the fleet failed, with what was done before it failed; and why
+     * the dashboard's list of the fleet's nodes cannot be read, when it cannot.
+     *
+     * @return the failure in full, empty when there is none
+     */
+    public String fleetFailure() {
+        String list = membersFailure;
+        String last = fleetFailure;
+        return list.isEmpty() ? last : last.isEmpty() ? list : last + "\n" + list;
     }
 
     /**
@@ -242,27 +409,57 @@ public final class FleetModel implements AutoCloseable {
     }
 
     /**
-     * The chosen machine.
+     * The chosen machine: the one chosen itself, or the one the chosen node is on.
      *
-     * @return the machine, empty when none is chosen
+     * @return the machine, empty when nothing is chosen
      */
     public Optional<Machine> chosen() {
         synchronized (choice) {
-            return Optional.ofNullable(chosen);
+            return Optional.ofNullable(chosenMachine);
         }
     }
 
     /**
-     * Chooses a machine: its kouriers are listed from now on, and it is read at once.
+     * The chosen node.
      *
-     * @param machine the machine, or null for none
+     * @return the node, empty when a machine or nothing is chosen
      */
-    public void choose(Machine machine) {
+    public Optional<NodeRef> chosenNode() {
         synchronized (choice) {
-            if (Objects.equals(chosen, machine)) {
+            return chosenMachine == null || chosenNode == null ? Optional.empty()
+                    : Optional.of(new NodeRef(chosenMachine, chosenNode));
+        }
+    }
+
+    /**
+     * Chooses a machine and none of its nodes: no kouriers are listed, and the machine is read at
+     * once.
+     *
+     * @param machine the machine, or null for nothing
+     */
+    public void chooseMachine(Machine machine) {
+        choose(machine, null);
+    }
+
+    /**
+     * Chooses a node: its kouriers are listed from now on, and its machine is read at once.
+     *
+     * @param node the node, or null for nothing
+     */
+    public void chooseNode(NodeRef node) {
+        choose(node == null ? null : node.machine(), node == null ? null : node.node());
+    }
+
+    private void choose(Machine machine, String node) {
+        if (machine != null) {
+            entry(machine);
+        }
+        synchronized (choice) {
+            if (Objects.equals(chosenMachine, machine) && Objects.equals(chosenNode, node)) {
                 return;
             }
-            chosen = machine;
+            chosenMachine = machine;
+            chosenNode = node;
             kouriers = List.of();
             chosenKourier = null;
             chain = "";
@@ -276,9 +473,9 @@ public final class FleetModel implements AutoCloseable {
     }
 
     /**
-     * The kouriers of the chosen machine's node.
+     * The kouriers of the chosen node.
      *
-     * @return the kouriers, empty when no machine is chosen or its node holds none
+     * @return the kouriers, empty when no node is chosen or it holds none
      */
     public List<KourierRow> kouriers() {
         synchronized (choice) {
@@ -298,14 +495,15 @@ public final class FleetModel implements AutoCloseable {
     }
 
     /**
-     * Chooses a kourier of the chosen machine: its chain is read now, and again whenever its count
-     * of commits changes.
+     * Chooses a kourier of the chosen node: its chain is read now, and again whenever its count of
+     * commits changes.
      *
      * @param kourier the kourier's UUID, or null for none
      * @return completes when the chain has been read, or at once when there is nothing to read
      */
     public CompletableFuture<Void> chooseKourier(String kourier) {
         Machine machine;
+        String node;
         synchronized (choice) {
             if (Objects.equals(chosenKourier, kourier)) {
                 return CompletableFuture.completedFuture(null);
@@ -316,17 +514,18 @@ public final class FleetModel implements AutoCloseable {
                 chainOf = null;
                 chainCommits = -1;
             }
-            machine = chosen;
+            machine = chosenMachine;
+            node = chosenNode;
         }
         changed();
-        if (machine == null || kourier == null) {
+        if (machine == null || node == null || kourier == null) {
             return CompletableFuture.completedFuture(null);
         }
         Entry entry = entry(machine);
         CompletableFuture<Void> done = new CompletableFuture<>();
         Thread.ofVirtual().name("kourier-chain-" + machine.host()).start(() -> {
             try {
-                readChain(entry);
+                readChain(entry, node);
             } finally {
                 done.complete(null);
                 changed();
@@ -348,11 +547,13 @@ public final class FleetModel implements AutoCloseable {
 
     /**
      * Reads, once, every machine that is due: all of them, but for one being read already and one
-     * that was unreachable less than {@link #UNREACHABLE_RETRY} ago. It returns at once.
+     * that was unreachable less than {@link #UNREACHABLE_RETRY} ago. The dashboard's list of the
+     * fleet's nodes is read again as well. It returns at once.
      *
      * @return completes when every reading this call started has ended
      */
     public CompletableFuture<Void> poll() {
+        readMembers();
         List<CompletableFuture<Void>> started = new ArrayList<>();
         Instant now = clock.instant();
         for (Entry entry : entries.values()) {
@@ -362,7 +563,7 @@ public final class FleetModel implements AutoCloseable {
                 }
             }
             Instant last = entry.lastAttempt;
-            if (entry.reading.state() == NodeState.UNREACHABLE && last != null
+            if (entry.reading.state() == MachineState.UNREACHABLE && last != null
                     && Duration.between(last, now).compareTo(UNREACHABLE_RETRY) < 0) {
                 continue;
             }
@@ -417,18 +618,33 @@ public final class FleetModel implements AutoCloseable {
         return done;
     }
 
+    private CompletableFuture<Void> refreshAll() {
+        readMembers();
+        List<CompletableFuture<Void>> started = new ArrayList<>();
+        for (Machine machine : fleet.machines()) {
+            started.add(refresh(machine));
+        }
+        changed();
+        return CompletableFuture.allOf(started.toArray(CompletableFuture[]::new));
+    }
+
     private void readOnce(Entry entry) {
         entry.lastAttempt = clock.instant();
         MachineReading reading = client.read(entry.machine);
         entry.lastAttempt = clock.instant();
+        if (reading.state() == MachineState.FAILED && !entry.reading.nodes().isEmpty()) {
+            // The nodes last seen stay listed, as not answering, while the software there fails to answer.
+            reading = new MachineReading(entry.machine, MachineState.FAILED, entry.reading.nodes(), reading.failure());
+        }
         entry.reading = reading;
         fail(entry, Source.READING, reading.failure());
-        if (!isChosen(entry.machine)) {
+        String node = chosenNodeOn(entry.machine);
+        if (node == null) {
             return;
         }
-        if (reading.state() != NodeState.STOPPED && reading.state() != NodeState.RUNNING) {
+        if (reading.state() != MachineState.INSTALLED || reading.node(node).isEmpty()) {
             synchronized (choice) {
-                if (entry.machine.equals(chosen)) {
+                if (isChosen(entry.machine, node)) {
                     kouriers = List.of();
                 }
             }
@@ -436,9 +652,9 @@ public final class FleetModel implements AutoCloseable {
             return;
         }
         try {
-            List<KourierRow> rows = client.kouriers(entry.machine);
+            List<KourierRow> rows = client.kouriers(entry.machine, node);
             synchronized (choice) {
-                if (entry.machine.equals(chosen)) {
+                if (isChosen(entry.machine, node)) {
                     kouriers = rows;
                 }
             }
@@ -447,21 +663,26 @@ public final class FleetModel implements AutoCloseable {
             fail(entry, Source.KOURIERS, e.getMessage());
             return;
         }
-        readChain(entry);
+        readChain(entry, node);
     }
 
-    private boolean isChosen(Machine machine) {
+    private String chosenNodeOn(Machine machine) {
         synchronized (choice) {
-            return machine.equals(chosen);
+            return machine.equals(chosenMachine) ? chosenNode : null;
         }
     }
 
+    /** Whether a node is the chosen one; call it holding {@link #choice}. */
+    private boolean isChosen(Machine machine, String node) {
+        return machine.equals(chosenMachine) && node.equals(chosenNode);
+    }
+
     /** Reads the chosen kourier's chain when it has not been read, or its commits have changed. */
-    private void readChain(Entry entry) {
+    private void readChain(Entry entry, String node) {
         String kourier;
         int commits = -1;
         synchronized (choice) {
-            if (!entry.machine.equals(chosen) || chosenKourier == null) {
+            if (!isChosen(entry.machine, node) || chosenKourier == null) {
                 return;
             }
             kourier = chosenKourier;
@@ -475,9 +696,9 @@ public final class FleetModel implements AutoCloseable {
             }
         }
         try {
-            String text = client.show(entry.machine, kourier);
+            String text = client.show(entry.machine, node, kourier);
             synchronized (choice) {
-                if (entry.machine.equals(chosen) && kourier.equals(chosenKourier)) {
+                if (isChosen(entry.machine, node) && kourier.equals(chosenKourier)) {
                     chain = text;
                     chainOf = kourier;
                     chainCommits = commits;
@@ -489,68 +710,254 @@ public final class FleetModel implements AutoCloseable {
         }
     }
 
+    private static String plain(String label) {
+        return label.replace("…", "");
+    }
+
+    /** Marks an action as under way, or says why it cannot be; fleetWords is null unless it changes the fleet. */
+    private boolean begin(Entry entry, NodeAction action, String node, String fleetWords) {
+        synchronized (actions) {
+            String busy = fleetUnderWay;
+            boolean there = false;
+            if (busy == null && entry.underWay != null) {
+                busy = entry.underWay.underWay();
+                there = true;
+            }
+            if (busy == null && fleetWords != null) {
+                busy = busyElsewhere();
+            }
+            if (busy != null) {
+                fail(entry, Source.ACTION, plain(action.label(entry.reading.state())) + " was not run on "
+                        + entry.machine.host() + ": " + busy.toLowerCase(Locale.ROOT) + " is still under way"
+                        + (there ? " there." : "."));
+                return false;
+            }
+            entry.underWay = action;
+            entry.underWayNode = node;
+            entry.lastAnswer = "";
+            synchronized (entry.lock) {
+                entry.failures.remove(Source.ACTION);
+                if (action == NodeAction.INSTALL) {
+                    entry.installOutput.clear();
+                }
+            }
+            if (fleetWords != null) {
+                fleetUnderWay = fleetWords;
+                fleetAnswer = "";
+                fleetFailure = "";
+            }
+            return true;
+        }
+    }
+
+    /** What is being done to some machine, in words; null when nothing is. Call it holding {@link #actions}. */
+    private String busyElsewhere() {
+        for (Entry other : entries.values()) {
+            NodeAction action = other.underWay;
+            if (action != null) {
+                return action.underWay() + " on " + other.machine.host();
+            }
+        }
+        return null;
+    }
+
+    private void end(Entry entry, boolean ofFleet) {
+        synchronized (actions) {
+            entry.underWay = null;
+            entry.underWayNode = null;
+            if (ofFleet) {
+                fleetUnderWay = null;
+            }
+        }
+    }
+
     /**
-     * Does something to a machine's node, off the caller's thread, then reads the machine again.
-     * It is refused, as a failure of the machine, while something else is being done to that node.
+     * Does something to a machine, off the caller's thread, then reads the machine again. It is
+     * refused, as a failure of the machine, while something else is being done to that machine or
+     * to the fleet.
      *
      * @param machine the machine
-     * @param action  what to do
+     * @param action  what to do: {@link NodeAction#INSTALL} or {@link NodeAction#REFRESH}
      * @return completes with whether it succeeded, once the machine has been read again
+     * @throws IllegalArgumentException for an action that acts on a node
      */
     public CompletableFuture<Boolean> perform(Machine machine, NodeAction action) {
         Entry entry = entry(machine);
         if (action == NodeAction.REFRESH) {
             return refresh(machine).thenApply(nothing -> Boolean.TRUE);
         }
-        synchronized (entry.lock) {
-            if (entry.underWay != null) {
-                String busy = entry.underWay.underWay();
-                fail(entry, Source.ACTION, action.label(entry.reading.state()) + " was not run on " + machine.host()
-                        + ": " + busy.toLowerCase(java.util.Locale.ROOT) + " is still under way there.");
-                changed();
-                return CompletableFuture.completedFuture(Boolean.FALSE);
-            }
-            entry.underWay = action;
-            entry.failures.remove(Source.ACTION);
-            entry.lastAnswer = "";
-            if (action == NodeAction.INSTALL) {
-                entry.installOutput.clear();
-            }
+        if (action != NodeAction.INSTALL) {
+            throw new IllegalArgumentException(action + " acts on a node, not on a machine");
+        }
+        if (!begin(entry, action, null, null)) {
+            changed();
+            return CompletableFuture.completedFuture(Boolean.FALSE);
         }
         changed();
         CompletableFuture<Boolean> done = new CompletableFuture<>();
-        Thread.ofVirtual().name("kourier-" + action.name().toLowerCase(java.util.Locale.ROOT) + "-" + machine.host())
+        Thread.ofVirtual().name("kourier-install-" + machine.host()).start(() -> {
+            boolean succeeded = false;
+            try {
+                client.install(machine, line -> installLine(entry, line));
+                entry.lastAnswer = "The node software was installed on " + machine.host() + ".";
+                succeeded = true;
+            } catch (NodeException e) {
+                fail(entry, Source.ACTION, e.getMessage());
+            } catch (RuntimeException e) {
+                fail(entry, Source.ACTION, "The install failed on " + machine.host() + ": " + e);
+            } finally {
+                end(entry, false);
+                changed();
+                boolean result = succeeded;
+                refresh(machine).whenComplete((nothing, failure) -> done.complete(result));
+            }
+        });
+        return done;
+    }
+
+    /**
+     * Does something to a node, off the caller's thread, then reads its machine again; after an
+     * action that changes which nodes the fleet has, every machine is read again. It is refused,
+     * as a failure of the node's machine, while something else is being done there or to the fleet.
+     *
+     * <p>{@link NodeAction#REMOVE} deletes the node with its keys and kouriers; ask the person
+     * before calling.
+     *
+     * @param node   the node
+     * @param action what to do
+     * @return completes with whether it succeeded, once what it changed has been read again
+     */
+    public CompletableFuture<Boolean> perform(NodeRef node, NodeAction action) {
+        Machine machine = node.machine();
+        Entry entry = entry(machine);
+        if (action.ofMachine()) {
+            return perform(machine, action);
+        }
+        boolean ofFleet = action.ofFleet();
+        if (!begin(entry, action, node.node(), ofFleet ? action.underWay() + " " + node.label() : null)) {
+            changed();
+            return CompletableFuture.completedFuture(Boolean.FALSE);
+        }
+        changed();
+        CompletableFuture<Boolean> done = new CompletableFuture<>();
+        Thread.ofVirtual().name("kourier-" + action.name().toLowerCase(Locale.ROOT) + "-" + machine.host())
                 .start(() -> {
                     boolean succeeded = false;
                     try {
-                        String answer = switch (action) {
-                            case INSTALL -> {
-                                client.install(machine, line -> installLine(entry, line));
-                                yield "The node was installed on " + machine.host() + ".";
-                            }
-                            case INITIALISE -> client.init(machine);
-                            case START -> client.start(machine);
-                            case STOP -> client.stop(machine);
-                            case LAUNCH_EXAMPLE -> "Example kourier " + client.launchExample(machine);
-                            case LAUNCH_FAILSAFE, LAUNCH_APPROVAL, LAUNCH_INFORMATION, LAUNCH_JUNK,
-                                 LAUNCH_CRITICAL -> action.label(NodeState.RUNNING) + " launched as kourier "
-                                    + client.launchTest(machine, action.testAgent().orElseThrow());
-                            case REFRESH -> "";
-                        };
-                        entry.lastAnswer = answer;
-                        succeeded = true;
+                        if (ofFleet) {
+                            FleetOperations.Outcome outcome = switch (action) {
+                                case JOIN -> operations.join(node);
+                                case LEAVE -> operations.leave(node);
+                                case REMOVE -> operations.removeNode(node);
+                                default -> throw new IllegalStateException(action.name());
+                            };
+                            succeeded = told(outcome);
+                        } else {
+                            entry.lastAnswer = switch (action) {
+                                case START -> client.start(machine, node.node());
+                                case STOP -> client.stop(machine, node.node());
+                                case LAUNCH_FAILSAFE, LAUNCH_APPROVAL, LAUNCH_INFORMATION, LAUNCH_JUNK,
+                                     LAUNCH_CRITICAL -> action.label() + " launched into " + node.label()
+                                        + " as kourier "
+                                        + client.launchTest(machine, node.node(), action.testAgent().orElseThrow());
+                                default -> throw new IllegalStateException(action.name());
+                            };
+                            succeeded = true;
+                        }
                     } catch (NodeException e) {
                         fail(entry, Source.ACTION, e.getMessage());
                     } catch (RuntimeException e) {
-                        fail(entry, Source.ACTION, action.label(entry.reading.state()) + " failed on "
-                                + machine.host() + ": " + e);
+                        fail(entry, Source.ACTION, plain(action.label()) + " failed on " + machine.host() + ": " + e);
                     } finally {
-                        entry.underWay = null;
+                        end(entry, ofFleet);
                         changed();
                         boolean result = succeeded;
-                        refresh(machine).whenComplete((nothing, failure) -> done.complete(result));
+                        (ofFleet ? refreshAll() : refresh(machine))
+                                .whenComplete((nothing, failure) -> done.complete(result));
                     }
                 });
+        return done;
+    }
+
+    /** Keeps what an operation on the fleet answered, as its answer or as its failure. */
+    private boolean told(FleetOperations.Outcome outcome) {
+        if (outcome.succeeded()) {
+            fleetAnswer = outcome.words();
+            fleetFailure = "";
+        } else {
+            fleetAnswer = "";
+            fleetFailure = outcome.words();
+        }
+        return outcome.succeeded();
+    }
+
+    /**
+     * Creates the test fleet on this Mac, off the caller's thread, then reads every machine again:
+     * two nodes that between them play every role, added to the fleet, given the fleet's
+     * configuration and started. See {@link FleetOperations#createTestFleet()}.
+     *
+     * @return completes with whether it succeeded, once every machine has been read again
+     */
+    public CompletableFuture<Boolean> createTestFleet() {
+        return ofFleet(FleetAction.CREATE_TEST_FLEET, operations::createTestFleet);
+    }
+
+    /**
+     * Creates a node on a machine, adds it to the fleet, gives the fleet its configuration and
+     * starts the node, off the caller's thread, then reads every machine again. See
+     * {@link FleetOperations#addNode(Machine, String, Collection)}.
+     *
+     * @param machine the machine
+     * @param name    the new node's name
+     * @param roles   the roles its stations play, one or more
+     * @return completes with whether it succeeded, once every machine has been read again
+     */
+    public CompletableFuture<Boolean> addNode(Machine machine, String name, Collection<NodeRole> roles) {
+        entry(machine);
+        List<NodeRole> played = List.copyOf(roles);
+        return ofFleet(FleetAction.ADD_NODE, () -> operations.addNode(machine, name, played));
+    }
+
+    /**
+     * Gives every node of the fleet the fleet's configuration, off the caller's thread, then reads
+     * every machine again.
+     *
+     * @return completes with whether every node was given it, once every machine has been read again
+     */
+    public CompletableFuture<Boolean> applyConfiguration() {
+        return ofFleet(FleetAction.APPLY, operations::apply);
+    }
+
+    private CompletableFuture<Boolean> ofFleet(FleetAction action, Supplier<FleetOperations.Outcome> work) {
+        synchronized (actions) {
+            String busy = fleetUnderWay != null ? fleetUnderWay : busyElsewhere();
+            if (busy != null) {
+                fleetAnswer = "";
+                fleetFailure = plain(action.label()) + " was not started: " + busy.toLowerCase(Locale.ROOT)
+                        + " is still under way.";
+                changed();
+                return CompletableFuture.completedFuture(Boolean.FALSE);
+            }
+            fleetUnderWay = action.underWay();
+            fleetAnswer = "";
+            fleetFailure = "";
+        }
+        changed();
+        CompletableFuture<Boolean> done = new CompletableFuture<>();
+        Thread.ofVirtual().name("kourier-fleet-" + action.name().toLowerCase(Locale.ROOT)).start(() -> {
+            boolean succeeded = false;
+            try {
+                succeeded = told(work.get());
+            } catch (RuntimeException e) {
+                fleetFailure = plain(action.label()) + " failed: " + e;
+            } finally {
+                synchronized (actions) {
+                    fleetUnderWay = null;
+                }
+                boolean result = succeeded;
+                refreshAll().whenComplete((nothing, failure) -> done.complete(result));
+            }
+        });
         return done;
     }
 

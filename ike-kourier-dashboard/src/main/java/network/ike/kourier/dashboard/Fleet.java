@@ -23,6 +23,7 @@ public final class Fleet {
 
     private final Path peersFile;
     private final List<Machine> machines;
+    private final boolean localListed;
 
     /** Reads the fleet from {@code ~/ike-dev/scripts/peers.conf}. */
     public Fleet() {
@@ -63,6 +64,23 @@ public final class Fleet {
             read.add(new Machine(own, true));
         }
         this.machines = List.copyOf(read);
+        this.localListed = found;
+    }
+
+    /**
+     * The name by which the other machines reach a machine over ssh: its host as the peers file
+     * writes it, and for this machine when the file does not list it, its local host name with
+     * {@code .local}.
+     *
+     * @param machine a machine of this fleet
+     * @return the name a fleet's configuration gives for the nodes on that machine
+     */
+    public String hostForOthers(Machine machine) {
+        String host = machine.host();
+        if (machine.local() && !localListed && !host.toLowerCase(java.util.Locale.ROOT).endsWith(".local")) {
+            return host + ".local";
+        }
+        return host;
     }
 
     /**

@@ -5,6 +5,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
@@ -12,9 +13,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 /**
- * Runs a program from a list of arguments, never through a shell: nothing on its standard input,
- * its standard output and standard error kept apart, and a time limit after which it and whatever
- * it started are stopped.
+ * Runs a program from a list of arguments, never through a shell: on its standard input nothing,
+ * or the bytes it is given and then the end of input; its standard output and standard error kept
+ * apart; and a time limit after which it and whatever it started are stopped.
  */
 public final class ProcessRunner {
 
@@ -24,17 +25,36 @@ public final class ProcessRunner {
     }
 
     /**
+     * Runs a program with nothing on its standard input and waits for it, no longer than the time
+     * limit.
+     *
+     * @param arguments the program and its arguments
+     * @param timeout   how long it may run
+     * @param lines     told each line of standard output and standard error as it arrives, on
+     *                  threads of this runner and never on two at once; null when
+     *                  nobody is watching
+     * @return how the run ended; a program that cannot be started is a result, not an exception
+     */
+    public static ProcessResult run(List<String> arguments, Duration timeout, Consumer<String> lines) {
+        return run(arguments, timeout, lines, null);
+    }
+
+    /**
      * Runs a program and waits for it, no longer than the time limit.
      *
      * @param arguments the program and its arguments
      * @param timeout   how long it may run
      * @param lines     told each line of standard output and standard error as it arrives, on
-     *                  threads of this runner; null when nobody is watching
+     *                  threads of this runner and never on two at once; null when nobody is watching
+     * @param input     what the program reads from its standard input, which is then closed; null
+     *                  for nothing, when its standard input is {@code /dev/null}
      * @return how the run ended; a program that cannot be started is a result, not an exception
      */
-    public static ProcessResult run(List<String> arguments, Duration timeout, Consumer<String> lines) {
+    public static ProcessResult run(List<String> arguments, Duration timeout, Consumer<String> lines, byte[] input) {
         ProcessBuilder builder = new ProcessBuilder(arguments);
-        builder.redirectInput(ProcessBuilder.Redirect.from(NOTHING));
+        if (input == null) {
+            builder.redirectInput(ProcessBuilder.Redirect.from(NOTHING));
+        }
         Process process;
         try {
             process = builder.start();
@@ -43,8 +63,18 @@ public final class ProcessRunner {
         }
         StringBuffer output = new StringBuffer();
         StringBuffer errors = new StringBuffer();
-        Thread outputReader = Thread.ofVirtual().start(() -> read(process.getInputStream(), output, lines));
-        Thread errorReader = Thread.ofVirtual().start(() -> read(process.getErrorStream(), errors, lines));
+        // Standard output and standard error are read on two threads; the watcher is told one line at a time.
+        Consumer<String> oneAtATime = lines == null ? null : line -> {
+            synchronized (output) {
+                lines.accept(line);
+            }
+        };
+        Thread outputReader = Thread.ofVirtual().start(() -> read(process.getInputStream(), output, oneAtATime));
+        Thread errorReader = Thread.ofVirtual().start(() -> read(process.getErrorStream(), errors, oneAtATime));
+        if (input != null) {
+            byte[] bytes = input.clone();
+            Thread.ofVirtual().start(() -> write(process.getOutputStream(), bytes));
+        }
         boolean ended;
         boolean interrupted = false;
         try {
@@ -75,6 +105,14 @@ public final class ProcessRunner {
             return new ProcessResult(true, -1, output.toString(), errors.toString(), true);
         }
         return new ProcessResult(true, process.exitValue(), output.toString(), errors.toString(), false);
+    }
+
+    private static void write(OutputStream stream, byte[] bytes) {
+        try (OutputStream out = stream) {
+            out.write(bytes);
+        } catch (IOException e) {
+            // The program ended, or closed its input, before it read everything: its exit code tells.
+        }
     }
 
     private static void read(InputStream stream, StringBuffer into, Consumer<String> lines) {

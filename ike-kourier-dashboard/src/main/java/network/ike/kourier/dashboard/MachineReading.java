@@ -1,30 +1,33 @@
 package network.ike.kourier.dashboard;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
 /**
- * What one reading of a machine found: the state of its node, the node's status when the node
- * answered, and the failure in plain words when the reading failed.
+ * What one reading of a machine found: its state, the status of each node on it when the node
+ * software answered, and the failure in plain words when the reading failed.
  *
  * @param machine the machine
- * @param state   the state of its node
- * @param status  the node's status; null unless the node answered
+ * @param state   the machine's state
+ * @param nodes   the status of each node on the machine, in the software's order; empty unless it
+ *                answered, or answered before and now fails to
  * @param failure why the reading failed, in plain words; null when it did not
  */
-public record MachineReading(Machine machine, NodeState state, NodeStatus status, String failure) {
+public record MachineReading(Machine machine, MachineState state, List<NodeStatus> nodes, String failure) {
 
     /**
-     * Checks the machine and state.
+     * Checks the machine and state and keeps the list unchangeable.
      *
      * @param machine the machine
-     * @param state   the state of its node
-     * @param status  the node's status, or null
+     * @param state   the machine's state
+     * @param nodes   the status of each node, or null for none
      * @param failure the failure, or null
      */
     public MachineReading {
         Objects.requireNonNull(machine, "machine");
         Objects.requireNonNull(state, "state");
+        nodes = nodes == null ? List.of() : List.copyOf(nodes);
     }
 
     /**
@@ -34,15 +37,26 @@ public record MachineReading(Machine machine, NodeState state, NodeStatus status
      * @return the reading
      */
     public static MachineReading checking(Machine machine) {
-        return new MachineReading(machine, NodeState.CHECKING, null, null);
+        return new MachineReading(machine, MachineState.CHECKING, List.of(), null);
     }
 
     /**
-     * The node's status, when the node answered.
+     * The status of one node on the machine.
      *
-     * @return the status
+     * @param node the node's name
+     * @return the status, empty when the machine has no node of that name
      */
-    public Optional<NodeStatus> answered() {
-        return Optional.ofNullable(status);
+    public Optional<NodeStatus> node(String node) {
+        return nodes.stream().filter(status -> node.equals(status.node())).findFirst();
+    }
+
+    /**
+     * The version of the node software, as the machine's nodes report it.
+     *
+     * @return the version, empty when no node said
+     */
+    public String version() {
+        return nodes.stream().map(NodeStatus::version).filter(version -> version != null && !version.isBlank())
+                .findFirst().orElse("");
     }
 }

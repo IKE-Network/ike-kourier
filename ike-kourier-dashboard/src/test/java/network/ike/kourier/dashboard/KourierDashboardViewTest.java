@@ -2,6 +2,7 @@ package network.ike.kourier.dashboard;
 
 import javafx.application.Platform;
 import javafx.scene.Scene;
+import javafx.scene.image.WritableImage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,26 +15,25 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The window's contents over a model on stand-in programs, built headless with Monocle and never
- * shown on a display: what the rows, buttons, table, chain and failure line say, that the buttons
- * are enabled only where they make sense, that Stop asks first and names the machine, and that the
- * chosen kourier stays chosen when the list is read again.
+ * The window over a model on stand-in programs, built headless with Monocle and never shown on a
+ * display: the fleet's buttons, creating the test fleet, adding a node on another machine through
+ * the form, that removing a node asks first, and a picture of the window in
+ * {@code target/kourier-dashboard.png}.
  */
 class KourierDashboardViewTest {
-
-    private static final Machine LOCAL = new Machine("this-mac", true);
-    private static final Machine STUDIO = new Machine("kec-studio.local", false);
-    private static final Machine GRAPHLET = new Machine("graphlet.local", false);
 
     @TempDir
     Path work;
@@ -41,8 +41,11 @@ class KourierDashboardViewTest {
     private StandIns standIns;
     private FleetModel model;
     private KourierDashboardView view;
+    private Machine local;
+    private Machine studio;
     private final List<String> asked = new ArrayList<>();
     private volatile boolean answer = true;
+    private volatile AddNodeForm.Request toAdd;
 
     @BeforeAll
     static void startHeadless() throws Exception {
@@ -61,29 +64,35 @@ class KourierDashboardViewTest {
     @BeforeEach
     void build() throws Exception {
         standIns = new StandIns(work);
-        standIns.node(STUDIO, StandIns.RUNNING);
-        standIns.node(LOCAL, StandIns.STOPPED);
+        Path peers = Files.writeString(work.resolve("peers.conf"), "kec-studio.local\ngraphlet.local\n");
+        Fleet fleet = new Fleet(peers, () -> "this-mac");
+        local = fleet.local();
+        studio = fleet.find("kec-studio.local").orElseThrow();
+        standIns.software(local);
+        standIns.software(studio);
         standIns.unreachable("graphlet.local", true);
-        Path peers = Files.writeString(work.resolve("peers.conf"), "kec-studio.local\nthis-mac.local\ngraphlet.local\n");
-        model = new FleetModel(new Fleet(peers, () -> "this-mac"), new NodeClient(standIns.access()));
+        model = new FleetModel(fleet, new NodeClient(standIns.access()), new FleetMembers(standIns.membersFile()));
         view = onFx(() -> {
             KourierDashboardView made = new KourierDashboardView(model, ZoneId.of("America/Los_Angeles"),
                     (heading, text, yes) -> {
                         asked.add(heading + " | " + text + " | " + yes);
                         return answer;
-                    });
-            Scene scene = new Scene(made.root(), 1100, 700);
+                    },
+                    form -> Optional.ofNullable(toAdd));
+            Scene scene = new Scene(made.root(), 1200, 760);
             scene.getRoot().applyCss();
             scene.getRoot().layout();
             return made;
         });
         model.poll().get(30, TimeUnit.SECONDS);
-        settle();
+        onFx(view::update);
     }
 
     @AfterEach
-    void close() {
+    void close() throws Exception {
+        onFx(view::dispose);
         model.close();
+        readAll();
     }
 
     private static <T> T onFx(Callable<T> work) throws Exception {
@@ -105,96 +114,81 @@ class KourierDashboardViewTest {
         });
     }
 
-    /** Lets every reading under way end and the window show it. */
-    private void settle() throws Exception {
+    /** Waits for the model to finish what a button began, then shows it. */
+    private void settle(BooleanSupplier done) throws Exception {
+        long started = System.nanoTime();
+        while (!done.getAsBoolean()) {
+            assertTrue(Duration.ofNanos(System.nanoTime() - started).toSeconds() < 30, "never settled");
+            Thread.sleep(20);
+        }
+        readAll();
+    }
+
+    /** Reads every machine afresh, waiting for any reading under way, then shows it. */
+    private void readAll() throws Exception {
         for (Machine machine : model.machines()) {
-            model.refresh(machine).get(30, TimeUnit.SECONDS);
+            if (machine.local() || machine.equals(studio)) {
+                model.refresh(machine).get(30, TimeUnit.SECONDS);
+            }
         }
-        onFx(() -> view.update());
+        onFx(view::update);
     }
 
-    private Machine local() {
-        return model.machines().get(1);
-    }
-
-    private boolean disabled(NodeAction action) throws Exception {
-        return onFx(() -> view.buttons.get(action).isDisable());
+    private List<KourierDashboardView.FleetRow> rows() throws Exception {
+        return onFx(() -> List.copyOf(view.rows.getItems()));
     }
 
     @Test
-    void theWindowShowsThisMachineFirstWithItsStateAndTheButtonsThatMakeSense() throws Exception {
-        assertEquals(local(), onFx(() -> view.machines.getSelectionModel().getSelectedItem()));
-        assertEquals("this-mac.local (this Mac): Stopped", onFx(() -> view.machineHeading.getText()));
-        String details = onFx(() -> view.machineDetails.getText());
-        assertTrue(details.startsWith("3 kouriers, 1 waiting for the curator or in dialog, 0 set aside,"
-                + " 0 dead letters; version 1-SNAPSHOT\n"), details);
-        assertTrue(details.contains("Background service: installed"), details);
+    void theTestFleetIsCreatedFromItsButtonAndANodeIsAddedOnAnotherMachine() throws Exception {
+        assertFalse(onFx(() -> view.fleetButtons.get(FleetAction.CREATE_TEST_FLEET).isDisable()));
+        assertTrue(onFx(() -> view.fleetButtons.get(FleetAction.APPLY).isDisable()), "the fleet has no node yet");
 
-        assertEquals("Reinstall", onFx(() -> view.buttons.get(NodeAction.INSTALL).getText()));
-        assertFalse(disabled(NodeAction.INSTALL));
-        assertTrue(disabled(NodeAction.INITIALISE));
-        assertFalse(disabled(NodeAction.START));
-        assertTrue(disabled(NodeAction.STOP));
-        assertFalse(disabled(NodeAction.REFRESH));
-        assertEquals("", onFx(() -> view.failure.getText()));
-        assertEquals(2, onFx(() -> view.kourierRows.size()));
+        onFx(() -> view.fleetButtons.get(FleetAction.CREATE_TEST_FLEET).fire());
+        settle(() -> model.fleetUnderWay().isEmpty() && standIns.running(local, "test-2"));
+        List<KourierDashboardView.FleetRow> rows = rows();
+        assertTrue(rows.contains(new KourierDashboardView.FleetRow(local, "test-1")), rows.toString());
+        assertTrue(rows.contains(new KourierDashboardView.FleetRow(local, "test-2")), rows.toString());
+        assertFalse(onFx(() -> view.fleetButtons.get(FleetAction.APPLY).isDisable()));
 
-        assertFalse(onFx(() -> view.developerOptions.isSelected()), "developer options are off to begin with");
-        assertFalse(onFx(() -> view.buttons.get(NodeAction.LAUNCH_EXAMPLE).isVisible()));
-        onFx(() -> view.developerOptions.setSelected(true));
-        assertTrue(onFx(() -> view.buttons.get(NodeAction.LAUNCH_EXAMPLE).isVisible()));
+        toAdd = new AddNodeForm.Request(studio, "studio-1", EnumSet.of(NodeRole.SCORING));
+        onFx(() -> view.fleetButtons.get(FleetAction.ADD_NODE).fire());
+        settle(() -> model.fleetUnderWay().isEmpty() && standIns.running(studio, "studio-1"));
+        assertTrue(rows().contains(new KourierDashboardView.FleetRow(studio, "studio-1")));
+        assertEquals(3, new FleetMembers(standIns.membersFile()).read().size());
 
-        // The five standard test agents are one menu, offered where the node can take a kourier.
-        assertEquals(List.of("Failsafe agent", "Agent for approval", "Agent for information only",
-                "Agent with junk", "Agent with critical information"),
-                onFx(() -> view.testAgents.getItems().stream().map(item -> item.getText()).toList()));
-        assertFalse(onFx(() -> view.testAgents.isDisable()));
+        KourierDashboardView.FleetRow chosen = new KourierDashboardView.FleetRow(local, "test-1");
+        onFx(() -> view.rows.getSelectionModel().select(chosen));
+        onFx(view::update);
+        assertFalse(onFx(() -> view.testAgents.isDisable()), "test-1 takes mail");
+        assertTrue(String.join("\n", onFx(() -> view.rowLines(chosen))).contains("test-1"));
+
+        snapshot(Path.of("target", "kourier-dashboard.png"));
     }
 
     @Test
-    void anUnreachableMachineOffersOnlyRefreshAndShowsItsFailureInFull() throws Exception {
-        onFx(() -> view.machines.getSelectionModel().select(GRAPHLET));
-        settle();
+    void removingANodeAsksFirstAndNothingHappensOnNo() throws Exception {
+        standIns.node(local, "doomed", false, NodeRole.KERNEL);
+        readAll();
+        KourierDashboardView.FleetRow row = new KourierDashboardView.FleetRow(local, "doomed");
+        onFx(() -> view.rows.getSelectionModel().select(row));
+        onFx(view::update);
+        assertFalse(onFx(() -> view.buttons.get(NodeAction.REMOVE).isDisable()));
 
-        assertEquals("graphlet.local: Unreachable", onFx(() -> view.machineHeading.getText()));
-        assertEquals("graphlet.local could not be reached over ssh.\n"
-                        + "ssh: connect to host graphlet.local port 22: Operation timed out",
-                onFx(() -> view.failure.getText()));
-        for (NodeAction action : List.of(NodeAction.INSTALL, NodeAction.INITIALISE, NodeAction.START, NodeAction.STOP)) {
-            assertTrue(disabled(action), action.name());
-        }
-        assertFalse(disabled(NodeAction.REFRESH));
-        assertEquals("Install", onFx(() -> view.buttons.get(NodeAction.INSTALL).getText()));
-        assertEquals(0, onFx(() -> view.kourierRows.size()));
+        answer = false;
+        onFx(() -> view.buttons.get(NodeAction.REMOVE).fire());
+        assertEquals(1, asked.size());
+        assertTrue(asked.getFirst().contains("doomed"), asked.getFirst());
+        Thread.sleep(200);
+        assertTrue(standIns.exists(local, "doomed"));
+
+        answer = true;
+        onFx(() -> view.buttons.get(NodeAction.REMOVE).fire());
+        settle(() -> !standIns.exists(local, "doomed"));
+        assertFalse(rows().contains(row));
     }
 
-    @Test
-    void theChosenKourierStaysChosenAndItsChainIsShownAgainWhenItChanges() throws Exception {
-        onFx(() -> view.machines.getSelectionModel().select(STUDIO));
-        settle();
-        assertEquals("kec-studio.local: Running, last pass 2026-12-10 10:05:10",
-                onFx(() -> view.machineHeading.getText()));
-        assertEquals(2, onFx(() -> view.kouriers.getItems().size()));
-        assertEquals(7, onFx(() -> view.kouriers.getColumns().size()));
-
-        onFx(() -> view.kouriers.getSelectionModel().select(view.kourierRows.get(0)));
-        awaitChain("commit 1\ncommit 2\n");
-
-        standIns.beside(STUDIO, "kouriers.json", StandIns.KOURIERS.replace("\"commits\":5", "\"commits\":6"));
-        standIns.beside(STUDIO, "chain-" + StandIns.KOURIER + ".txt", "commit 1\ncommit 2\ncommit 3\n");
-        model.poll().get(30, TimeUnit.SECONDS);
-        awaitChain("commit 1\ncommit 2\ncommit 3\n");
-
-        KourierRow selected = onFx(() -> view.kouriers.getSelectionModel().getSelectedItem());
-        assertEquals(StandIns.KOURIER, selected.kourier(), "the selection is kept across the refresh");
-        assertEquals(6, selected.commits());
-        assertEquals(StandIns.KOURIER, model.chosenKourier().orElseThrow());
-        draw(Path.of("target", "kourier-dashboard.png"));
-    }
-
-    /** Draws the window's contents to an image, for a person to look at. */
-    private void draw(Path file) throws Exception {
-        javafx.scene.image.WritableImage drawn = onFx(() -> {
+    private void snapshot(Path file) throws Exception {
+        WritableImage drawn = onFx(() -> {
             view.root().applyCss();
             view.root().layout();
             return view.root().getScene().snapshot(null);
@@ -208,72 +202,12 @@ class KourierDashboardViewTest {
                 image.setRGB(x, y, drawn.getPixelReader().getArgb(x, y));
             }
         }
-        Files.createDirectories(file.toAbsolutePath().getParent());
+        try {
+            Files.createDirectories(file.toAbsolutePath().getParent());
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
         assertTrue(javax.imageio.ImageIO.write(image, "png", file.toFile()));
         assertTrue(width > 800 && height > 500, width + " x " + height);
-    }
-
-    private void awaitChain(String expected) throws Exception {
-        long deadline = System.nanoTime() + Duration.ofSeconds(20).toNanos();
-        while (true) {
-            onFx(() -> view.update());
-            String shown = onFx(() -> view.chain.getText());
-            if (expected.equals(shown)) {
-                return;
-            }
-            assertTrue(System.nanoTime() < deadline, "the chain shown is still: " + shown);
-            Thread.sleep(20);
-        }
-    }
-
-    @Test
-    void stopAsksFirstNamingTheMachineAndDoesNothingWhenTheAnswerIsNo() throws Exception {
-        standIns.beside(STUDIO, "after-stop.json", StandIns.STOPPED);
-        onFx(() -> view.machines.getSelectionModel().select(STUDIO));
-        settle();
-        assertFalse(disabled(NodeAction.STOP));
-        assertTrue(disabled(NodeAction.START));
-
-        answer = false;
-        onFx(() -> view.buttons.get(NodeAction.STOP).fire());
-        settle();
-        assertEquals(1, asked.size());
-        assertTrue(asked.get(0).startsWith("Stop the node on kec-studio.local? | "), asked.get(0));
-        assertTrue(asked.get(0).endsWith(" | Stop"), asked.get(0));
-        assertFalse(standIns.nodeLog(STUDIO).contains("stop"), "nothing was stopped");
-
-        answer = true;
-        onFx(() -> view.buttons.get(NodeAction.STOP).fire());
-        long deadline = System.nanoTime() + Duration.ofSeconds(20).toNanos();
-        while (model.reading(STUDIO).state() != NodeState.STOPPED) {
-            assertTrue(System.nanoTime() < deadline, "the node was not stopped");
-            Thread.sleep(20);
-        }
-        settle();
-        assertTrue(standIns.nodeLog(STUDIO).contains("stop"));
-        assertEquals("kec-studio.local: Stopped", onFx(() -> view.machineHeading.getText()));
-        assertEquals("stand-in node: stop done", onFx(() -> view.answer.getText()));
-        assertTrue(disabled(NodeAction.STOP));
-        assertFalse(disabled(NodeAction.START));
-
-        onFx(() -> view.buttons.get(NodeAction.START).fire());
-        assertEquals(2, asked.size(), "Start is not asked about");
-        while (!standIns.nodeLog(STUDIO).contains("start") || model.underWay(STUDIO).isPresent()) {
-            assertTrue(System.nanoTime() < deadline + Duration.ofSeconds(20).toNanos(), "the node was not started");
-            Thread.sleep(20);
-        }
-        settle();
-    }
-
-    @Test
-    void theQuestionsNameTheMachineInPlainWords() {
-        assertEquals("Reinstall the node on kec-studio.local?",
-                KourierDashboardView.question(NodeAction.INSTALL, STUDIO));
-        String words = KourierDashboardView.consequence(NodeAction.INSTALL, STUDIO)
-                + KourierDashboardView.consequence(NodeAction.STOP, STUDIO);
-        assertTrue(words.contains("kec-studio.local"));
-        for (String jargon : List.of("bootstrap", "bootout", "launchd", "daemon", "plist")) {
-            assertFalse(words.toLowerCase(java.util.Locale.ROOT).contains(jargon), jargon);
-        }
     }
 }

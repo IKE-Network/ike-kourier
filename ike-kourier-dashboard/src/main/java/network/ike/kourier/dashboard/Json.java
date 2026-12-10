@@ -3,6 +3,8 @@ package network.ike.kourier.dashboard;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
@@ -38,6 +40,21 @@ final class Json {
             throw new NodeException(NodeException.Kind.UNREADABLE,
                     "Could not read " + what + ": it is not JSON (" + e.getOriginalMessage() + ").");
         }
+    }
+
+    /** A new, empty JSON object. */
+    static ObjectNode object() {
+        return MAPPER.createObjectNode();
+    }
+
+    /** A new, empty JSON array. */
+    static ArrayNode array() {
+        return MAPPER.createArrayNode();
+    }
+
+    /** JSON as text, on one line. */
+    static String write(JsonNode json) {
+        return MAPPER.writeValueAsString(json);
     }
 
     /** A field's text; null when the field is missing or null. */

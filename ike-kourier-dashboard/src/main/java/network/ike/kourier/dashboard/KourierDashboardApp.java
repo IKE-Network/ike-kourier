@@ -7,10 +7,12 @@ import javafx.stage.Stage;
 import java.time.ZoneId;
 
 /**
- * The Kourier Dashboard: one window that shows the machines of the fleet and, for each, whether a
- * kourier node is installed and running; installs, starts and stops a node; lists the kouriers a
- * node holds; and shows the chain of a chosen kourier. It talks to a node only through the node's
- * command, and reads every machine again every few seconds while the window is showing.
+ * The Kourier Dashboard: one window that shows the machines of the fleet and, for each, whether
+ * the node software is installed and which nodes it holds; installs the software; creates, starts,
+ * stops and removes a node; keeps which nodes the fleet has and gives them the fleet's
+ * configuration; lists the kouriers a node holds; and shows the chain of a chosen kourier. It talks
+ * to a node only through the node's command, and reads every machine again every few seconds while
+ * the window is showing.
  */
 public final class KourierDashboardApp extends Application {
 
@@ -37,8 +39,9 @@ public final class KourierDashboardApp extends Application {
      */
     @Override
     public void start(Stage stage) {
-        model = new FleetModel(new Fleet(), new NodeClient());
-        view = new KourierDashboardView(model, ZoneId.systemDefault(), KourierDashboardView.inDialog(() -> stage));
+        model = new FleetModel(new Fleet(), new NodeClient(), new FleetMembers(FleetMembers.defaultFile()));
+        view = new KourierDashboardView(model, ZoneId.systemDefault(), KourierDashboardView.inDialog(() -> stage),
+                AddNodePane.inDialog(() -> stage));
         stage.setTitle("Kourier Dashboard");
         stage.setScene(new Scene(view.root(), 1180, 760));
         stage.setOnShown(event -> model.start());

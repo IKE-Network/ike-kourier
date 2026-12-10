@@ -6,10 +6,19 @@ import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
 /**
- * The words a person reads for a machine, its node and its kouriers; the window and the headless
- * command say the same.
+ * The words a person reads for a machine, its nodes and their kouriers; the window and the
+ * headless command say the same.
  */
 public final class MachineWords {
+
+    /** What is said of a node that is not in the fleet. */
+    public static final String NOT_IN_FLEET = "not in the fleet";
+
+    /** What is said of a node that is in the fleet. */
+    public static final String IN_FLEET = "in the fleet";
+
+    /** What is said of a machine that has the node software and no node. */
+    public static final String NO_NODES = "No nodes";
 
     private static final DateTimeFormatter LOCAL_TIME =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.ROOT);
@@ -29,21 +38,38 @@ public final class MachineWords {
     }
 
     /**
-     * The state of a machine's node in words, with the time of its last pass when it is running.
+     * The state of a machine in words: the version of its node software where that is known, and
+     * otherwise the state's own words.
      *
      * @param reading what was read of the machine
+     * @return such as "version 1-SNAPSHOT", "Installed", "Unreachable" or "Not installed"
+     */
+    public static String machineState(MachineReading reading) {
+        if (reading.state() == MachineState.INSTALLED && !reading.version().isEmpty()) {
+            return version(reading.version());
+        }
+        return reading.state().words();
+    }
+
+    /**
+     * The state of a node in words, with the time of its last pass when it is running.
+     *
+     * @param status  the node's status
+     * @param machine the state of the node's machine; a node of a machine that no longer answers is
+     *                not answering, whatever it last said
      * @param zone    the zone to show the time in
      * @return such as "Running, last pass 2026-12-10 10:05:10"
      */
-    public static String state(MachineReading reading, ZoneId zone) {
-        String words = reading.state().words();
-        NodeStatus status = reading.status();
-        if (reading.state() == NodeState.RUNNING && status != null) {
-            return words + (status.lastPassAt() == null
+    public static String nodeState(NodeStatus status, MachineState machine, ZoneId zone) {
+        if (machine != MachineState.INSTALLED) {
+            return NodeState.FAILED.words();
+        }
+        if (status.running()) {
+            return NodeState.RUNNING.words() + (status.lastPassAt() == null
                     ? ", no pass yet"
                     : ", last pass " + time(status.lastPassAt(), zone));
         }
-        return words;
+        return NodeState.STOPPED.words();
     }
 
     /**
@@ -60,34 +86,52 @@ public final class MachineWords {
     }
 
     /**
-     * The node's version in words.
+     * A version in words.
      *
-     * @param status the node's status
-     * @return such as "version 1-SNAPSHOT", empty when the node did not say
+     * @param version the version; may be null
+     * @return such as "version 1-SNAPSHOT", empty when there is none
      */
-    public static String version(NodeStatus status) {
-        return status.version() == null || status.version().isBlank() ? "" : "version " + status.version();
+    public static String version(String version) {
+        return version == null || version.isBlank() ? "" : "version " + version;
     }
 
     /**
-     * One line for a machine: its name, the state of its node, and the node's counts and version
-     * when the node answered.
+     * How many nodes a machine has, in words.
+     *
+     * @param count the number of nodes
+     * @return "No nodes", "1 node" or such as "2 nodes"
+     */
+    public static String nodeCount(int count) {
+        return count == 0 ? NO_NODES : count == 1 ? "1 node" : count + " nodes";
+    }
+
+    /**
+     * One line for a machine: its name, its state, and how many nodes it has when its software
+     * answered.
      *
      * @param reading what was read of the machine
-     * @param zone    the zone to show times in
-     * @return the line
+     * @return such as "kec-studio.local: version 1-SNAPSHOT, 2 nodes"
      */
-    public static String line(MachineReading reading, ZoneId zone) {
-        StringBuilder line = new StringBuilder(reading.machine().shownName()).append(": ").append(state(reading, zone));
-        NodeStatus status = reading.status();
-        if (status != null) {
-            line.append("; ").append(counts(status));
-            String version = version(status);
-            if (!version.isEmpty()) {
-                line.append("; ").append(version);
-            }
+    public static String machineLine(MachineReading reading) {
+        StringBuilder line = new StringBuilder(reading.machine().shownName()).append(": ").append(machineState(reading));
+        if (reading.state() == MachineState.INSTALLED) {
+            line.append(", ").append(nodeCount(reading.nodes().size()).toLowerCase(Locale.ROOT));
         }
         return line.toString();
+    }
+
+    /**
+     * One line for a node: its name, state, roles and counts, and whether it is in the fleet.
+     *
+     * @param status  the node's status
+     * @param machine the state of the node's machine
+     * @param inFleet whether the node is in the fleet
+     * @param zone    the zone to show times in
+     * @return such as "test-1: Stopped; Mail adapter, Scoring; 0 kouriers, …; in the fleet"
+     */
+    public static String nodeLine(NodeStatus status, MachineState machine, boolean inFleet, ZoneId zone) {
+        return (status.node() == null ? "Unnamed node" : status.node()) + ": " + nodeState(status, machine, zone)
+                + "; " + status.roles() + "; " + counts(status) + "; " + (inFleet ? IN_FLEET : NOT_IN_FLEET);
     }
 
     /**
