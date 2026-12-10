@@ -18,6 +18,7 @@ public final class KourierDashboardApp extends Application {
 
     private FleetModel model;
     private KourierDashboardView view;
+    private DashboardUpdate selfUpdate;
 
     /** Creates the application; JavaFX instantiates it. */
     public KourierDashboardApp() {
@@ -40,11 +41,15 @@ public final class KourierDashboardApp extends Application {
     @Override
     public void start(Stage stage) {
         model = new FleetModel(new Fleet(), new NodeClient(), new FleetMembers(FleetMembers.defaultFile()));
+        selfUpdate = DashboardUpdate.ofThisDashboard(javafx.application.Platform::exit);
         view = new KourierDashboardView(model, ZoneId.systemDefault(), KourierDashboardView.inDialog(() -> stage),
-                AddNodePane.inDialog(() -> stage));
+                AddNodePane.inDialog(() -> stage), selfUpdate);
         stage.setTitle("Kourier Dashboard");
         stage.setScene(new Scene(view.root(), 1180, 760));
-        stage.setOnShown(event -> model.start());
+        stage.setOnShown(event -> {
+            model.start();
+            selfUpdate.start();
+        });
         stage.setOnHidden(event -> model.stop());
         stage.show();
     }
@@ -57,6 +62,9 @@ public final class KourierDashboardApp extends Application {
         }
         if (model != null) {
             model.close();
+        }
+        if (selfUpdate != null) {
+            selfUpdate.close();
         }
     }
 }

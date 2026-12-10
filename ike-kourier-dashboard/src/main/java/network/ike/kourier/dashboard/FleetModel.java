@@ -324,6 +324,8 @@ public final class FleetModel implements AutoCloseable {
             case CREATE_TEST_FLEET -> entry(fleet.local()).reading.state() == MachineState.INSTALLED;
             case ADD_NODE -> !machinesForANewNode().isEmpty();
             case APPLY -> !memberList.isEmpty();
+            case UPDATE_FLEET -> entries.values().stream()
+                    .anyMatch(entry -> entry.reading.state() == MachineState.INSTALLED);
         };
     }
 
@@ -926,6 +928,18 @@ public final class FleetModel implements AutoCloseable {
      */
     public CompletableFuture<Boolean> applyConfiguration() {
         return ofFleet(FleetAction.APPLY, operations::apply);
+    }
+
+    /**
+     * Updates the node software of every machine that has it and restarts the nodes that were
+     * running, off the caller's thread, then reads every machine again. What each install prints
+     * is kept with its machine. See {@link FleetOperations#updateFleet(java.util.function.BiConsumer)}.
+     *
+     * @return completes with whether every machine was updated, once every machine has been read again
+     */
+    public CompletableFuture<Boolean> updateFleet() {
+        return ofFleet(FleetAction.UPDATE_FLEET,
+                () -> operations.updateFleet((machine, line) -> installLine(entry(machine), line)));
     }
 
     private CompletableFuture<Boolean> ofFleet(FleetAction action, Supplier<FleetOperations.Outcome> work) {

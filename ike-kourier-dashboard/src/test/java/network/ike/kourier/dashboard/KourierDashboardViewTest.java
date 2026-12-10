@@ -166,6 +166,26 @@ class KourierDashboardViewTest {
     }
 
     @Test
+    void updatingEveryNodeAsksFirstAndTheDashboardOffersNoUpdateWithoutARelease() throws Exception {
+        assertFalse(onFx(() -> view.updateDashboard.isVisible()), "no newer dashboard is on offer");
+        standIns.node(local, "here", true, NodeRole.KERNEL);
+        standIns.installScript(local, false);
+        readAll();
+        assertFalse(onFx(() -> view.fleetButtons.get(FleetAction.UPDATE_FLEET).isDisable()));
+
+        answer = false;
+        onFx(() -> view.fleetButtons.get(FleetAction.UPDATE_FLEET).fire());
+        assertEquals(1, asked.size());
+        assertTrue(asked.getFirst().startsWith("Update every node of the fleet?"), asked.getFirst());
+        assertTrue(standIns.installLog().isEmpty());
+
+        answer = true;
+        onFx(() -> view.fleetButtons.get(FleetAction.UPDATE_FLEET).fire());
+        settle(() -> model.fleetUnderWay().isEmpty() && !standIns.installLog().isEmpty());
+        assertTrue(standIns.running(local, "here"));
+    }
+
+    @Test
     void removingANodeAsksFirstAndNothingHappensOnNo() throws Exception {
         standIns.node(local, "doomed", false, NodeRole.KERNEL);
         readAll();

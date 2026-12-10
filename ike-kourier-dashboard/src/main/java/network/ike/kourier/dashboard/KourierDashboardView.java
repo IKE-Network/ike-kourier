@@ -126,6 +126,7 @@ public final class KourierDashboardView {
     private final ZoneId zone;
     private final Confirmation confirmation;
     private final NodeAsker asker;
+    private final DashboardUpdate selfUpdate;
     private final BorderPane root = new BorderPane();
     private final AtomicBoolean updatePending = new AtomicBoolean();
     private final Runnable modelListener = this::updateLater;
@@ -140,6 +141,8 @@ public final class KourierDashboardView {
     /** The standard test agents, each launched into the chosen node. */
     final MenuButton testAgents = new MenuButton("Launch test agent");
     final Label fleetStatus = new Label();
+    final Button updateDashboard = new Button();
+    final Label dashboardStatus = new Label();
     final SelectableText heading = SelectableText.of("");
     final SelectableText details = SelectableText.of("");
     final ObservableList<KourierRow> kourierRows = FXCollections.observableArrayList();
@@ -160,6 +163,23 @@ public final class KourierDashboardView {
      * @param asker        asks for the node to add
      */
     public KourierDashboardView(FleetModel model, ZoneId zone, Confirmation confirmation, NodeAsker asker) {
+        this(model, zone, confirmation, asker, null);
+    }
+
+    /**
+     * Builds the window's contents over a model, with the dashboard's own update. Call it on the
+     * JavaFX thread.
+     *
+     * @param model        what is shown
+     * @param zone         the zone times are shown in
+     * @param confirmation asks before a node is stopped or removed, the node software reinstalled,
+     *                     or the dashboard updated
+     * @param asker        asks for the node to add
+     * @param selfUpdate   offers a newer dashboard; null for none
+     */
+    public KourierDashboardView(FleetModel model, ZoneId zone, Confirmation confirmation, NodeAsker asker,
+                                DashboardUpdate selfUpdate) {
+        this.selfUpdate = selfUpdate;
         this.model = Objects.requireNonNull(model, "model");
         this.zone = Objects.requireNonNull(zone, "zone");
         this.confirmation = Objects.requireNonNull(confirmation, "confirmation");
@@ -173,6 +193,10 @@ public final class KourierDashboardView {
         root.setCenter(split);
         root.setBottom(bottom());
         model.addListener(modelListener);
+        if (selfUpdate != null) {
+            selfUpdate.addListener(modelListener);
+        }
+        updateDashboard.setOnAction(event -> updateDashboard());
         rows.getSelectionModel().selectedItemProperty().addListener((observable, was, now) -> {
             if (!updating) {
                 choose(now);
@@ -207,6 +231,9 @@ public final class KourierDashboardView {
     /** Stops showing the model's changes; call it when the window is closed for good. */
     public void dispose() {
         model.removeListener(modelListener);
+        if (selfUpdate != null) {
+            selfUpdate.removeListener(modelListener);
+        }
     }
 
     /**
@@ -289,6 +316,9 @@ public final class KourierDashboardView {
             ofFleet.getChildren().add(button);
         }
         ofFleet.getChildren().add(fleetStatus);
+        javafx.scene.layout.Region gap = new javafx.scene.layout.Region();
+        HBox.setHgrow(gap, javafx.scene.layout.Priority.ALWAYS);
+        ofFleet.getChildren().addAll(gap, dashboardStatus, updateDashboard);
 
         HBox ofChoice = bar(new Label("Machine"));
         Label ofNode = new Label("Node");
@@ -426,6 +456,25 @@ public final class KourierDashboardView {
         }
     }
 
+    /** Asks, then downloads the newer dashboard and restarts into it. */
+    private void updateDashboard() {
+        if (selfUpdate == null || selfUpdate.underWay().isPresent()) {
+            return;
+        }
+        Optional<SelfUpdate.Release> release = selfUpdate.offered();
+        if (release.isEmpty()) {
+            return;
+        }
+        String from = selfUpdate.running().map(SelfUpdate.Running::version).orElse("this version");
+        if (confirmation.confirmed("Update the Kourier Dashboard to " + release.get().version() + "?",
+                "The dashboard " + release.get().version() + " is downloaded from GitHub, checked against its"
+                        + " SHA-256 and by Gatekeeper, and replaces " + from + ". The dashboard then quits and"
+                        + " opens again. The nodes keep running.", "Update and restart")) {
+            selfUpdate.update();
+        }
+        update();
+    }
+
     private void act(FleetAction action) {
         if (!model.allowed(action)) {
             return;
@@ -433,6 +482,15 @@ public final class KourierDashboardView {
         switch (action) {
             case CREATE_TEST_FLEET -> model.createTestFleet();
             case APPLY -> model.applyConfiguration();
+            case UPDATE_FLEET -> {
+                if (confirmation.confirmed("Update every node of the fleet?",
+                        "The node software is reinstalled from the synced source on every machine that has it,"
+                                + " one machine at a time, and each node that is running there is stopped and"
+                                + " started again. A node is not passing kouriers while it restarts.",
+                        "Update")) {
+                    model.updateFleet();
+                }
+            }
             case ADD_NODE -> addNode();
         }
         update();
@@ -547,6 +605,7 @@ public final class KourierDashboardView {
                 button.getValue().setDisable(!model.allowed(button.getKey()));
             }
             fleetStatus.setText(model.fleetUnderWay().map(words -> words + "…").orElse(""));
+            showDashboardUpdate();
             for (Map.Entry<NodeAction, Button> button : buttons.entrySet()) {
                 NodeAction action = button.getKey();
                 button.getValue().setText(action.label(state));
@@ -577,6 +636,21 @@ public final class KourierDashboardView {
         } finally {
             updating = false;
         }
+    }
+
+    private void showDashboardUpdate() {
+        Optional<SelfUpdate.Release> release = selfUpdate == null ? Optional.empty() : selfUpdate.offered();
+        Optional<String> underWay = selfUpdate == null ? Optional.empty() : selfUpdate.underWay();
+        updateDashboard.setText(release.map(r -> "Update to " + r.version() + " and restart…").orElse(""));
+        boolean shown = release.isPresent();
+        updateDashboard.setVisible(shown);
+        updateDashboard.setManaged(shown);
+        updateDashboard.setDisable(underWay.isPresent());
+        String status = underWay.map(words -> words + "…")
+                .orElse(selfUpdate == null ? "" : selfUpdate.failure());
+        dashboardStatus.setText(status);
+        dashboardStatus.setVisible(!status.isEmpty());
+        dashboardStatus.setManaged(!status.isEmpty());
     }
 
     private static void add(List<String> lines, String text) {

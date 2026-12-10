@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 
 /**
  * What changes which nodes the fleet has, each done from start to end on the caller's thread: the
@@ -181,6 +182,70 @@ public final class FleetOperations {
         } catch (NodeException e) {
             return failed(lines, e);
         }
+    }
+
+    /**
+     * Updates the node software of every machine that has it, one machine at a time: reinstalls
+     * it from the source synced to that machine, then stops and starts each node that was running
+     * there, so that it runs the new software. A node that was stopped stays stopped. A machine
+     * without the node software is passed over; one that cannot be reached, or whose install
+     * fails, is named and the others are still updated.
+     *
+     * @param lines told each line the install prints, with the machine it came from; may be null
+     * @return what was done on each machine, succeeded when every machine that could have been
+     *         updated was
+     */
+    public Outcome updateFleet(BiConsumer<Machine, String> lines) {
+        List<String> words = new ArrayList<>();
+        boolean all = true;
+        int updated = 0;
+        for (Machine machine : fleet.machines()) {
+            String host = machine.host();
+            List<NodeStatus> nodes;
+            try {
+                nodes = client.nodes(machine);
+            } catch (NodeException e) {
+                if (e.kind() == NodeException.Kind.NOT_INSTALLED) {
+                    words.add(host + ": has no node software, so there is nothing to update.");
+                } else {
+                    words.add(host + ": not updated. " + e.getMessage());
+                    all = false;
+                }
+                continue;
+            }
+            List<String> running = new ArrayList<>();
+            for (NodeStatus status : nodes) {
+                if (status.running() && status.node() != null) {
+                    running.add(status.node());
+                }
+            }
+            try {
+                client.install(machine, lines == null ? null : line -> lines.accept(machine, line));
+            } catch (NodeException e) {
+                words.add(host + ": not updated; the install failed. " + e.getMessage());
+                all = false;
+                continue;
+            }
+            updated++;
+            List<String> restarted = new ArrayList<>();
+            for (String node : running) {
+                try {
+                    client.stop(machine, node);
+                    client.start(machine, node);
+                    restarted.add(node);
+                } catch (NodeException e) {
+                    words.add(host + ": node " + node + " was not restarted. " + e.getMessage());
+                    all = false;
+                }
+            }
+            words.add(host + ": the node software was reinstalled"
+                    + (restarted.isEmpty() ? "; no node was running, so none was restarted."
+                    : "; restarted " + String.join(", ", restarted) + "."));
+        }
+        if (updated == 0 && all) {
+            words.add("No machine of the fleet has the node software.");
+        }
+        return outcome(all, words);
     }
 
     /**

@@ -178,6 +178,53 @@ class FleetOperationsTest {
     }
 
     @Test
+    void updatingTheFleetReinstallsEveryMachineAndRestartsOnlyTheNodesThatWereRunning() throws NodeException {
+        standIns.node(local, "here", true, NodeRole.KERNEL);
+        standIns.node(local, "resting", false, NodeRole.CURATOR);
+        standIns.node(studio, "studio-1", true, NodeRole.SCORING);
+        standIns.installScript(local, false);
+        standIns.installScript(studio, false);
+        standIns.unreachable("graphlet.local", true);
+        List<String> printed = new java.util.ArrayList<>();
+        FleetOperations.Outcome outcome = operations.updateFleet((machine, line) -> printed.add(machine.host() + " " + line));
+
+        assertFalse(outcome.succeeded(), "graphlet.local could not be updated");
+        assertTrue(outcome.words().contains("graphlet.local: not updated."), outcome.words());
+        assertTrue(outcome.words().contains("this-mac: the node software was reinstalled; restarted here."),
+                outcome.words());
+        assertTrue(outcome.words().contains("kec-studio.local: the node software was reinstalled; restarted studio-1."),
+                outcome.words());
+        assertEquals(2, standIns.installLog().size());
+        assertTrue(printed.contains("kec-studio.local Installed the node"), printed.toString());
+
+        List<String> log = standIns.nodeLog(local);
+        int stop = log.lastIndexOf("--node here stop");
+        assertTrue(stop >= 0 && stop < log.lastIndexOf("--node here start"), log.toString());
+        assertFalse(log.contains("--node resting stop") || log.contains("--node resting start"), log.toString());
+        assertTrue(standIns.running(local, "here"));
+        assertFalse(standIns.running(local, "resting"));
+        assertTrue(standIns.running(studio, "studio-1"));
+
+        standIns.unreachable("graphlet.local", false);
+        FleetOperations.Outcome again = operations.updateFleet(null);
+        assertTrue(again.succeeded(), again.words());
+        assertTrue(again.words().contains("graphlet.local: has no node software"), again.words());
+    }
+
+    @Test
+    void aFailedInstallIsNamedAndTheOtherMachinesAreStillUpdated() {
+        standIns.node(local, "here", true, NodeRole.KERNEL);
+        standIns.node(studio, "studio-1", true, NodeRole.SCORING);
+        standIns.installScript(local, true);
+        standIns.installScript(studio, false);
+        FleetOperations.Outcome outcome = operations.updateFleet(null);
+        assertFalse(outcome.succeeded());
+        assertTrue(outcome.words().contains("this-mac: not updated; the install failed."), outcome.words());
+        assertTrue(outcome.words().contains("restarted studio-1"), outcome.words());
+        assertFalse(standIns.nodeLog(local).contains("--node here stop"), "a node whose install failed keeps running");
+    }
+
+    @Test
     void removingARunningNodeStopsItDeletesItAndGivesTheRestTheirConfiguration() throws NodeException {
         standIns.software(local);
         operations.createTestFleet();

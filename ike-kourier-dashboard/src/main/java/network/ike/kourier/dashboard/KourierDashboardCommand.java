@@ -27,6 +27,8 @@ import java.util.stream.Collectors;
  * start &lt;host&gt; &lt;node&gt;                 start a node
  * stop &lt;host&gt; &lt;node&gt;                  stop a node
  * apply                               give every node of the fleet the fleet's configuration
+ * update-fleet                        reinstall the node software everywhere and restart the running nodes
+ * self-update --check                 say whether a newer dashboard is released on GitHub
  * launch-test &lt;host&gt; &lt;node&gt; &lt;agent&gt;   give a node one standard test agent
  * </pre>
  *
@@ -51,12 +53,16 @@ public final class KourierDashboardCommand {
     /** What {@code remove-node} must be given before it deletes anything. */
     public static final String YES = "--yes";
 
+    /** What {@code self-update} must be given: it only checks. */
+    public static final String CHECK = "--check";
+
     private static final String USAGE = """
             usage: fleet | nodes <host> | status <host> <node> | kouriers <host> <node>
                    | show <host> <node> <kourier> | install <host>
                    | create-test-fleet | add-node <host> <node> <role>... | join <host> <node>
                    | leave <host> <node> | remove-node <host> <node> --yes
-                   | start <host> <node> | stop <host> <node> | apply
+                   | start <host> <node> | stop <host> <node> | apply | update-fleet
+                   | self-update --check
                    | launch-test <host> <node> <agent>
             <host> is a host of peers.conf, or "local" for this machine.
             <role> is mail-adapter, scoring, kernel or curator.
@@ -103,7 +109,8 @@ public final class KourierDashboardCommand {
         }
         String command = args[0];
         boolean understood = switch (command) {
-            case "fleet", "apply", "create-test-fleet" -> args.length == 1;
+            case "fleet", "apply", "create-test-fleet", "update-fleet" -> args.length == 1;
+            case "self-update" -> args.length == 2 && args[1].equals(CHECK);
             case "nodes", "install" -> args.length == 2;
             case "status", "kouriers", "start", "stop", "join", "leave" -> args.length == 3;
             case "show", "launch-test" -> args.length == 4;
@@ -126,6 +133,16 @@ public final class KourierDashboardCommand {
                 }
                 case "create-test-fleet" -> {
                     return told(out, err, operations.createTestFleet());
+                }
+                case "self-update" -> {
+                    java.net.http.HttpClient http = java.net.http.HttpClient.newBuilder()
+                            .followRedirects(java.net.http.HttpClient.Redirect.NORMAL)
+                            .connectTimeout(java.time.Duration.ofSeconds(10)).build();
+                    return checkForUpdate(out, err, SelfUpdate.running(), http, SelfUpdate.LATEST);
+                }
+                case "update-fleet" -> {
+                    return told(out, err, operations.updateFleet((machine, line) -> out.println(
+                            Machine.plainName(machine.host()) + ": " + line)));
                 }
                 default -> {
                 }
@@ -185,6 +202,44 @@ public final class KourierDashboardCommand {
             err.println(e.getMessage());
             return FAILED;
         }
+    }
+
+    /**
+     * Says which dashboard this is and whether a newer one is released.
+     *
+     * @param out     where the answer is printed
+     * @param err     where a failure is printed
+     * @param running the running dashboard, empty when it is not an installed application
+     * @param http    asks GitHub; it must follow redirects
+     * @param api     where the latest release is asked for
+     * @return 0 when GitHub answered, 1 when it could not be asked
+     */
+    static int checkForUpdate(PrintStream out, PrintStream err, Optional<SelfUpdate.Running> running,
+                              java.net.http.HttpClient http, java.net.URI api) {
+        out.println("This dashboard: " + running.map(app -> app.version() + " at " + app.bundle())
+                .orElse("not an installed application, so it does not update itself"));
+        Optional<SelfUpdate.Release> latest;
+        try {
+            latest = SelfUpdate.latest(http, api);
+        } catch (java.io.IOException e) {
+            err.println("Could not ask GitHub for the latest release: " + e.getMessage());
+            return FAILED;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            err.println("Interrupted while asking GitHub for the latest release.");
+            return FAILED;
+        }
+        if (latest.isEmpty()) {
+            out.println("Latest release: none that carries " + SelfUpdate.asset());
+            return DONE;
+        }
+        out.println("Latest release: " + latest.get().version() + " (" + latest.get().page() + ")");
+        if (running.isPresent()) {
+            out.println(SelfUpdate.compare(latest.get().version(), running.get().version()) > 0
+                    ? "A newer dashboard is released; Update and restart in the window installs it."
+                    : "This dashboard is the newest.");
+        }
+        return DONE;
     }
 
     private static int told(PrintStream out, PrintStream err, FleetOperations.Outcome outcome) {

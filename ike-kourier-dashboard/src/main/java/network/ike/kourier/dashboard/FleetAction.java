@@ -10,7 +10,12 @@ public enum FleetAction {
     /** Creates a node on a machine, adds it to the fleet and starts it. */
     ADD_NODE("Add a node…", "Adding a node"),
     /** Gives every node of the fleet the fleet's configuration. */
-    APPLY("Apply the configuration", "Applying the configuration");
+    APPLY("Apply the configuration", "Applying the configuration"),
+    /**
+     * Reinstalls the node software on every machine that has it, one machine at a time, and
+     * restarts each node that was running there.
+     */
+    UPDATE_FLEET("Update every node…", "Updating every node");
 
     private final String label;
     private final String under;

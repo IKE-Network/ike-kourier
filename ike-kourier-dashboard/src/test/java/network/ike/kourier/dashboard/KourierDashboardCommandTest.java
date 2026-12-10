@@ -125,6 +125,26 @@ class KourierDashboardCommandTest {
     }
 
     @Test
+    void updateFleetReinstallsAndRestartsAndSelfUpdateOnlyChecks() {
+        Machine local = fleet.local();
+        standIns.node(local, "here", true, NodeRole.KERNEL);
+        standIns.installScript(local, false);
+        standIns.unreachable("graphlet.local", true);
+        Machine studio = fleet.find("kec-studio.local").orElseThrow();
+        standIns.installScript(studio, false);
+        standIns.node(studio, "studio-1", false, NodeRole.SCORING);
+        assertEquals(1, run("update-fleet"), "graphlet.local could not be reached");
+        assertTrue(out().contains("this-mac: Installed the node"), out());
+        assertTrue(err().contains("restarted here"), err());
+        assertTrue(err().contains("graphlet.local: not updated."), err());
+        standIns.unreachable("graphlet.local", false);
+        assertEquals(0, run("update-fleet"), err());
+
+        assertEquals(2, run("self-update"));
+        assertEquals(2, run("self-update", "--now"));
+    }
+
+    @Test
     void installPrintsWhatTheScriptPrintsAndSaysWhenItIsDone() {
         Machine studio = fleet.find("kec-studio.local").orElseThrow();
         standIns.installScript(studio, false);
