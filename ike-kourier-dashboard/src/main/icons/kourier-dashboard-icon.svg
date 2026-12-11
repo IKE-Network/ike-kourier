@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The Kourier Dashboard's macOS icon: the K of the IKE wordmark in Midnight (#282040), leaning forward with three lines of speed behind it, on a tile filled with the gradient of the IKE pill (brand guide: ike-lab-documents, brand-logo-powered-by), on Apple's 1024 grid. The IKE Dashboard's tile is Midnight with the pill outlined; this one is the reverse, so the two tell apart at any size. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="tile" x1="100" y1="100" x2="924" y2="924" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f4bfb9"/>
+      <stop offset="1" stop-color="#c98cec"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" ry="185" fill="url(#tile)"/>
+  <g transform="translate(502 512) scale(1) skewX(-10) translate(-512 -512)" fill="#282040">
+    <g transform="translate(626 512) scale(3.8) translate(-1117.95 -103.86)">
+      <path d="M1063.24,51.58h20.75v46.13l53.51-46.13h31.81l-49.8,43.07,53.16,61.49h-27.49l-41.4-47.88-19.78,17.11v30.77h-20.75V51.58Z"/>
+    </g>
+    <rect x="250" y="353" width="120" height="40" rx="20"/>
+    <rect x="180" y="492" width="190" height="40" rx="20"/>
+    <rect x="250" y="631" width="120" height="40" rx="20"/>
+  </g>
+</svg>

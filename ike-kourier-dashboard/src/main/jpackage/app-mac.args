@@ -2,3 +2,4 @@
 --mac-package-name "Kourier Dashboard"
 --mac-app-category developer-tools
 --copyright "Copyright © 2026 IKE Network"
+--resource-dir "${project.basedir}/src/main/jpackage-resources/mac"

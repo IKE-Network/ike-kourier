@@ -2,9 +2,12 @@ package network.ike.kourier.dashboard;
 
 import javafx.application.Application;
 import javafx.scene.Scene;
+import javafx.scene.image.Image;
 import javafx.stage.Stage;
 
 import java.time.ZoneId;
+import java.util.List;
+import java.util.stream.IntStream;
 
 /**
  * The Kourier Dashboard: one window that shows the machines of the fleet and, for each, whether
@@ -34,6 +37,21 @@ public final class KourierDashboardApp extends Application {
     }
 
     /**
+     * Gives the window's icon at each size it is drawn in, smallest first: the K of the IKE wordmark
+     * with lines of speed behind it, rendered by {@code src/main/icons/render-icons.sh}. Windows and
+     * Linux choose among these for the title bar and the task bar; macOS shows the application's own
+     * icon instead.
+     *
+     * @return the icon at 16, 32, 48, 64, 128 and 256 pixels
+     */
+    static List<Image> icons() {
+        return IntStream.of(16, 32, 48, 64, 128, 256)
+                .mapToObj(pixels -> new Image(
+                        KourierDashboardApp.class.getResourceAsStream("icon-" + pixels + ".png")))
+                .toList();
+    }
+
+    /**
      * Opens the window over the real fleet.
      *
      * @param stage the window
@@ -45,6 +63,7 @@ public final class KourierDashboardApp extends Application {
         view = new KourierDashboardView(model, ZoneId.systemDefault(), KourierDashboardView.inDialog(() -> stage),
                 AddStationPane.inDialog(() -> stage), selfUpdate);
         stage.setTitle("Kourier Dashboard");
+        stage.getIcons().setAll(icons());
         stage.setScene(new Scene(view.root(), 1180, 760));
         stage.setOnShown(event -> {
             model.start();
