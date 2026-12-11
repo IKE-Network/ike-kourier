@@ -2,16 +2,18 @@ package network.ike.kourier.dashboard;
 
 import javafx.application.Application;
 import javafx.scene.Scene;
+import javafx.scene.control.Menu;
+import javafx.scene.control.MenuItem;
 import javafx.scene.image.Image;
 import javafx.scene.layout.BorderPane;
 import javafx.stage.Stage;
-import network.ike.kourier.menus.AppCommands;
-import network.ike.kourier.menus.StandardMenus;
+import network.ike.desktop.BuildInfo;
+import network.ike.desktop.DesktopApp;
+import network.ike.desktop.StandardMenus;
 
 import java.net.URI;
 import java.time.ZoneId;
 import java.util.List;
-import java.util.Optional;
 import java.util.stream.IntStream;
 
 /**
@@ -58,17 +60,14 @@ public final class KourierDashboardApp extends Application {
     }
 
     /**
-     * What the menus' application commands do: About tells what the Kourier Dashboard is, there are
-     * no settings, and Quit closes the window, which stops watching the fleet.
+     * The Kourier Dashboard as its menus and About box know it: no settings, and a Quit that closes the
+     * window, which stops watching the fleet.
      *
-     * @param stage the window
-     * @return the commands
+     * @return the application
      */
-    private static AppCommands commands(Stage stage) {
-        return new AppCommands("Kourier Dashboard",
-                () -> StandardMenus.about(stage, "Kourier Dashboard", "Installs, starts, stops and examines the "
-                        + "kourier stations of a fleet, and shows its plugins' views of their kouriers."),
-                Optional.empty(), StandardMenus::quit, URI.create("https://github.com/IKE-Network/ike-kourier"));
+    static DesktopApp app() {
+        return DesktopApp.of("Kourier Dashboard", BuildInfo.ofApplication(),
+                URI.create("https://github.com/IKE-Network/ike-kourier")).withIcons(icons());
     }
 
     /**
@@ -87,7 +86,8 @@ public final class KourierDashboardApp extends Application {
         java.nio.file.Path home = java.nio.file.Path.of(System.getProperty("user.home"));
         tabs = new PluginTabs(view.root(), model, home, PluginTabs.load(home));
         BorderPane window = new BorderPane(tabs.root());
-        window.setTop(StandardMenus.menuBar(stage, commands(stage), List.of(), tabs.viewItems()));
+        window.setTop(StandardMenus.menuBar(stage, app()).menus(List.of(new Menu("View", null,
+                tabs.viewItems().toArray(MenuItem[]::new)))).build());
         stage.setScene(new Scene(window, 1180, 760));
         stage.setOnShown(event -> {
             model.start();

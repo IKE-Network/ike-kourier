@@ -2,6 +2,7 @@ package network.ike.kourier.curator.view;
 
 import javafx.application.Application;
 import javafx.scene.Scene;
+import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.image.Image;
 import javafx.scene.input.KeyCode;
@@ -10,15 +11,16 @@ import javafx.scene.input.KeyCombination;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.Region;
 import javafx.stage.Stage;
-import network.ike.kourier.menus.AppCommands;
-import network.ike.kourier.menus.StandardMenus;
+import network.ike.desktop.BuildInfo;
+import network.ike.desktop.DesktopApp;
+import network.ike.desktop.StandardGlyph;
+import network.ike.desktop.StandardMenus;
 import network.ike.kourier.plugin.KourierPluginContext;
 import network.ike.kourier.plugin.StationAddress;
 
 import java.net.URI;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Optional;
 import java.util.stream.IntStream;
 
 /**
@@ -59,35 +61,30 @@ public final class CuratorApp extends Application {
         stage.setTitle(NAME);
         stage.getIcons().setAll(icons());
         BorderPane window = new BorderPane(region);
-        window.setTop(StandardMenus.menuBar(stage, commands(stage), List.of(), viewItems()));
+        window.setTop(StandardMenus.menuBar(stage, app()).menus(List.of(viewMenu())).build());
         stage.setScene(new Scene(window, 1100, 720));
         stage.show();
     }
 
     /**
-     * What the menus' application commands do: About tells what Kourier Curator is, there are no
-     * settings, and Quit closes the window.
+     * Kourier Curator as its menus and About box know it: no settings, and a Quit that closes the window.
      *
-     * @param stage the window
-     * @return the commands
+     * @return the application
      */
-    private static AppCommands commands(Stage stage) {
-        return new AppCommands(NAME,
-                () -> StandardMenus.about(stage, NAME, "Shows the kouriers waiting for a person's decision at "
-                        + "the fleet's curator stations, and records the decision as the curator's turn."),
-                Optional.empty(), StandardMenus::quit, GETTING_STARTED);
+    static DesktopApp app() {
+        return DesktopApp.of(NAME, BuildInfo.ofApplication(), GETTING_STARTED).withIcons(icons());
     }
 
     /** View: Refresh, which reads the fleet's stations and the chosen station again. */
-    private List<MenuItem> viewItems() {
-        MenuItem refresh = new MenuItem("Refresh");
+    private Menu viewMenu() {
+        MenuItem refresh = StandardGlyph.REFRESH.on(new MenuItem("Refresh"));
         refresh.setAccelerator(new KeyCodeCombination(KeyCode.R, KeyCombination.SHORTCUT_DOWN));
         refresh.setOnAction(event -> {
             if (region instanceof CuratorView view) {
                 view.refresh();
             }
         });
-        return List.of(refresh);
+        return new Menu("View", null, refresh);
     }
 
     /**

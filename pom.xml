@@ -55,6 +55,8 @@
         <!-- The first ike-maven-plugin that notarizes an application bundle: the signed-app
              profile of each application, the Kourier Dashboard and Kourier Curator. -->
         <ike-kourier.notarize.version>271</ike-kourier.notarize.version>
+        <!-- The standard menus, glyphs, Window menu and About box of IKE's desktop applications. -->
+        <ike-desktop.version>1-SNAPSHOT</ike-desktop.version>
     </properties>
 
     <!-- The Tinkar protobuf messages the core uses are a snapshot of tinkar-schema, published to
@@ -87,7 +89,6 @@
 
     <subprojects>
         <subproject>ike-kourier-core</subproject>
-        <subproject>ike-kourier-menus</subproject>
         <subproject>ike-kourier-plugin</subproject>
         <subproject>ike-kourier-curator</subproject>
         <subproject>ike-kourier-dashboard</subproject>

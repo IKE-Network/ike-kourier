@@ -37,11 +37,11 @@
             <artifactId>jackson-databind</artifactId>
             <version>3.1.4</version>
         </dependency>
-        <!-- Komet's standard menus. -->
+        <!-- The standard menus, glyphs, Window menu and About box every IKE desktop application has. -->
         <dependency>
-            <groupId>network.ike.kourier</groupId>
-            <artifactId>ike-kourier-menus</artifactId>
-            <version>${project.version}</version>
+            <groupId>network.ike.desktop</groupId>
+            <artifactId>ike-desktop</artifactId>
+            <version>${ike-desktop.version}</version>
         </dependency>
         <!-- The plugin interface: the dashboard shows each plugin as a tab. -->
         <dependency>
