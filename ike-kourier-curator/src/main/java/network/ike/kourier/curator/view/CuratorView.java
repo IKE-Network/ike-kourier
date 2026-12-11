@@ -142,12 +142,14 @@ public final class CuratorView extends BorderPane {
         other.setAlignment(Pos.CENTER_LEFT);
         Label recommended = new Label("What the services recommend");
         recommended.setStyle("-fx-font-weight: bold;");
-        VBox deciding = new VBox(8, recommended, suggestions, other);
+        // The cards scroll; the heading and the other decisions stay in sight however many there are.
+        ScrollPane cards = new ScrollPane(suggestions);
+        cards.setFitToWidth(true);
+        VBox deciding = new VBox(8, recommended, cards, other);
+        VBox.setVgrow(cards, Priority.ALWAYS);
         deciding.setPadding(new Insets(8));
-        ScrollPane decidingScroll = new ScrollPane(deciding);
-        decidingScroll.setFitToWidth(true);
 
-        SplitPane right = new SplitPane(reading, decidingScroll);
+        SplitPane right = new SplitPane(reading, deciding);
         right.setOrientation(Orientation.VERTICAL);
         right.setDividerPositions(0.6);
         SplitPane body = new SplitPane(waiting, right);

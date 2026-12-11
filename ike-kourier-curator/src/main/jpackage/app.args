@@ -1,0 +1,8 @@
+--type app-image
+--name "Kourier Curator"
+--app-version ${jpackage.app.version}
+--vendor "IKE Network"
+--description "Shows the kouriers waiting for a person's decision at the fleet's curator stations, and records the decision"
+--module network.ike.kourier.curator.view/network.ike.kourier.curator.view.CuratorApp
+--java-options --enable-preview
+--java-options --enable-native-access=javafx.graphics

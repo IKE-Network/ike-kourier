@@ -52,6 +52,9 @@
         <java.version>27</java.version>
         <!-- Nothing here is released yet, and an application has no place on Maven Central. -->
         <ike.publishToCentral>false</ike.publishToCentral>
+        <!-- The first ike-maven-plugin that notarizes an application bundle: the signed-app
+             profile of each application, the Kourier Dashboard and Kourier Curator. -->
+        <ike-kourier.notarize.version>271</ike-kourier.notarize.version>
     </properties>
 
     <!-- The Tinkar protobuf messages the core uses are a snapshot of tinkar-schema, published to

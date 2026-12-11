@@ -1,0 +1,5 @@
+--mac-package-identifier network.ike.kourier.curator
+--mac-package-name "Kourier Curator"
+--mac-app-category productivity
+--copyright "Copyright © 2026 IKE Network"
+--resource-dir "${project.basedir}/src/main/jpackage-resources/mac"

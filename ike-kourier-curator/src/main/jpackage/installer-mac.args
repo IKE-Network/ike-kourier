@@ -1,0 +1,5 @@
+--type pkg
+--name "Kourier Curator"
+--app-version ${jpackage.app.version}
+--vendor "IKE Network"
+--mac-package-identifier network.ike.kourier.curator

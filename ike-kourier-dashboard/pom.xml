@@ -23,8 +23,6 @@
     <properties>
         <!-- The JavaFX build the IKE Dashboard and Komet's working set are on. -->
         <javafx.version>27.0.1.1</javafx.version>
-        <!-- The first ike-maven-plugin that notarizes an application bundle (signed-app). -->
-        <ike-kourier.notarize.version>271</ike-kourier.notarize.version>
     </properties>
 
     <dependencies>
