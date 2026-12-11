@@ -2,8 +2,12 @@ package network.ike.kourier.dashboard;
 
 import javafx.scene.Parent;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCodeCombination;
+import javafx.scene.input.KeyCombination;
 import javafx.scene.layout.Region;
 import network.ike.kourier.plugin.KourierPlugin;
 import network.ike.kourier.plugin.KourierPluginContext;
@@ -123,6 +127,27 @@ public final class PluginTabs {
      */
     public TabPane root() {
         return tabs;
+    }
+
+    /**
+     * View's items: one for each tab, in the tabs' order, each choosing its tab, the first nine with
+     * Shortcut and the tab's number.
+     *
+     * @return the items
+     */
+    public List<MenuItem> viewItems() {
+        List<MenuItem> items = new ArrayList<>();
+        for (int index = 0; index < tabs.getTabs().size(); index++) {
+            Tab tab = tabs.getTabs().get(index);
+            MenuItem item = new MenuItem(tab.getText());
+            if (index < 9) {
+                item.setAccelerator(new KeyCodeCombination(KeyCode.getKeyCode(String.valueOf(index + 1)),
+                        KeyCombination.SHORTCUT_DOWN));
+            }
+            item.setOnAction(event -> tabs.getSelectionModel().select(tab));
+            items.add(item);
+        }
+        return items;
     }
 
     /** Closes every plugin region that was built. */

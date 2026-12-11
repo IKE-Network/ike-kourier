@@ -8,6 +8,7 @@ module network.ike.kourier.curator.view {
 
     requires transitive network.ike.kourier.plugin;
     requires tools.jackson.databind;
+    requires network.ike.kourier.menus;
 
     provides network.ike.kourier.plugin.KourierPlugin
             with network.ike.kourier.curator.view.CuratorPlugin;

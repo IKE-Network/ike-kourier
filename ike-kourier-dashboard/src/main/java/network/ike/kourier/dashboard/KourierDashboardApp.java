@@ -3,10 +3,15 @@ package network.ike.kourier.dashboard;
 import javafx.application.Application;
 import javafx.scene.Scene;
 import javafx.scene.image.Image;
+import javafx.scene.layout.BorderPane;
 import javafx.stage.Stage;
+import network.ike.kourier.menus.AppCommands;
+import network.ike.kourier.menus.StandardMenus;
 
+import java.net.URI;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.IntStream;
 
 /**
@@ -53,6 +58,20 @@ public final class KourierDashboardApp extends Application {
     }
 
     /**
+     * What the menus' application commands do: About tells what the Kourier Dashboard is, there are
+     * no settings, and Quit closes the window, which stops watching the fleet.
+     *
+     * @param stage the window
+     * @return the commands
+     */
+    private static AppCommands commands(Stage stage) {
+        return new AppCommands("Kourier Dashboard",
+                () -> StandardMenus.about(stage, "Kourier Dashboard", "Installs, starts, stops and examines the "
+                        + "kourier stations of a fleet, and shows its plugins' views of their kouriers."),
+                Optional.empty(), StandardMenus::quit, URI.create("https://github.com/IKE-Network/ike-kourier"));
+    }
+
+    /**
      * Opens the window over the real fleet.
      *
      * @param stage the window
@@ -67,7 +86,9 @@ public final class KourierDashboardApp extends Application {
         stage.getIcons().setAll(icons());
         java.nio.file.Path home = java.nio.file.Path.of(System.getProperty("user.home"));
         tabs = new PluginTabs(view.root(), model, home, PluginTabs.load(home));
-        stage.setScene(new Scene(tabs.root(), 1180, 760));
+        BorderPane window = new BorderPane(tabs.root());
+        window.setTop(StandardMenus.menuBar(stage, commands(stage), List.of(), tabs.viewItems()));
+        stage.setScene(new Scene(window, 1180, 760));
         stage.setOnShown(event -> {
             model.start();
             selfUpdate.start();

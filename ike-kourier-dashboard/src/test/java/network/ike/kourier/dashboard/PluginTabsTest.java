@@ -147,6 +147,21 @@ class PluginTabsTest {
     }
 
     @Test
+    void viewChoosesEachTabWithItsNumber() throws Exception {
+        PluginTabs tabs = onFx(() -> new PluginTabs(new Label("fleet"), model, work,
+                new KourierPlugins(List.of(plugin), List.of())));
+        List<javafx.scene.control.MenuItem> items = onFx(tabs::viewItems);
+        assertEquals(List.of("Fleet", "Recording"), items.stream().map(javafx.scene.control.MenuItem::getText).toList());
+        assertEquals("Shortcut+2", items.get(1).getAccelerator().getName());
+        onFx(() -> {
+            items.get(1).fire();
+            return null;
+        });
+        assertEquals("Recording", onFx(() -> tabs.root().getSelectionModel().getSelectedItem().getText()));
+        assertEquals(1, plugin.created.size(), "choosing the tab from View builds the plugin");
+    }
+
+    @Test
     void thePluginsAreGivenTheFleetsStationsThisMachinesFirst() {
         List<StationAddress> stations = PluginTabs.context(model, work).stations();
         assertEquals(List.of(new StationAddress("this-mac", "macbook-1", true),

@@ -87,6 +87,7 @@
 
     <subprojects>
         <subproject>ike-kourier-core</subproject>
+        <subproject>ike-kourier-menus</subproject>
         <subproject>ike-kourier-plugin</subproject>
         <subproject>ike-kourier-curator</subproject>
         <subproject>ike-kourier-dashboard</subproject>

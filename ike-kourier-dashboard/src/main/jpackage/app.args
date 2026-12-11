@@ -6,3 +6,5 @@
 --module network.ike.kourier.dashboard/network.ike.kourier.dashboard.KourierDashboardApp
 --java-options --enable-preview
 --java-options --enable-native-access=javafx.graphics
+--java-options --add-exports=javafx.graphics/com.sun.glass.ui=network.ike.kourier.menus
+--java-options --add-opens=javafx.graphics/com.sun.glass.ui.mac=network.ike.kourier.menus

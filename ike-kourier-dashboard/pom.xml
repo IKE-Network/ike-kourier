@@ -37,6 +37,12 @@
             <artifactId>jackson-databind</artifactId>
             <version>3.1.4</version>
         </dependency>
+        <!-- Komet's standard menus. -->
+        <dependency>
+            <groupId>network.ike.kourier</groupId>
+            <artifactId>ike-kourier-menus</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <!-- The plugin interface: the dashboard shows each plugin as a tab. -->
         <dependency>
             <groupId>network.ike.kourier</groupId>

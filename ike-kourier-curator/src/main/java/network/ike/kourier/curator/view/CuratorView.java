@@ -97,10 +97,7 @@ public final class CuratorView extends BorderPane {
             }
         });
         stations.setOnAction(event -> reload());
-        refresh.setOnAction(event -> {
-            readStations();
-            reload();
-        });
+        refresh.setOnAction(event -> refresh());
         Label at = new Label("Curator at");
         HBox top = new HBox(8, at, stations, refresh, status);
         top.setAlignment(Pos.CENTER_LEFT);
@@ -178,6 +175,12 @@ public final class CuratorView extends BorderPane {
         } else if (!now.isEmpty()) {
             stations.getSelectionModel().selectFirst();
         }
+    }
+
+    /** Reads the fleet's stations again and then the chosen station: what Refresh does. */
+    public void refresh() {
+        readStations();
+        reload();
     }
 
     /** Stops the view's background thread. */

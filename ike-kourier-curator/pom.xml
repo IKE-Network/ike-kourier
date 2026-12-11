@@ -22,6 +22,12 @@
     </description>
 
     <dependencies>
+        <!-- Komet's standard menus, for the window of its own. -->
+        <dependency>
+            <groupId>network.ike.kourier</groupId>
+            <artifactId>ike-kourier-menus</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <!-- The Kourier Dashboard's plugin interface, which brings JavaFX. -->
         <dependency>
             <groupId>network.ike.kourier</groupId>

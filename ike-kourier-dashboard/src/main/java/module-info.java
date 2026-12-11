@@ -11,6 +11,7 @@ module network.ike.kourier.dashboard {
     requires tools.jackson.databind;
     requires java.net.http;
     requires network.ike.kourier.plugin;
+    requires network.ike.kourier.menus;
     // Brings the curator's view into the image and the boot layer, so the dashboard's own
     // plugin is found; the dashboard uses nothing of it directly.
     requires network.ike.kourier.curator.view;
