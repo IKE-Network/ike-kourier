@@ -56,7 +56,7 @@
              profile of each application, the Kourier Dashboard and Kourier Curator. -->
         <ike-kourier.notarize.version>271</ike-kourier.notarize.version>
         <!-- The standard menus, glyphs, Window menu and About box of IKE's desktop applications. -->
-        <ike-desktop.version>1-SNAPSHOT</ike-desktop.version>
+        <ike-desktop.version>1</ike-desktop.version>
     </properties>
 
     <!-- The Tinkar protobuf messages the core uses are a snapshot of tinkar-schema, published to
