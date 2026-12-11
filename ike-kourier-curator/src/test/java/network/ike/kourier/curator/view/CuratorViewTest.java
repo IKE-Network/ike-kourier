@@ -1,5 +1,8 @@
 package network.ike.kourier.curator.view;
 
+import network.ike.kourier.plugin.KourierPluginContext;
+import network.ike.kourier.plugin.StationAddress;
+
 import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.Scene;
@@ -144,7 +147,18 @@ class CuratorViewTest {
 
             CuratorClient client = new CuratorClient(folder, this::station);
             CuratorView view = onFx(() -> {
-                CuratorView built = new CuratorView(List.of(new CuratorStation("this-mac.local", "desk", true)), client,
+                KourierPluginContext context = new KourierPluginContext() {
+                    @Override
+                    public List<StationAddress> stations() {
+                        return List.of(new StationAddress("this-mac.local", "desk", true));
+                    }
+
+                    @Override
+                    public Path home() {
+                        return folder;
+                    }
+                };
+                CuratorView built = new CuratorView(context, client,
                         ZoneId.of("America/Los_Angeles"));
                 new Scene(built, 1100, 720);
                 built.applyCss();

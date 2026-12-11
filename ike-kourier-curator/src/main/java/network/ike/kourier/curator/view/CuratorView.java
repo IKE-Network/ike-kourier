@@ -1,5 +1,8 @@
 package network.ike.kourier.curator.view;
 
+import network.ike.kourier.plugin.KourierPluginContext;
+import network.ike.kourier.plugin.StationAddress;
+
 import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
@@ -41,6 +44,7 @@ public final class CuratorView extends BorderPane {
 
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("EEE d MMM HH:mm", Locale.ENGLISH);
 
+    private final KourierPluginContext context;
     private final CuratorClient client;
     private final ZoneId zone;
     private final ExecutorService worker = Executors.newSingleThreadExecutor(runnable -> {
@@ -49,7 +53,7 @@ public final class CuratorView extends BorderPane {
         return thread;
     });
 
-    private final ComboBox<CuratorStation> stations = new ComboBox<>();
+    private final ComboBox<StationAddress> stations = new ComboBox<>();
     private final Button refresh = new Button("Refresh");
     private final Label status = new Label();
     private final ListView<Desk.Waiting> waiting = new ListView<>();
@@ -67,12 +71,15 @@ public final class CuratorView extends BorderPane {
     /**
      * Builds the view and reads the first station.
      *
-     * @param stationList the stations a person may decide for, the one shown first first
-     * @param client      what runs the stations' commands
-     * @param zone        the time zone times are shown in
+     * @param context what the host gives: the stations a person may decide for, the one shown first
+     *                first, read again at each Refresh
+     * @param client  what runs the stations' commands
+     * @param zone    the time zone times are shown in
      */
-    public CuratorView(List<CuratorStation> stationList, CuratorClient client, ZoneId zone) {
+    public CuratorView(KourierPluginContext context, CuratorClient client, ZoneId zone) {
+        this.context = Objects.requireNonNull(context, "context");
         this.client = Objects.requireNonNull(client, "client");
+        List<StationAddress> stationList = context.stations();
         this.zone = Objects.requireNonNull(zone, "zone");
         getStyleClass().add("curator-view");
         status.getStyleClass().add("curator-status");
@@ -80,17 +87,20 @@ public final class CuratorView extends BorderPane {
         stations.getItems().setAll(stationList);
         stations.setConverter(new StringConverter<>() {
             @Override
-            public String toString(CuratorStation station) {
+            public String toString(StationAddress station) {
                 return station == null ? "" : station.label();
             }
 
             @Override
-            public CuratorStation fromString(String text) {
+            public StationAddress fromString(String text) {
                 return null;
             }
         });
         stations.setOnAction(event -> reload());
-        refresh.setOnAction(event -> reload());
+        refresh.setOnAction(event -> {
+            readStations();
+            reload();
+        });
         Label at = new Label("Curator at");
         HBox top = new HBox(8, at, stations, refresh, status);
         top.setAlignment(Pos.CENTER_LEFT);
@@ -153,6 +163,21 @@ public final class CuratorView extends BorderPane {
         }
     }
 
+    /** Reads the host's stations again, keeping the chosen one when it is still there. */
+    private void readStations() {
+        StationAddress chosen = stations.getValue();
+        List<StationAddress> now = context.stations();
+        if (now.equals(stations.getItems())) {
+            return;
+        }
+        stations.getItems().setAll(now);
+        if (chosen != null && now.contains(chosen)) {
+            stations.getSelectionModel().select(chosen);
+        } else if (!now.isEmpty()) {
+            stations.getSelectionModel().selectFirst();
+        }
+    }
+
     /** Stops the view's background thread. */
     public void close() {
         worker.shutdownNow();
@@ -160,7 +185,7 @@ public final class CuratorView extends BorderPane {
 
     /** Reads the chosen station again. */
     public void reload() {
-        CuratorStation station = stations.getValue();
+        StationAddress station = stations.getValue();
         if (station == null) {
             return;
         }
@@ -177,7 +202,7 @@ public final class CuratorView extends BorderPane {
         });
     }
 
-    private void showDesk(CuratorStation station, Desk read, String chosen) {
+    private void showDesk(StationAddress station, Desk read, String chosen) {
         if (!station.equals(stations.getValue())) {
             return;
         }
@@ -201,7 +226,7 @@ public final class CuratorView extends BorderPane {
         }
     }
 
-    private void failed(CuratorStation station, String why) {
+    private void failed(StationAddress station, String why) {
         if (!station.equals(stations.getValue())) {
             return;
         }
@@ -305,7 +330,7 @@ public final class CuratorView extends BorderPane {
     }
 
     private void decide(Desk.Waiting kourier, List<String> decision, String reason, String done) {
-        CuratorStation station = stations.getValue();
+        StationAddress station = stations.getValue();
         if (station == null || desk == null) {
             return;
         }

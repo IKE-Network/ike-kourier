@@ -22,6 +22,7 @@ public final class KourierDashboardApp extends Application {
     private FleetModel model;
     private KourierDashboardView view;
     private DashboardUpdate selfUpdate;
+    private PluginTabs tabs;
 
     /** Creates the application; JavaFX instantiates it. */
     public KourierDashboardApp() {
@@ -64,12 +65,17 @@ public final class KourierDashboardApp extends Application {
                 AddStationPane.inDialog(() -> stage), selfUpdate);
         stage.setTitle("Kourier Dashboard");
         stage.getIcons().setAll(icons());
-        stage.setScene(new Scene(view.root(), 1180, 760));
+        java.nio.file.Path home = java.nio.file.Path.of(System.getProperty("user.home"));
+        tabs = new PluginTabs(view.root(), model, home, PluginTabs.load(home));
+        stage.setScene(new Scene(tabs.root(), 1180, 760));
         stage.setOnShown(event -> {
             model.start();
             selfUpdate.start();
         });
-        stage.setOnHidden(event -> model.stop());
+        stage.setOnHidden(event -> {
+            tabs.close();
+            model.stop();
+        });
         stage.show();
     }
 

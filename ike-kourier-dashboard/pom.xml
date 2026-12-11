@@ -39,6 +39,18 @@
             <artifactId>jackson-databind</artifactId>
             <version>3.1.4</version>
         </dependency>
+        <!-- The plugin interface: the dashboard shows each plugin as a tab. -->
+        <dependency>
+            <groupId>network.ike.kourier</groupId>
+            <artifactId>ike-kourier-plugin</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- The curator's view, the plugin bundled with the dashboard. -->
+        <dependency>
+            <groupId>network.ike.kourier</groupId>
+            <artifactId>ike-kourier-curator</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>

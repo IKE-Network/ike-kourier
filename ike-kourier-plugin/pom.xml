@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.1.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.1.0 https://maven.apache.org/xsd/maven-4.1.0.xsd">
+    <modelVersion>4.1.0</modelVersion>
+
+    <parent>
+        <groupId>network.ike.kourier</groupId>
+        <artifactId>ike-kourier</artifactId>
+    </parent>
+
+    <artifactId>ike-kourier-plugin</artifactId>
+    <packaging>jar</packaging>
+
+    <name>IKE Kourier Plugin</name>
+    <description>
+        The plugin interface of the Kourier Dashboard: a view of the kouriers at the fleet's
+        stations, shown as a tab of the dashboard or in a window of its own. A plugin is found with
+        ServiceLoader, in the dashboard's own image or in its plugins folder. Depends on JavaFX
+        alone.
+    </description>
+
+    <properties>
+        <!-- The JavaFX build the IKE Dashboard and Komet's working set are on. -->
+        <javafx.version>27.0.1.1</javafx.version>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.openjfx</groupId>
+            <artifactId>javafx-controls</artifactId>
+            <version>${javafx.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!-- The loader puts a plugins folder's modules in a layer above the host's, which only a
+                 host on the module path has: the packaged dashboard's case, and so the tests'. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <useModulePath>true</useModulePath>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

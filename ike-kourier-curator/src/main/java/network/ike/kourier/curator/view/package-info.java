@@ -3,9 +3,7 @@
  * waiting at a curator station, the message of the one chosen and what each service recommends,
  * and records the person's decision through the station's command.
  *
- * <p>A host does not build the view itself. It asks {@link java.util.ServiceLoader} for {@link
- * network.ike.kourier.curator.view.CuratorPanel}s and shows each one's region where it shows
- * panels: IKE Dashboard as a tab, Komet as a tool, {@link
- * network.ike.kourier.curator.view.CuratorApp} as its own window.
+ * <p>{@link network.ike.kourier.curator.view.CuratorPlugin} puts it in the Kourier Dashboard as a
+ * tab, and {@link network.ike.kourier.curator.view.CuratorApp} in a window of its own.
  */
 package network.ike.kourier.curator.view;

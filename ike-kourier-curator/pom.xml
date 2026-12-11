@@ -15,22 +15,18 @@
     <name>IKE Kourier Curator</name>
     <description>
         The curator's view: the kouriers that wait for a person's decision, with the message and
-        what each service recommends, and the decision recorded as the curator's turn. A JavaFX
-        view behind a small plugin interface, so IKE Dashboard, Komet and its own window can each
-        show it. It talks to a station's command, on this machine or over ssh with the fleet key,
-        and depends on nothing else of the kourier software.
+        what each service recommends, and the decision recorded as the curator's turn. A plugin of
+        the Kourier Dashboard, shown as its Curator tab, and a window of its own. It talks to a
+        station's command, on this machine or over ssh with the fleet key, and depends on nothing
+        else of the kourier software than the dashboard's plugin interface.
     </description>
 
-    <properties>
-        <!-- The JavaFX build the IKE Dashboard and Komet's working set are on. -->
-        <javafx.version>27.0.1.1</javafx.version>
-    </properties>
-
     <dependencies>
+        <!-- The Kourier Dashboard's plugin interface, which brings JavaFX. -->
         <dependency>
-            <groupId>org.openjfx</groupId>
-            <artifactId>javafx-controls</artifactId>
-            <version>${javafx.version}</version>
+            <groupId>network.ike.kourier</groupId>
+            <artifactId>ike-kourier-plugin</artifactId>
+            <version>${project.version}</version>
         </dependency>
         <!-- JSON, to read what a station's command answers. -->
         <dependency>

@@ -1,5 +1,7 @@
 package network.ike.kourier.curator.view;
 
+import network.ike.kourier.plugin.StationAddress;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -75,7 +77,7 @@ public final class CuratorClient {
      * @return the desk
      * @throws CuratorException if the command could not be run or refused
      */
-    public Desk waiting(CuratorStation station) throws CuratorException {
+    public Desk waiting(StationAddress station) throws CuratorException {
         return Desk.parse(answer(station, List.of("curator-waiting"), ""));
     }
 
@@ -89,7 +91,7 @@ public final class CuratorClient {
      * @return what the station's command said
      * @throws CuratorException if the command could not be run or refused
      */
-    public String decide(CuratorStation station, String kourier, List<String> decision, String reason)
+    public String decide(StationAddress station, String kourier, List<String> decision, String reason)
             throws CuratorException {
         List<String> words = new ArrayList<>(List.of("curator-decide", kourier));
         words.addAll(decision);
@@ -104,7 +106,7 @@ public final class CuratorClient {
      * @return the program and its arguments
      * @throws IllegalArgumentException if a word is not a name, a UUID or a key
      */
-    public List<String> commandLine(CuratorStation station, List<String> words) {
+    public List<String> commandLine(StationAddress station, List<String> words) {
         List<String> all = new ArrayList<>(List.of("--station", station.station()));
         all.addAll(words);
         for (String word : all) {
@@ -127,7 +129,7 @@ public final class CuratorClient {
                 "-o", "ConnectTimeout=10", "--", station.host(), remote.toString());
     }
 
-    private String answer(CuratorStation station, List<String> words, String input) throws CuratorException {
+    private String answer(StationAddress station, List<String> words, String input) throws CuratorException {
         Answer answer;
         try {
             answer = runner.run(commandLine(station, words), input);

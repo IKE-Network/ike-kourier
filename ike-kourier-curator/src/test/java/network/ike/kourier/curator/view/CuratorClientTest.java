@@ -1,5 +1,7 @@
 package network.ike.kourier.curator.view;
 
+import network.ike.kourier.plugin.StationAddress;
+
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
@@ -14,8 +16,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class CuratorClientTest {
 
     private static final Path HOME = Path.of("/Users/example");
-    private static final CuratorStation HERE = new CuratorStation("this-mac.local", "desk-1", true);
-    private static final CuratorStation THERE = new CuratorStation("studio.example.org", "studio-1", false);
+    private static final StationAddress HERE = new StationAddress("this-mac.local", "desk-1", true);
+    private static final StationAddress THERE = new StationAddress("studio.example.org", "studio-1", false);
 
     @Test
     void onThisMachineTheCommandRunsDirectly() {
