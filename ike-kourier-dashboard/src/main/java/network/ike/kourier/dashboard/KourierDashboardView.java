@@ -697,6 +697,18 @@ public final class KourierDashboardView {
                 + model.underWay(station).map(action -> " (" + action.underWay() + "…)").orElse("");
     }
 
+    /**
+     * What ssh or the station's command said when a machine could not be read, as a paragraph of its
+     * own, or nothing when it said nothing.
+     *
+     * @param reading the machine's reading
+     * @return the paragraph, starting with a blank line, or an empty string
+     */
+    static String said(MachineReading reading) {
+        String failure = reading.failure();
+        return failure == null || failure.isBlank() ? "" : "\n\n" + failure.strip();
+    }
+
     private void showChoice(Machine machine, StationRef station) {
         if (machine == null) {
             heading.setText("Nothing chosen");
@@ -711,10 +723,11 @@ public final class KourierDashboardView {
             details.setText(switch (reading.state()) {
                 case CHECKING -> "Reading the machine.";
                 case UNREACHABLE -> "The machine does not answer. It is tried again every "
-                        + FleetModel.UNREACHABLE_RETRY.toSeconds() + " seconds, or when you choose Refresh.";
+                        + FleetModel.UNREACHABLE_RETRY.toSeconds() + " seconds, or when you choose Refresh."
+                        + said(reading);
                 case NOT_INSTALLED -> "The station software is not installed on this machine. Install builds it"
                         + " from the source on that machine.";
-                case FAILED -> "The station software is installed here and did not answer.";
+                case FAILED -> "The station software is installed here and did not answer." + said(reading);
                 case INSTALLED -> reading.stations().isEmpty()
                         ? "The station software is installed and this machine has no stations yet. Add a station here"
                         + (machine.local() ? ", or create the test fleet." : ".")
