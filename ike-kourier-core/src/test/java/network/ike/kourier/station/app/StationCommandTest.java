@@ -250,6 +250,157 @@ class StationCommandTest {
                 "-o", "ConnectTimeout=10"), StationProgram.fleetKeyOptions(home));
     }
 
+    /** Creates a station with every service, launches one test kourier and runs it to the curator. */
+    private String waitingKourier(StationProgram program, String station, TestAgent agent, Instant now) {
+        Answer launched = run("--station", station, "launch-test", agent.word());
+        assertEquals(0, launched.exit(), launched.err());
+        for (int pass = 0; pass < 6; pass++) {
+            assertEquals(List.of(), program.pass(now.plusSeconds(60L * pass)).failures());
+        }
+        return launched.out().strip();
+    }
+
+    private JsonNode row(String station, String kourier) {
+        for (JsonNode row : JSON.readTree(run("--station", station, "kouriers").out())) {
+            if (row.get("kourier").asString().equals(kourier)) {
+                return row;
+            }
+        }
+        throw new AssertionError("Station " + station + " holds no kourier " + kourier);
+    }
+
+    private void passes(StationProgram program, Instant from, int count) {
+        for (int pass = 0; pass < count; pass++) {
+            assertEquals(List.of(), program.pass(from.plusSeconds(60L * pass)).failures());
+        }
+    }
+
+    @Test
+    void theCuratorSeesTheWaitingMessageAndAcceptingARecommendationSettlesIt() throws IOException {
+        run("--station", "desk", "create", "mail-adapter", "scoring", "kernel", "curator");
+        try (StationProgram program = new StationProgram(root().station("desk"))) {
+            Instant now = Instant.now();
+            String kourier = waitingKourier(program, "desk", TestAgent.APPROVAL, now);
+
+            Answer waiting = run("--station", "desk", "curator-waiting");
+            assertEquals(0, waiting.exit(), waiting.err());
+            JsonNode desk = JSON.readTree(waiting.out());
+            assertEquals("desk", desk.get("station").asString());
+            assertEquals(7, desk.get("dispositions").size());
+            assertEquals(1, desk.get("waiting").size());
+            JsonNode one = desk.get("waiting").get(0);
+            assertEquals(kourier, one.get("kourier").asString());
+            assertEquals(TestAgent.APPROVAL.subject(), one.get("subject").asString());
+            assertEquals(TestAgent.APPROVAL.sender(), one.get("sender").asString());
+            // The message was opened with the curator's key: its text is there to read.
+            assertTrue(one.get("text").asString().contains(TestAgent.APPROVAL.subject()), one.get("text").asString());
+            assertEquals(1, one.get("round").asInt());
+            assertEquals(1, one.get("suggestions").size());
+            JsonNode suggestion = one.get("suggestions").get(0);
+            assertEquals("desk scoring", suggestion.get("serviceName").asString());
+            assertFalse(suggestion.get("byCurator").asBoolean());
+            assertTrue(suggestion.get("probability").isNumber(), suggestion.toString());
+
+            Answer decided = run("--station", "desk", "curator-decide", kourier, "accept",
+                    suggestion.get("recommendation").asString());
+            assertEquals(0, decided.exit(), decided.err());
+            assertTrue(decided.out().contains("was delivered to station desk"), decided.out());
+
+            passes(program, now.plusSeconds(600), 4);
+            JsonNode settled = row("desk", kourier);
+            assertEquals("SETTLED", settled.get("state").asString(), settled.toString());
+            assertEquals(suggestion.get("dispositionName").asString(), settled.get("disposition").asString());
+            assertEquals(0, JSON.readTree(run("--station", "desk", "curator-waiting").out()).get("waiting").size());
+        }
+    }
+
+    @Test
+    void dismissingClosesTheThreadUnsettled() throws IOException {
+        run("--station", "desk", "create", "mail-adapter", "scoring", "kernel", "curator");
+        try (StationProgram program = new StationProgram(root().station("desk"))) {
+            Instant now = Instant.now();
+            String kourier = waitingKourier(program, "desk", TestAgent.JUNK, now);
+
+            Answer decided = run("--station", "desk", "curator-decide", kourier, "dismiss");
+            assertEquals(0, decided.exit(), decided.err());
+            passes(program, now.plusSeconds(600), 4);
+            assertEquals("CLOSED_UNSETTLED", row("desk", kourier).get("state").asString());
+        }
+    }
+
+    @Test
+    void choosingADispositionComesBackFirstAndAcceptingItSettlesOnIt() throws IOException {
+        run("--station", "desk", "create", "mail-adapter", "scoring", "kernel", "curator");
+        try (StationProgram program = new StationProgram(root().station("desk"))) {
+            Instant now = Instant.now();
+            String kourier = waitingKourier(program, "desk", TestAgent.INFORMATION, now);
+
+            Answer chose = run("--station", "desk", "curator-decide", kourier, "choose", "delegate-mail");
+            assertEquals(0, chose.exit(), chose.err());
+            passes(program, now.plusSeconds(600), 4);
+
+            JsonNode back = JSON.readTree(run("--station", "desk", "curator-waiting").out()).get("waiting").get(0);
+            assertEquals(2, back.get("round").asInt());
+            JsonNode mine = back.get("suggestions").get(0);
+            assertTrue(mine.get("byCurator").asBoolean(), back.toString());
+            assertEquals("delegate-mail", mine.get("disposition").asString());
+
+            Answer accepted = run("--station", "desk", "curator-decide", kourier, "accept",
+                    mine.get("recommendation").asString());
+            assertEquals(0, accepted.exit(), accepted.err());
+            passes(program, now.plusSeconds(1200), 4);
+            JsonNode settled = row("desk", kourier);
+            assertEquals("SETTLED", settled.get("state").asString(), settled.toString());
+            assertEquals("Delegate mail", settled.get("disposition").asString());
+        }
+    }
+
+    @Test
+    void askingAgainNeedsAReasonAndSendsTheKourierToAnotherRound() throws IOException {
+        run("--station", "desk", "create", "mail-adapter", "scoring", "kernel", "curator");
+        try (StationProgram program = new StationProgram(root().station("desk"))) {
+            Instant now = Instant.now();
+            String kourier = waitingKourier(program, "desk", TestAgent.CRITICAL, now);
+            String recommendation = JSON.readTree(run("--station", "desk", "curator-waiting").out())
+                    .get("waiting").get(0).get("suggestions").get(0).get("recommendation").asString();
+
+            Answer silent = run("--station", "desk", "curator-decide", kourier, "ask-again", recommendation);
+            assertEquals(1, silent.exit());
+            assertTrue(silent.err().contains("needs a reason"), silent.err());
+
+            Answer asked = runWith("This one is from my department chair.", "--station", "desk", "curator-decide",
+                    kourier, "ask-again", recommendation);
+            assertEquals(0, asked.exit(), asked.err());
+            passes(program, now.plusSeconds(600), 6);
+            JsonNode row = row("desk", kourier);
+            assertTrue(row.get("rounds").asInt() >= 2, row.toString());
+        }
+    }
+
+    @Test
+    void aDecisionOnWhatDoesNotStandOrIsNotWaitingIsRefused() throws IOException {
+        run("--station", "desk", "create", "mail-adapter", "scoring", "kernel", "curator");
+        try (StationProgram program = new StationProgram(root().station("desk"))) {
+            String kourier = waitingKourier(program, "desk", TestAgent.APPROVAL, Instant.now());
+
+            Answer stranger = run("--station", "desk", "curator-decide", kourier, "accept", UUID.randomUUID().toString());
+            assertEquals(1, stranger.exit());
+            assertTrue(stranger.err().contains("stands on the kourier"), stranger.err());
+
+            Answer unknown = run("--station", "desk", "curator-decide", kourier, "choose", "frame-it");
+            assertEquals(1, unknown.exit());
+            assertTrue(unknown.err().contains("No disposition a person may choose is called frame-it"), unknown.err());
+
+            Answer absent = run("--station", "desk", "curator-decide", UUID.randomUUID().toString(), "dismiss");
+            assertEquals(1, absent.exit());
+            assertTrue(absent.err().contains("holds no kourier"), absent.err());
+        }
+        run("--station", "plain", "create", "scoring");
+        Answer noCurator = run("--station", "plain", "curator-waiting");
+        assertEquals(1, noCurator.exit());
+        assertTrue(noCurator.err().contains("has no curator service"), noCurator.err());
+    }
+
     @Test
     void eachTestAgentIsLaunchedAndTheFailsafeAgentIsSetAsideAfterOneCommit() throws IOException {
         run("--station", "solo", "create", "mail-adapter", "scoring", "kernel", "curator");

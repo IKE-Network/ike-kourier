@@ -230,6 +230,17 @@ public final class StationInspection {
         FileKourierStation station = open(home);
         List<Commit> commits = station.commits(kourier)
                 .orElseThrow(() -> new KourierException("This station holds no kourier " + kourier + "."));
+        return KourierDump.kourier(commits, serviceNames(home));
+    }
+
+    /**
+     * The name a person reads for each service the station knows: those of the fleet's
+     * configuration, and the station's own.
+     *
+     * @param home the station's home
+     * @return the names, by service
+     */
+    static Map<UUID, String> serviceNames(StationHome home) {
         Map<UUID, String> names = new LinkedHashMap<>();
         StationSettings settings = StationSettings.read(home.settings());
         if (Files.isRegularFile(home.fleet())) {
@@ -238,7 +249,7 @@ public final class StationInspection {
         for (Map.Entry<ServiceKind, UUID> service : settings.services().entrySet()) {
             names.putIfAbsent(service.getValue(), settings.station() + " " + service.getKey().label().toLowerCase());
         }
-        return KourierDump.kourier(commits, names);
+        return names;
     }
 
     /** One kourier, as a row of the dashboard's table. */
@@ -246,7 +257,14 @@ public final class StationInspection {
                        long hopBudget, int rounds, int heads, Instant lastChange) {
     }
 
-    private static FileKourierStation open(StationHome home) {
+    /**
+     * Opens the station of a home that has been set up, to read it.
+     *
+     * @param home the station's home
+     * @return the station
+     * @throws KourierException if the home is not set up or its registry cannot be read
+     */
+    static FileKourierStation open(StationHome home) {
         if (!home.initialised()) {
             throw new KourierException("The station at " + home.folder() + " has not been created.");
         }

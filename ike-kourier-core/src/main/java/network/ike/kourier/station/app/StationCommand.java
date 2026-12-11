@@ -143,6 +143,18 @@ public final class StationCommand {
                     }
                     out.print(StationInspection.show(home, UUID.fromString(rest.get(0))));
                 }
+                case "curator-waiting" -> out.println(StationCurator.waiting(home));
+                case "curator-decide" -> {
+                    if (rest.size() < 2) {
+                        err.println(usage());
+                        return 2;
+                    }
+                    List<String> decision = rest.subList(1, rest.size());
+                    String reason = decision.getFirst().equals("ask-again")
+                            ? new String(in.readAllBytes(), StandardCharsets.UTF_8) : null;
+                    out.println(StationCurator.decide(home, UUID.fromString(rest.getFirst()), decision, reason,
+                            Instant.now()));
+                }
                 case "start" -> {
                     agentOf.apply(home).start(root, home);
                     out.println("Station " + home.name() + " is started. Its output goes to " + home.log() + ".");
@@ -236,6 +248,10 @@ public final class StationCommand {
                 Usage: kourier stations
                        kourier --station <name> create <service>...  services: mail-adapter scoring kernel curator
                        kourier --station <name> card | apply-fleet | status | kouriers | show <kourier>
+                       kourier --station <name> curator-waiting
+                       kourier --station <name> curator-decide <kourier> accept <recommendation> | choose <disposition>
+                                                                         | dismiss | ask-again <recommendation>
+                                                (ask-again reads the reason from standard input)
                        kourier --station <name> start | stop | run | remove
                        kourier --station <name> launch-test failsafe | approval | information | junk | critical""";
     }

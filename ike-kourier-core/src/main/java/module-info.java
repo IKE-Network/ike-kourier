@@ -15,6 +15,7 @@ module network.ike.kourier {
 
     exports network.ike.kourier;
     exports network.ike.kourier.api;
+    exports network.ike.kourier.curator;
     exports network.ike.kourier.effect;
     exports network.ike.kourier.golden;
     exports network.ike.kourier.kernel;
