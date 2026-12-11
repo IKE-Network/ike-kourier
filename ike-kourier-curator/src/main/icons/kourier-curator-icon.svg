@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Kourier Curator's macOS icon: the Kourier Dashboard's tile, filled with the gradient of the IKE pill, and the K of the IKE wordmark in Midnight (#282040), but upright and at rest, with no lines of speed: the kourier has arrived and waits. A round Midnight seal with a white check overlaps its lower right: the person's decision. On Apple's 1024 grid, beside the dashboard's icon (ike-kourier-dashboard/src/main/icons), so the two read as one family and tell apart at any size. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="tile" x1="100" y1="100" x2="924" y2="924" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f4bfb9"/>
+      <stop offset="1" stop-color="#c98cec"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" ry="185" fill="url(#tile)"/>
+  <g transform="translate(468 470) scale(3.6) translate(-1116.28 -103.86)" fill="#282040">
+    <path d="M1063.24,51.58h20.75v46.13l53.51-46.13h31.81l-49.8,43.07,53.16,61.49h-27.49l-41.4-47.88-19.78,17.11v30.77h-20.75V51.58Z"/>
+  </g>
+  <circle cx="688" cy="688" r="150" fill="#282040" stroke="url(#tile)" stroke-width="28"/>
+  <path d="M622,690 L670,738 L760,640" fill="none" stroke="#ffffff" stroke-width="42" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
