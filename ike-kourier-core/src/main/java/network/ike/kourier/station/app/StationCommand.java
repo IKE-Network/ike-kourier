@@ -28,7 +28,7 @@ import java.util.stream.Stream;
  *
  * <ul>
  * <li>{@code stations}: a JSON array with the status of every station on the machine.</li>
- * <li>{@code --station <name> create <role>...}: creates a station whose services play the roles
+ * <li>{@code --station <name> create <service>...}: creates a station whose services play the roles
  * {@code mail-adapter}, {@code scoring}, {@code kernel}, {@code curator}; changes nothing of a
  * station that exists.</li>
  * <li>{@code --station <name> card}: the station's card as JSON: its delivery folder and its
@@ -234,7 +234,7 @@ public final class StationCommand {
     private static String usage() {
         return """
                 Usage: kourier stations
-                       kourier --station <name> create <role>...     roles: mail-adapter scoring kernel curator
+                       kourier --station <name> create <service>...  services: mail-adapter scoring kernel curator
                        kourier --station <name> card | apply-fleet | status | kouriers | show <kourier>
                        kourier --station <name> start | stop | run | remove
                        kourier --station <name> launch-test failsafe | approval | information | junk | critical""";

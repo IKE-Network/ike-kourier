@@ -59,13 +59,13 @@ public final class KourierDashboardCommand {
     private static final String USAGE = """
             usage: fleet | stations <host> | status <host> <station> | kouriers <host> <station>
                    | show <host> <station> <kourier> | install <host>
-                   | create-test-fleet | add-station <host> <station> <role>... | join <host> <station>
+                   | create-test-fleet | add-station <host> <station> <service>... | join <host> <station>
                    | leave <host> <station> | remove-station <host> <station> --yes
                    | start <host> <station> | stop <host> <station> | apply | update-fleet
                    | self-update --check
                    | launch-test <host> <station> <agent>
             <host> is a host of peers.conf, or "local" for this machine.
-            <role> is mail-adapter, scoring, kernel or curator.
+            <service> is mail-adapter, scoring, kernel or curator.
             <agent> is failsafe, approval, information, junk or critical.""";
 
     private KourierDashboardCommand() {
