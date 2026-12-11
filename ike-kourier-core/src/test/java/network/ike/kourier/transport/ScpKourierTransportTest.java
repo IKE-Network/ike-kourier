@@ -129,6 +129,23 @@ class ScpKourierTransportTest {
     }
 
     @Test
+    void theOptionsGoBeforeTheHostInTheCopyAndTheRename() throws IOException {
+        List<String> options = List.of("-i", "/keys/fleet", "-o", "IdentityAgent=none");
+        ScpKourierTransport keyed = new ScpKourierTransport(bin.resolve("scp").toString(),
+                bin.resolve("ssh").toString(), spool, Duration.ofSeconds(20), options);
+        keyed.deliver(locator(), kourier, headHash, Golden.settledBytes());
+
+        List<String> scp = Files.readAllLines(bin.resolve("scp.log"));
+        assertEquals(List.of("-B", "-q", "-o", "BatchMode=yes", "-i", "/keys/fleet", "-o", "IdentityAgent=none",
+                "--"), scp.subList(0, 9));
+        assertEquals(HOST + ":" + remote + "/" + temporaryName, scp.get(10));
+        assertEquals(List.of("-o", "BatchMode=yes", "-i", "/keys/fleet", "-o", "IdentityAgent=none", "--", HOST,
+                        "mv -f -- '" + remote + "/" + temporaryName + "' '" + remote + "/" + finalName + "'"),
+                Files.readAllLines(bin.resolve("ssh.log")));
+        assertArrayEquals(Golden.settledBytes(), Files.readAllBytes(remote.resolve(finalName)));
+    }
+
+    @Test
     void deliveringTheSameFileTwiceLeavesOneFile() throws IOException {
         byte[] bytes = Golden.settledBytes();
 

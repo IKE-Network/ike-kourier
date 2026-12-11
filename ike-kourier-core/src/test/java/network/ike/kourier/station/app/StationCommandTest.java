@@ -239,6 +239,18 @@ class StationCommandTest {
     }
 
     @Test
+    void aStationDeliversWithTheFleetKeyAndNeverThroughAnAgent() throws IOException {
+        Path home = Files.createDirectories(folder.resolve("user"));
+        assertEquals(List.of("-o", "IdentityAgent=none", "-o", "ConnectTimeout=10"),
+                StationProgram.fleetKeyOptions(home));
+
+        Path key = Files.createDirectories(home.resolve(".ssh")).resolve("id_ed25519_fleet");
+        Files.writeString(key, "an invented key");
+        assertEquals(List.of("-i", key.toString(), "-o", "IdentitiesOnly=yes", "-o", "IdentityAgent=none",
+                "-o", "ConnectTimeout=10"), StationProgram.fleetKeyOptions(home));
+    }
+
+    @Test
     void eachTestAgentIsLaunchedAndTheFailsafeAgentIsSetAsideAfterOneCommit() throws IOException {
         run("--station", "solo", "create", "mail-adapter", "scoring", "kernel", "curator");
         Map<String, TestAgent> launched = new LinkedHashMap<>();

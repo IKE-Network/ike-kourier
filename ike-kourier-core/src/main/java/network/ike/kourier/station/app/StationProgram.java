@@ -17,6 +17,8 @@ import network.ike.kourier.service.scoring.ScoringService;
 import network.ike.kourier.transport.FileKourierTransport;
 import network.ike.kourier.transport.ScpKourierTransport;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -95,12 +97,31 @@ public final class StationProgram implements AutoCloseable {
         this.runner = builder.build();
     }
 
+    /**
+     * The SSH options a station delivers with: the fleet key, and no SSH agent, so a delivery
+     * never waits for a password manager's approval, and a host that cannot be reached fails in
+     * seconds. Without a fleet key, SSH's own configuration decides, with no agent all the same.
+     *
+     * @param home the user's home folder
+     * @return the options for every {@code scp} and {@code ssh} command
+     */
+    static List<String> fleetKeyOptions(Path home) {
+        Path key = home.resolve(".ssh").resolve("id_ed25519_fleet");
+        List<String> options = new ArrayList<>();
+        if (Files.isRegularFile(key)) {
+            options.addAll(List.of("-i", key.toString(), "-o", "IdentitiesOnly=yes"));
+        }
+        options.addAll(List.of("-o", "IdentityAgent=none", "-o", "ConnectTimeout=10"));
+        return List.copyOf(options);
+    }
+
     /** A file locator is a folder on this machine; any other locator is a folder on another host. */
     private KourierTransport transport(String locator) {
         if (locator.startsWith("file:")) {
             return new FileKourierTransport();
         }
-        return new ScpKourierTransport("/usr/bin/scp", "/usr/bin/ssh", home.spool(), Duration.ofMinutes(2));
+        return new ScpKourierTransport("/usr/bin/scp", "/usr/bin/ssh", home.spool(), Duration.ofMinutes(2),
+                fleetKeyOptions(Path.of(System.getProperty("user.home"))));
     }
 
     /**

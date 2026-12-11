@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -40,6 +41,7 @@ public final class ScpKourierTransport implements KourierTransport {
     private final String ssh;
     private final Path spool;
     private final Duration timeout;
+    private final List<String> options;
 
     /**
      * A parsed delivery locator.
@@ -119,6 +121,23 @@ public final class ScpKourierTransport implements KourierTransport {
      * @param timeout how long one command may run before it is stopped
      */
     public ScpKourierTransport(String scp, String ssh, Path spool, Duration timeout) {
+        this(scp, ssh, spool, timeout, List.of());
+    }
+
+    /**
+     * Creates the transport with options given to every {@code scp} and {@code ssh} command,
+     * such as the key to use. A station gives the fleet key and turns off any SSH agent, so a
+     * delivery never waits for a password manager's approval.
+     *
+     * @param scp     the name or path of the {@code scp} executable
+     * @param ssh     the name or path of the {@code ssh} executable
+     * @param spool   an existing local folder for the file while it is copied, and for the
+     *                commands' output; it must not be a synced folder
+     * @param timeout how long one command may run before it is stopped
+     * @param options the options, placed before the host in every command
+     */
+    public ScpKourierTransport(String scp, String ssh, Path spool, Duration timeout, List<String> options) {
+        this.options = List.copyOf(Objects.requireNonNull(options, "options"));
         this.scp = Objects.requireNonNull(scp, "scp");
         this.ssh = Objects.requireNonNull(ssh, "ssh");
         this.spool = Objects.requireNonNull(spool, "spool");
@@ -172,8 +191,25 @@ public final class ScpKourierTransport implements KourierTransport {
      * @return the argument list
      */
     public List<String> copyCommand(Path local, Target target, String temporaryName) {
-        return List.of(scp, "-B", "-q", "-o", "BatchMode=yes", "--",
-                local.toAbsolutePath().toString(), target.host() + ":" + target.path(temporaryName));
+        List<String> command = new ArrayList<>(List.of(scp, "-B", "-q", "-o", "BatchMode=yes"));
+        command.addAll(options);
+        command.addAll(List.of("--", local.toAbsolutePath().toString(),
+                target.host() + ":" + target.path(temporaryName)));
+        return List.copyOf(command);
+    }
+
+    /**
+     * The command that runs one shell command on the host.
+     *
+     * @param target where it runs
+     * @param remote the shell command
+     * @return the argument list
+     */
+    private List<String> sshCommand(Target target, String remote) {
+        List<String> command = new ArrayList<>(List.of(ssh, "-o", "BatchMode=yes"));
+        command.addAll(options);
+        command.addAll(List.of("--", target.host(), remote));
+        return List.copyOf(command);
     }
 
     /**
@@ -185,7 +221,7 @@ public final class ScpKourierTransport implements KourierTransport {
      * @return the argument list
      */
     public List<String> renameCommand(Target target, String temporaryName, String finalName) {
-        return List.of(ssh, "-o", "BatchMode=yes", "--", target.host(),
+        return sshCommand(target,
                 "mv -f -- " + quote(target.path(temporaryName)) + " " + quote(target.path(finalName)));
     }
 
@@ -197,8 +233,7 @@ public final class ScpKourierTransport implements KourierTransport {
      * @return the argument list
      */
     public List<String> removeCommand(Target target, String temporaryName) {
-        return List.of(ssh, "-o", "BatchMode=yes", "--", target.host(),
-                "rm -f -- " + quote(target.path(temporaryName)));
+        return sshCommand(target, "rm -f -- " + quote(target.path(temporaryName)));
     }
 
     private static String quote(String path) {
