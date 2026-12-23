@@ -29,3 +29,27 @@ To regenerate the golden files and the proposal tables after a change to `Kourie
 
 The service keys in `golden/` are test keys derived from seeds in the source.
 They protect nothing.
+
+== A station that reads a mailbox
+
+A station reads a mailbox when its home has a file `mail.properties`.
+One station of a fleet reads a mailbox.
+The station reads the mailbox and never changes it: no message is marked read, moved or removed.
+It runs no language service and no effector, so no message is sent to a model and nothing is done in the mail store.
+
+The password is never in a file.
+It is kept in the Keychain of the Mac the station runs on, and the station asks the Keychain for it at each sign-in.
+
+[source,bash]
+----
+kourier --station <name> mail-connect <account> <host> <user> [<folder>...]
+security add-generic-password -U -s network.ike.kourier.mail -a <user> -w
+kourier --station <name> mail-check
+kourier --station <name> start
+----
+
+`mail-connect` writes the file and reads nothing: TLS on port 993, the folder `INBOX` unless others are named, and the time of the call as the time from which mail becomes kouriers.
+The `security` command asks for the password and does not show it.
+`mail-check [<days>]` signs in and prints counts for each folder and the header report, with no subject, address or text of a message; it launches nothing.
+A station reads its mail file when it starts, and from then on scans the mailbox every five minutes.
+`mail-status` says how far the mailbox has been read and what the last failure was, and `mail-disconnect` ends the reading.

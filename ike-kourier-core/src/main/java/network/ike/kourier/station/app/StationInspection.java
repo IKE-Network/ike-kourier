@@ -67,14 +67,19 @@ public final class StationInspection {
      * @param home     the station's home
      * @param pid      the station's process
      * @param started  when the station started
-     * @param lastPass the time of the pass just made
+     * @param lastPass the time of the pass just made, or null when the station has started and has
+     *                 not finished its first pass
      * @param failures the failures of that pass, in words
      */
     static void writeRunning(StationHome home, long pid, Instant started, Instant lastPass, List<String> failures) {
         ObjectNode status = JSON.createObjectNode();
         status.put("pid", pid);
         status.put("startedAt", started.toString());
-        status.put("lastPassAt", lastPass.toString());
+        if (lastPass == null) {
+            status.putNull("lastPassAt");
+        } else {
+            status.put("lastPassAt", lastPass.toString());
+        }
         ArrayNode list = status.putArray("lastPassFailures");
         for (String failure : failures) {
             list.add(failure);
@@ -162,6 +167,8 @@ public final class StationInspection {
         status.put("deadLetters", deadLetters(home));
         status.put("inFleet", Files.isRegularFile(home.fleet()));
         status.set("services", services);
+        // The mailbox the station reads, when it reads one: its settings and how far it has been read.
+        StationMailbox.summary(home).ifPresent(mail -> status.set("mail", mail));
         return write(status);
     }
 

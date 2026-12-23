@@ -4,6 +4,8 @@ import network.ike.kourier.KourierException;
 import network.ike.kourier.api.KourierTransport;
 import network.ike.kourier.kernel.Kernel;
 import network.ike.kourier.keys.FileKeyVault;
+import network.ike.kourier.mail.imap.ImapMailAdapter;
+import network.ike.kourier.mail.imap.MailLaunchService;
 import network.ike.kourier.station.app.StationSettings.ServiceKind;
 import network.ike.kourier.station.file.FileKourierStation;
 import network.ike.kourier.policy.EvreteTurnPolicy;
@@ -24,6 +26,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -35,8 +38,15 @@ import java.util.function.Consumer;
  * <p>Version 0 runs the scoring service and the kernel, where the station's settings give it those
  * roles. It takes in what arrives in the station's
  * delivery folder and delivers onward to the services of other machines that its registry
- * names. It runs no mail adapter, language service or effector: those need a mail account and
- * a model key, and which account a station reads is not settled.
+ * names.
+ *
+ * <p>A station whose home has a mail file ({@link StationHome#mail()}) also reads that mailbox with
+ * its mail adapter service: at the mailbox's interval it launches a kourier for each new message.
+ * It reads the mailbox and never changes it, and the password comes from the Keychain at each
+ * sign-in. A station with no mail file reads no mailbox.
+ *
+ * <p>It runs no language service and no effector: no message is sent to a model, and nothing is
+ * done to a message in the mail store, until the owner decides that.
  *
  * <p>After every pass it writes the station's status file, which is how the station's command and the
  * Kourier Dashboard know the station is alive.
@@ -55,10 +65,23 @@ public final class StationProgram implements AutoCloseable {
      * Opens the station of a home that has been set up.
      *
      * @param home the station's home
-     * @throws KourierException if the home is not set up, the registry file cannot be read, or a
-     *                          service of the settings has no key in the vault
+     * @throws KourierException if the home is not set up, the registry file or the mail file cannot
+     *                          be read, or a service of the settings has no key in the vault
      */
     public StationProgram(StationHome home) {
+        this(home, null);
+    }
+
+    /**
+     * Opens the station of a home that has been set up, reading a mailbox's password with a given
+     * {@code security} executable.
+     *
+     * @param home     the station's home
+     * @param security the {@code security} executable, or null for the system's
+     * @throws KourierException if the home is not set up, the registry file or the mail file cannot
+     *                          be read, or a service of the settings has no key in the vault
+     */
+    StationProgram(StationHome home, String security) {
         if (!home.initialised()) {
             throw new KourierException("The station at " + home.folder() + " has not been created.");
         }
@@ -86,6 +109,18 @@ public final class StationProgram implements AutoCloseable {
                 .quietPeriod(settings.quietPeriod())
                 .transports(StationProgram.this::transport)
                 .curators(curators);
+        Optional<StationMail> mail = StationMail.read(home.mail());
+        if (mail.isPresent()) {
+            UUID adapter = settings.services().get(ServiceKind.MAIL_ADAPTER);
+            if (adapter == null) {
+                throw new KourierException("The station at " + home.folder()
+                        + " has a mail file and no mail adapter service to read the mailbox with.");
+            }
+            MailLaunchService launching = new MailLaunchService(
+                    new ImapMailAdapter(mail.get().imap(), KeychainPassword.of(security, mail.get())), registry,
+                    vault.serviceKey(adapter), policy.policy(), settings.hopBudget(), station);
+            builder.launcher(adapter, new MailScan(launching, mail.get(), home.mailState()));
+        }
         UUID scoring = settings.services().get(ServiceKind.SCORING);
         if (scoring != null) {
             builder.service(Phase.CONTRIBUTE, ScoringService.of(vault, scoring, ScoringHistory.of(station)));
@@ -155,7 +190,9 @@ public final class StationProgram implements AutoCloseable {
     }
 
     /**
-     * Starts making a pass at the settings' interval, until {@link #close()}.
+     * Starts making a pass at the settings' interval, until {@link #close()}. The status file is
+     * written at once, with no last pass, so the station reads as running while its first pass is
+     * under way: a first pass that reads a mailbox or delivers to other machines can take a while.
      *
      * @param listener told what each pass did, after the status file is written
      */
@@ -163,6 +200,7 @@ public final class StationProgram implements AutoCloseable {
         if (loop != null) {
             return;
         }
+        StationInspection.writeRunning(home, ProcessHandle.current().pid(), started, null, List.of());
         loop = new RunnerLoop(runner, Clock.systemUTC(), settings.interval(), report -> {
             writeStatus(report);
             listener.accept(report);

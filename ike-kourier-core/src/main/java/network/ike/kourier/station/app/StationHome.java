@@ -62,6 +62,25 @@ public record StationHome(Path folder) {
     }
 
     /**
+     * The file that says which mailbox the station reads, when it reads one. It holds no password.
+     *
+     * @return {@code mail.properties} in the home
+     */
+    public Path mail() {
+        return folder.resolve("mail.properties");
+    }
+
+    /**
+     * The file the running station writes after each scan of its mailbox: how far the mailbox has
+     * been read and what the last scan did.
+     *
+     * @return {@code mail-state.properties} in the home
+     */
+    public Path mailState() {
+        return folder.resolve("mail-state.properties");
+    }
+
+    /**
      * The key vault: the services' private keys, readable by the owner alone.
      *
      * @return {@code keys} in the home

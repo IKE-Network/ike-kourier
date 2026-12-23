@@ -42,6 +42,10 @@ import java.util.stream.Stream;
  * the station.</li>
  * <li>{@code --station <name> run}: runs the station in this process until it is ended.</li>
  * <li>{@code --station <name> launch-test <agent>}: gives the station one standard test agent.</li>
+ * <li>{@code --station <name> mail-connect <account> <host> <user> [<folder>...]}: sets the station
+ * to read a mailbox, and reads nothing; {@code mail-status}: how its reading stands;
+ * {@code mail-check [<days>]}: signs in and counts, launching nothing; {@code mail-disconnect}: the
+ * station reads no mailbox any more.</li>
  * <li>{@code --station <name> remove}: deletes a stopped station with its keys and kouriers.</li>
  * </ul>
  *
@@ -79,6 +83,23 @@ public final class StationCommand {
      */
     public static int run(String[] args, KourierRoot root, Function<StationHome, LaunchAgent> agents, InputStream in,
                           PrintStream out, PrintStream err) {
+        return run(args, root, agents, null, in, out, err);
+    }
+
+    /**
+     * Runs the command, reading a mailbox's password with a given {@code security} executable.
+     *
+     * @param args     the command and its arguments
+     * @param root     the machine's kourier folder
+     * @param agents   gives the launchd agent of a station, or null for the person's own
+     * @param security the {@code security} executable, or null for the system's
+     * @param in       where a fleet configuration is read from
+     * @param out      where an answer goes
+     * @param err      where a failure goes
+     * @return the exit code
+     */
+    static int run(String[] args, KourierRoot root, Function<StationHome, LaunchAgent> agents, String security,
+                   InputStream in, PrintStream out, PrintStream err) {
         Function<StationHome, LaunchAgent> agentOf = agents != null ? agents
                 : home -> LaunchAgent.standard(home.name());
         List<String> words = new ArrayList<>(Arrays.asList(args));
@@ -169,6 +190,41 @@ public final class StationCommand {
                     }
                     out.println(ExampleKourier.launch(home, Instant.now(), TestAgent.of(rest.get(0))));
                 }
+                case "mail-connect" -> {
+                    if (rest.size() < 3) {
+                        err.println(usage());
+                        return 2;
+                    }
+                    out.println(StationMailbox.connect(home, rest.get(0), rest.get(1), rest.get(2),
+                            List.copyOf(rest.subList(3, rest.size())), Instant.now()));
+                }
+                case "mail-status" -> out.println(StationMailbox.status(home, security));
+                case "mail-check" -> {
+                    if (rest.size() > 1) {
+                        err.println(usage());
+                        return 2;
+                    }
+                    int days = 1;
+                    if (!rest.isEmpty()) {
+                        try {
+                            days = Integer.parseInt(rest.get(0));
+                        } catch (NumberFormatException e) {
+                            throw new IllegalArgumentException(
+                                    "mail-check takes a number of days, not " + rest.get(0) + ".");
+                        }
+                    }
+                    out.print(StationMailbox.check(home, days, security, Instant.now()));
+                }
+                case "mail-disconnect" -> {
+                    String said = StationMailbox.disconnect(home);
+                    LaunchAgent agent = agentOf.apply(home);
+                    boolean restarted = agent.loaded();
+                    if (restarted) {
+                        // A running station reads its mail file once, when it starts.
+                        agent.start(root, home);
+                    }
+                    out.println(said + (restarted ? "\nThe station was started again." : ""));
+                }
                 case "remove" -> {
                     LaunchAgent agent = agentOf.apply(home);
                     if (agent.loaded() || StationInspection.isRunning(home)) {
@@ -253,6 +309,8 @@ public final class StationCommand {
                                                                          | dismiss | ask-again <recommendation>
                                                 (ask-again reads the reason from standard input)
                        kourier --station <name> start | stop | run | remove
-                       kourier --station <name> launch-test failsafe | approval | information | junk | critical""";
+                       kourier --station <name> launch-test failsafe | approval | information | junk | critical
+                       kourier --station <name> mail-connect <account> <host> <user> [<folder>...]
+                       kourier --station <name> mail-status | mail-check [<days>] | mail-disconnect""";
     }
 }
