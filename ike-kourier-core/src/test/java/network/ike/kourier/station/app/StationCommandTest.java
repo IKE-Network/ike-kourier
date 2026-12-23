@@ -294,6 +294,22 @@ class StationCommandTest {
             assertEquals(TestAgent.APPROVAL.sender(), one.get("sender").asString());
             // The message was opened with the curator's key: its text is there to read.
             assertTrue(one.get("text").asString().contains(TestAgent.APPROVAL.subject()), one.get("text").asString());
+            // And it is given as a person reads it: headers decoded, the body as blocks.
+            JsonNode message = one.get("message");
+            assertEquals(TestAgent.APPROVAL.subject(), message.get("subject").asString());
+            assertEquals("Dana Example", message.get("from").get(0).get("name").asString());
+            assertEquals("dana@example.org", message.get("from").get(0).get("address").asString());
+            assertEquals("owner@example.net", message.get("to").get(0).get("address").asString());
+            assertTrue(message.get("sent").isString(), message.toString());
+            assertEquals(0, message.get("attachments").size());
+            assertEquals(0, message.get("pictures").size());
+            assertEquals(0, message.get("trackers").asInt());
+            assertFalse(message.get("formatted").get("truncated").asBoolean());
+            assertEquals(1, message.get("formatted").get("blocks").size());
+            // A value that says nothing is left out, and a message of one form has no second form.
+            assertEquals("{\"kind\":\"paragraph\",\"runs\":[{\"text\":\"An invented message, written by the kourier "
+                    + "station to try itself out.\"}]}", message.get("formatted").get("blocks").get(0).toString());
+            assertFalse(message.has("plain"));
             assertEquals(1, one.get("round").asInt());
             assertEquals(1, one.get("suggestions").size());
             JsonNode suggestion = one.get("suggestions").get(0);
@@ -325,6 +341,45 @@ class StationCommandTest {
             assertEquals(0, decided.exit(), decided.err());
             passes(program, now.plusSeconds(600), 4);
             assertEquals("CLOSED_UNSETTLED", row("desk", kourier).get("state").asString());
+        }
+    }
+
+    @Test
+    void aDesignedMessageIsGivenAsBlocksInBothItsFormsWithNothingOfItsPage() throws IOException {
+        run("--station", "desk", "create", "mail-adapter", "scoring", "kernel", "curator");
+        try (StationProgram program = new StationProgram(root().station("desk"))) {
+            waitingKourier(program, "desk", TestAgent.INFORMATION, Instant.now());
+
+            String answer = run("--station", "desk", "curator-waiting").out();
+            JsonNode message = JSON.readTree(answer).get("waiting").get(0).get("message");
+            assertEquals("minutes.example.org", message.get("mailingList").asString());
+            // The logo is carried inside the message, the chart is on a server, and the pixel is tracking.
+            assertEquals("[{\"id\":\"p1\",\"source\":\"inside\",\"width\":140,\"height\":40},"
+                    + "{\"id\":\"p2\",\"source\":\"remote\",\"width\":320,\"height\":120}]",
+                    message.get("pictures").toString());
+            assertEquals(1, message.get("trackers").asInt());
+            // No address of a picture is given to the view: it has nothing to ask a server with.
+            assertFalse(answer.contains("attendance.png"), answer);
+            assertFalse(answer.contains("open.gif"), answer);
+            JsonNode blocks = message.get("formatted").get("blocks");
+            assertEquals("{\"kind\":\"heading\",\"level\":1,\"runs\":[{\"text\":\"Minutes of Tuesday's meeting\"}]}",
+                    blocks.get(1).toString());
+            assertEquals("{\"kind\":\"item\",\"marker\":\"1.\",\"indent\":1,\"runs\":[{\"text\":\"The budget is "
+                    + "accepted as proposed.\"}]}", blocks.get(4).toString());
+            assertEquals("{\"text\":\"the shared folder\",\"link\":\"https://minutes.example.org/meetings/2026/12/22/"
+                    + "papers?list=minutes&message=0123456789abcdef0123456789abcdef\"}",
+                    blocks.get(11).get("runs").get(1).toString());
+            // A picture has its place in the text, with its description and its name and no address.
+            assertEquals("{\"kind\":\"paragraph\",\"runs\":[{\"text\":\"Attendance this year\",\"picture\":true,"
+                    + "\"image\":\"p2\"}]}", blocks.get(10).toString());
+            assertEquals(1, blocks.get(13).get("quote").asInt());
+            assertEquals("{\"kind\":\"rule\"}", blocks.get(14).toString());
+            // The plain form is there too, and no markup of the page, no picture and no script comes
+            // with either.
+            assertTrue(message.get("plain").get("blocks").size() > 4, message.get("plain").toString());
+            assertFalse(message.toString().contains("<"), message.toString());
+            assertFalse(message.toString().contains("open.gif"), message.toString());
+            assertFalse(message.toString().contains("logo.png"), message.toString());
         }
     }
 

@@ -21,6 +21,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
@@ -62,6 +65,19 @@ public final class ExampleKourier {
      * @throws KourierException if the station is not set up or the kourier cannot be delivered
      */
     public static UUID launch(StationHome home, Instant now, TestAgent agent) {
+        return launch(home, now, agent, TestMessages.entity(agent));
+    }
+
+    /**
+     * Launches a test agent's kourier with a body of the caller's own, in place of the agent's.
+     *
+     * @param home   the station's home
+     * @param now    the time of the launch
+     * @param agent  the agent, which gives the sender, the subject and what the mail service found
+     * @param entity the body, as the lines that follow the MIME-Version header
+     * @return the kourier's UUID
+     */
+    static UUID launch(StationHome home, Instant now, TestAgent agent, List<String> entity) {
         if (!home.initialised()) {
             throw new KourierException("The station at " + home.folder() + " has not been created.");
         }
@@ -78,7 +94,7 @@ public final class ExampleKourier {
         Path scratch = home.spool().resolve("example-" + UUID.randomUUID());
         try {
             FileKourierStation station = FileKourierStation.open(scratch, registry);
-            MailLaunchService service = new MailLaunchService(since -> List.of(message(now, agent)), registry,
+            MailLaunchService service = new MailLaunchService(since -> List.of(message(now, agent, entity)), registry,
                     vault.serviceKey(adapter), TurnRules.ID, agent.hopBudget(settings.hopBudget()), station);
             List<UUID> launched = service.scan(Instant.EPOCH).launched();
             UUID kourier = launched.getFirst();
@@ -94,18 +110,20 @@ public final class ExampleKourier {
         }
     }
 
-    private static MailFact message(Instant now, TestAgent agent) {
+    private static MailFact message(Instant now, TestAgent agent, List<String> entity) {
         String identifier = "example-" + UUID.randomUUID() + "@example.org";
-        String content = String.join("\r\n",
+        List<String> lines = new ArrayList<>(List.of(
                 "Message-ID: <" + identifier + ">",
                 "From: " + agent.sender(),
                 "To: Owner Example <owner@example.net>",
                 "Subject: " + agent.subject(),
-                "MIME-Version: 1.0",
-                "Content-Type: text/plain; charset=utf-8",
-                "",
-                "An invented message, written by the kourier station to try itself out.",
-                "");
+                "Date: " + DateTimeFormatter.RFC_1123_DATE_TIME.format(now.minusSeconds(4).atOffset(ZoneOffset.UTC)),
+                "MIME-Version: 1.0"));
+        if (!agent.listIdentifier().isEmpty()) {
+            lines.add(3, "List-Id: <" + agent.listIdentifier() + ">");
+        }
+        lines.addAll(entity);
+        String content = String.join("\r\n", lines);
         byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
         return new MailFact(identifier, agent.subject(), agent.sender(),
                 "Owner Example <owner@example.net>", "", now.minusSeconds(4), now, agent.listIdentifier(),

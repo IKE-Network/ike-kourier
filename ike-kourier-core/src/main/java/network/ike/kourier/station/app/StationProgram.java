@@ -1,5 +1,7 @@
 package network.ike.kourier.station.app;
 
+import java.util.function.Supplier;
+import network.ike.kourier.mail.pictures.PictureFetcher;
 import network.ike.kourier.KourierException;
 import network.ike.kourier.api.KourierTransport;
 import network.ike.kourier.kernel.Kernel;
@@ -59,6 +61,7 @@ public final class StationProgram implements AutoCloseable {
     private final EvreteTurnPolicy policy;
     private final StationRunner runner;
     private final Instant started;
+    private final StationPictures.Arrival pictures;
     private RunnerLoop loop;
 
     /**
@@ -82,6 +85,20 @@ public final class StationProgram implements AutoCloseable {
      *                          be read, or a service of the settings has no key in the vault
      */
     StationProgram(StationHome home, String security) {
+        this(home, security, PictureFetcher::ofTheInternet);
+    }
+
+    /**
+     * Opens the station of a home that has been set up, reading a mailbox's password with a given
+     * {@code security} executable and fetching pictures with given fetchers.
+     *
+     * @param home     the station's home
+     * @param security the {@code security} executable, or null for the system's
+     * @param fetchers makes a picture fetcher, when the station needs one
+     * @throws KourierException if the home is not set up, the registry file or the mail file cannot
+     *                          be read, or a service of the settings has no key in the vault
+     */
+    StationProgram(StationHome home, String security, Supplier<PictureFetcher> fetchers) {
         if (!home.initialised()) {
             throw new KourierException("The station at " + home.folder() + " has not been created.");
         }
@@ -130,6 +147,8 @@ public final class StationProgram implements AutoCloseable {
             builder.service(Phase.CLOSE, new Kernel(vault.serviceKey(kernel), policy, registry));
         }
         this.runner = builder.build();
+        // Only a station with the curator's key can open a message to see its pictures.
+        this.pictures = curator == null ? null : new StationPictures.Arrival(home, station, fetchers);
     }
 
     /**
@@ -213,6 +232,9 @@ public final class StationProgram implements AutoCloseable {
         for (PassReport.Failure failure : report.failures()) {
             failures.add(failure.stage() + ": " + failure.message());
         }
+        if (pictures != null) {
+            failures.addAll(pictures.after(report));
+        }
         StationInspection.writeRunning(home, ProcessHandle.current().pid(), started, report.now(), failures);
     }
 
@@ -224,6 +246,9 @@ public final class StationProgram implements AutoCloseable {
         if (loop != null) {
             loop.close();
             loop = null;
+        }
+        if (pictures != null) {
+            pictures.close();
         }
         policy.close();
         StationInspection.clearRunning(home);

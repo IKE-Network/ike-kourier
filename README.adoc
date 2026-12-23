@@ -53,3 +53,102 @@ The `security` command asks for the password and does not show it.
 `mail-check [<days>]` signs in and prints counts for each folder and the header report, with no subject, address or text of a message; it launches nothing.
 A station reads its mail file when it starts, and from then on scans the mailbox every five minutes.
 `mail-status` says how far the mailbox has been read and what the last failure was, and `mail-disconnect` ends the reading.
+
+== How the curator reads a message
+
+The Kourier Curator, and the curator's view in the Kourier Dashboard, show a waiting message as a reader does, not as a browser does.
+The station that has the curator's key opens the message and reads it into plain parts: headings, paragraphs, list items, quoted text, preformatted text, rules and links.
+The view draws those parts and nothing else.
+It never receives the message's HTML, so nothing in a message can run, and it asks nothing of the network: no picture, no style sheet and no tracking picture.
+A picture reaches the view only as bytes from the station, as <<pictures>> tells.
+
+* A picture the station gives is drawn in its place; any other is shown as its description, and the view says how many were not loaded, could not be loaded, or were blocked as tracking.
+* What a message hides from its reader is left out: preview text, text styled not to show, scripts and comments.
+* A link shows its words.
+  Pointing at it shows the address it goes to, and a click offers *Open Link in Browser* and *Copy Link Address*; nothing opens by itself.
+  When a link's words name one site and its address another, the view says so beside the link, as in `www.example.com (goes to prizes.example.net)`.
+* An attachment is named with its kind and size, and is not opened.
+* When the sender gave a designed form and a plain form, *Formatted* and *Plain text* choose between them.
+* All of it, headers included, is text that can be selected and copied.
+
+`curator-waiting` gives each message twice: `text`, the headers and the plain text as before, and `message`, the reading.
+A Kourier Curator from before the reading shows `text`.
+A newer one shows `text` when a station's software is older, and says so; installing the station's software again with `scripts/install-station.sh` gives it the reading.
+
+The Kourier Curator reads the stations of the machine it runs on, and the stations on other machines of the fleet the Kourier Dashboard keeps there.
+A machine with a station and no fleet has a curator all the same.
+
+To try the view with no mailbox, `launch-test information` and `launch-test junk` launch invented messages written as mail of their sort is: a mailing list's designed message, and one made to mislead.
+The mailing list's message carries a logo, names one picture on a server at a name that never resolves, and has one tracking picture.
+
+[[pictures]]
+== Pictures, tracking pictures and safe senders
+
+A picture in a message is one of four things, and the station decides which when it reads the message.
+
+Carried inside the message::
+It is in the message's own bytes, so showing it tells nobody anything.
+The station checks that it is a PNG, JPEG or GIF picture and gives it to the view, which draws it with no asking.
+
+On a server::
+Asking for it tells the sender that the message was opened, when, and from which network address.
+The station asks only when the owner said so, as below.
+
+A tracking picture::
+It is there to report the reading and shows nothing: a picture declared one or two pixels wide and high, a picture inside a part of the message that is hidden, or a picture at an address known for counting openings.
+The station never asks for one, keeps no address for it, and gives it no place in the text.
+The view says how many were blocked.
+
+Refused::
+Its address is not an encrypted web address, or it is not a picture the station draws.
+It is never asked for.
+
+The station asks a server for pictures in two cases.
+
+* The person reading asks for them: *Load Pictures* in the view, or `curator-pictures <kourier> load`.
+* The message is from a safe sender, and the owner's mail service proved that it is.
+  The station then asks when the message arrives, so the pictures say nothing of when it was read.
+
+A sender is proven when the mail service that received the message recorded that the message passed its checks for that sender's domain.
+Only the record made under the mail service's own name counts, because a sender can write a record of their own into a message.
+The station learns that name from the messages it has received, and until it has, no sender is proven; a line in `mail-signer.txt` in the station's folder names it by hand.
+A message that only claims to be from a safe sender is treated as any other, and the view says so.
+
+The station asks carefully.
+It asks over an encrypted connection only, at the usual port, with no cookies and nothing that identifies the reader beyond the request itself.
+It follows no more than four redirections and checks each.
+It refuses an address inside a private network, so a message cannot reach the machines around the station.
+It takes PNG, JPEG and GIF pictures of up to 5 MB, 30 addresses and 20 MB a message, and stops after 30 seconds.
+A picture that turns out to be one or two pixels wide and high is a tracking picture after all and is not shown.
+Each picture is asked for once and kept in the station's folder until its message is decided.
+
+What a picture's address says cannot be read from the address: an address made for one reader looks like any other.
+That is why a picture on a server is never asked for on the station's own judgment.
+
+=== Safe senders
+
+`safe-senders` shows a station's list.
+An entry is a mail address, or `@` and a domain for everyone at that domain.
+
+[source,shell]
+----
+kourier --station <name> safe-senders
+kourier --station <name> safe-senders add dana@example.org @example.net
+kourier --station <name> safe-senders remove @example.net
+----
+
+*Always Load from This Sender* in the view adds the sender of the message that is shown; it is offered only for a proven sender.
+The list starts empty, so a new station asks no server until a person says so.
+
+`safe-senders contacts` takes every mail address in the Contacts application of a Mac as safe, in place of those taken before.
+The addresses named by hand are kept apart and are not changed.
+
+[source,shell]
+----
+kourier --station <name> safe-senders contacts
+----
+
+Run it in a terminal on the Mac that has the address book, and again when the address book has changed.
+The system asks once whether the terminal may use Contacts.
+The station's own program runs with no person to ask, so it does not read the address book itself.
+

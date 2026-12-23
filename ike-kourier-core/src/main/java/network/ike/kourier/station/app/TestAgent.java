@@ -19,15 +19,15 @@ public enum TestAgent {
      * station sets the kourier aside for a person instead of letting it go round.
      */
     FAILSAFE("failsafe", "Failsafe", "Failsafe test: this kourier may take one more commit",
-            "Test Harness <harness@example.org>", "", "", 1L, null),
+            "Test Harness <harness@example.org>", "", Proof.PASSED, 1L, null),
 
     /** A request the owner must answer yes or no. */
     APPROVAL("approval", "For approval", "Approval needed: travel request for the March meeting",
-            "Dana Example <dana@example.org>", "", "", 0L, KourierTerm.REPLY_NEEDED),
+            "Dana Example <dana@example.org>", "", Proof.PASSED, 0L, KourierTerm.REPLY_NEEDED),
 
     /** A message that asks nothing of the owner. */
     INFORMATION("information", "Information only", "FYI: minutes of Tuesday's meeting",
-            "Lee Example <lee@example.org>", "minutes.example.org", "", 0L, KourierTerm.ARCHIVE_MAIL),
+            "Lee Example <lee@example.org>", "minutes.example.org", Proof.PASSED, 0L, KourierTerm.ARCHIVE_MAIL),
 
     /** An unwanted message from a sender whose mail did not pass authentication. */
     JUNK("junk", "Junk", "You have WON a prize - claim it today!!!",
@@ -37,7 +37,13 @@ public enum TestAgent {
 
     /** A message marked urgent that the owner must see at once. */
     CRITICAL("critical", "Critical information", "URGENT: power failure in the server room",
-            "Operations Example <operations@example.org>", "", "", 0L, KourierTerm.KEEP_IN_INBOX);
+            "Operations Example <operations@example.org>", "", Proof.PASSED, 0L, KourierTerm.KEEP_IN_INBOX);
+
+    /** What an invented mail service found about an invented sender who is who the message says. */
+    private static final class Proof {
+        private static final String PASSED = "mx.example.net; dkim=pass header.d=example.org;"
+                + " spf=pass smtp.mailfrom=example.org; dmarc=pass header.from=example.org";
+    }
 
     private final String word;
     private final String label;

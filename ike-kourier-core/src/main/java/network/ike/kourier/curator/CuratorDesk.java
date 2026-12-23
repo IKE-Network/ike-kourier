@@ -13,6 +13,8 @@ import network.ike.kourier.MailKourier;
 import network.ike.kourier.ServiceKey;
 import network.ike.kourier.station.file.FileKourierStation;
 import network.ike.kourier.runner.CuratorHold;
+import network.ike.kourier.mail.reading.MailReader;
+import network.ike.kourier.mail.reading.MailReading;
 import network.ike.kourier.service.language.MessageText;
 
 import dev.ikm.tinkar.schema.PublicId;
@@ -232,11 +234,17 @@ public final class CuratorDesk {
         KourierView view = KourierView.of(ordered);
         UUID kourier = ordered.getFirst().kourier();
         KourierView.Entry message = view.latest(MESSAGE).getFirst();
+        String subject = message.field(MESSAGE, "Subject line").getStringValue();
         MessageText text;
+        MailReading reading;
         try {
-            text = MessageText.of(MailKourier.messageContent(ordered, curator));
+            byte[] content = MailKourier.messageContent(ordered, curator);
+            text = MessageText.of(content);
+            reading = MailReader.read(content);
         } catch (KourierException e) {
-            text = MessageText.capped("The message could not be opened with this curator's key: " + e.getMessage());
+            String why = "The message could not be opened with this curator's key: " + e.getMessage();
+            text = MessageText.capped(why);
+            reading = MailReading.unreadable(subject, why);
         }
         long round = 0;
         for (KourierView.Entry close : view.latest(KourierPattern.ROUND_CLOSE)) {
@@ -261,10 +269,11 @@ public final class CuratorDesk {
         suggestions.sort(Comparator.comparing((Suggestion s) -> !s.byCurator())
                 .thenComparing(s -> -s.probability().orElse(-1.0))
                 .thenComparing(s -> s.recommendation().toString()));
-        return new WaitingKourier(kourier, message.field(MESSAGE, "Subject line").getStringValue(),
-                message.field(MESSAGE, "Sender").getStringValue(),
+        return new WaitingKourier(kourier, subject, message.field(MESSAGE, "Sender").getStringValue(),
                 Instant.ofEpochMilli(message.field(MESSAGE, "Received time").getTimeValue()),
-                text.text(), text.truncated(), round, ordered.size(), suggestions);
+                text.text(), text.truncated(), reading,
+                message.field(MESSAGE, "Authentication results").getStringValue(), round, ordered.size(),
+                suggestions);
     }
 
     private String grounds(List<Commit> commits, KourierView.Entry entry) {

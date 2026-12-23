@@ -126,6 +126,43 @@ public record StationHome(Path folder) {
     }
 
     /**
+     * The folder of the pictures the station fetched for the kouriers that wait for its curator.
+     *
+     * @return {@code pictures} in the home
+     */
+    public Path pictures() {
+        return folder.resolve("pictures");
+    }
+
+    /**
+     * The list of senders the owner named as safe, an entry to a line.
+     *
+     * @return {@code safe-senders.txt} in the home
+     */
+    public Path safeSenders() {
+        return folder.resolve("safe-senders.txt");
+    }
+
+    /**
+     * The list of senders taken from the owner's address book, an entry to a line. It is replaced
+     * whole each time the address book is read.
+     *
+     * @return {@code safe-senders-contacts.txt} in the home
+     */
+    public Path contactSenders() {
+        return folder.resolve("safe-senders-contacts.txt");
+    }
+
+    /**
+     * The file with the name the owner's mail service writes its findings about a sender under.
+     *
+     * @return {@code mail-signer.txt} in the home
+     */
+    public Path mailSigner() {
+        return folder.resolve("mail-signer.txt");
+    }
+
+    /**
      * The folder a transport keeps a file in while it copies it to another machine.
      *
      * @return {@code spool} in the home

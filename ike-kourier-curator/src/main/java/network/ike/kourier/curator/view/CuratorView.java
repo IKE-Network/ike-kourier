@@ -1,5 +1,6 @@
 package network.ike.kourier.curator.view;
 
+import network.ike.desktop.StandardMenus;
 import network.ike.kourier.plugin.KourierPluginContext;
 import network.ike.kourier.plugin.StationAddress;
 
@@ -16,7 +17,6 @@ import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SplitPane;
-import javafx.scene.control.TextArea;
 import javafx.scene.control.TextInputDialog;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
@@ -25,6 +25,7 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
 
+import java.net.URI;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -33,11 +34,12 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 
 /**
  * The curator's view of one station at a time: the kouriers waiting for a person's decision, the
- * message of the one chosen, and what each service recommends, with the decisions a person may
- * make. The station's command does the work, on a background thread; the view never blocks the
+ * message of the one chosen as a person reads it, and what each service recommends, with the
+ * decisions a person may make. The station's command does the work, on a background thread; the view never blocks the
  * JavaFX thread.
  */
 public final class CuratorView extends BorderPane {
@@ -56,10 +58,10 @@ public final class CuratorView extends BorderPane {
     private final ComboBox<StationAddress> stations = new ComboBox<>();
     private final Button refresh = new Button("Refresh");
     private final Label status = new Label();
+    /** What the list of waiting kouriers says while it is empty: why it is empty. */
+    private final Label nothing = new Label();
     private final ListView<Desk.Waiting> waiting = new ListView<>();
-    private final Label heading = new Label();
-    private final Label from = new Label();
-    private final TextArea message = new TextArea();
+    private final MessagePane message;
     private final VBox suggestions = new VBox(8);
     private final ComboBox<Desk.Disposition> choice = new ComboBox<>();
     private final Button choose = new Button("Choose");
@@ -77,8 +79,22 @@ public final class CuratorView extends BorderPane {
      * @param zone    the time zone times are shown in
      */
     public CuratorView(KourierPluginContext context, CuratorClient client, ZoneId zone) {
+        this(context, client, zone, StandardMenus::open);
+    }
+
+    /**
+     * Builds the view and reads the first station.
+     *
+     * @param context what the host gives
+     * @param client  what runs the stations' commands
+     * @param zone    the time zone times are shown in
+     * @param open    what opens a link of a message in the browser, when a person asks for it
+     */
+    CuratorView(KourierPluginContext context, CuratorClient client, ZoneId zone, Consumer<URI> open) {
         this.context = Objects.requireNonNull(context, "context");
         this.client = Objects.requireNonNull(client, "client");
+        this.message = new MessagePane(open);
+        this.message.onPictures(() -> loadPictures(null), this::loadPictures);
         List<StationAddress> stationList = context.stations();
         this.zone = Objects.requireNonNull(zone, "zone");
         getStyleClass().add("curator-view");
@@ -106,19 +122,14 @@ public final class CuratorView extends BorderPane {
         setTop(top);
 
         waiting.getStyleClass().add("curator-waiting");
-        waiting.setPlaceholder(new Label("Nothing waits for the curator."));
+        nothing.getStyleClass().add("curator-nothing");
+        waiting.setPlaceholder(nothing);
         waiting.setCellFactory(list -> new WaitingCell());
         waiting.getSelectionModel().selectedItemProperty().addListener((property, before, after) -> show(after));
         waiting.setPrefWidth(320);
 
-        heading.getStyleClass().add("curator-heading");
-        heading.setStyle("-fx-font-size: 1.25em; -fx-font-weight: bold;");
-        heading.setWrapText(true);
-        from.setWrapText(true);
-        message.setEditable(false);
-        message.setWrapText(true);
         VBox.setVgrow(message, Priority.ALWAYS);
-        VBox reading = new VBox(6, heading, from, message);
+        VBox reading = new VBox(message);
         reading.setPadding(new Insets(8));
 
         choice.setConverter(new StringConverter<>() {
@@ -158,7 +169,9 @@ public final class CuratorView extends BorderPane {
             stations.getSelectionModel().selectFirst();
             reload();
         } else {
-            status.setText("No station of the fleet is known. Add stations in the Kourier Dashboard.");
+            status.setText("No station is on this Mac, and none of a fleet is known. Add stations in the Kourier "
+                    + "Dashboard.");
+            nothing.setText("No station to read.");
         }
     }
 
@@ -215,6 +228,7 @@ public final class CuratorView extends BorderPane {
         refresh.setDisable(false);
         choice.getItems().setAll(read.dispositions());
         waiting.getItems().setAll(read.waiting());
+        nothing.setText("Nothing waits for the curator.");
         status.setText((done == null ? "" : done + " ") + (read.waiting().size() == 1
                 ? "1 kourier waits for the curator." : read.waiting().size() + " kouriers wait for the curator."));
         done = null;
@@ -238,9 +252,10 @@ public final class CuratorView extends BorderPane {
         desk = null;
         refresh.setDisable(false);
         waiting.getItems().clear();
+        nothing.setText(station.label() + " could not be read.");
         show(null);
         status.setText("Could not read " + station.label() + ".");
-        message.setText(why);
+        message.say(why);
     }
 
     private void busy(String what) {
@@ -255,22 +270,64 @@ public final class CuratorView extends BorderPane {
         choose.setDisable(none);
         dismiss.setDisable(none || kourier.suggestions().isEmpty());
         if (none) {
-            heading.setText("");
-            from.setText("");
-            message.setText("");
+            message.clear();
             return;
         }
-        heading.setText(kourier.subject().isBlank() ? "(no subject)" : kourier.subject());
-        from.setText("From " + kourier.sender() + ", received " + WHEN.format(kourier.received().atZone(zone))
-                + ". Round " + kourier.round() + ", " + kourier.commits() + " commits.");
-        message.setText(kourier.text() + (kourier.truncated() ? "\n\n[The text was cut short.]" : ""));
-        message.positionCaret(0);
+        message.show(kourier, zone);
+        askPictures(kourier, false, null);
         if (kourier.suggestions().isEmpty()) {
             suggestions.getChildren().add(new Label("No recommendation stands. Choose a disposition below."));
         }
         for (Desk.Suggestion suggestion : kourier.suggestions()) {
             suggestions.getChildren().add(card(kourier, suggestion));
         }
+    }
+
+    /**
+     * The person asked for the pictures of the message that is shown.
+     *
+     * @param safe the sender to name as safe first, or null to load this message's pictures only
+     */
+    private void loadPictures(String safe) {
+        Desk.Waiting kourier = waiting.getSelectionModel().getSelectedItem();
+        if (kourier != null) {
+            askPictures(kourier, true, safe);
+        }
+    }
+
+    /**
+     * Asks the station for a message's pictures, away from the application thread, and gives them to
+     * the pane if the message is still the one shown.
+     *
+     * @param kourier the waiting kourier
+     * @param load    whether the station is to ask the servers for the pictures now
+     * @param safe    the sender to name as safe first, or null
+     */
+    private void askPictures(Desk.Waiting kourier, boolean load, String safe) {
+        StationAddress station = stations.getValue();
+        if (station == null || kourier.message().isEmpty() || kourier.message().get().pictures().isEmpty()) {
+            return;
+        }
+        worker.execute(() -> {
+            try {
+                if (safe != null && !safe.isBlank()) {
+                    client.safeSender(station, safe);
+                }
+                Pictures pictures = Pictures.parse(client.pictures(station, kourier.kourier(), load));
+                Platform.runLater(() -> {
+                    if (waiting.getSelectionModel().getSelectedItem() == kourier) {
+                        message.pictures(pictures);
+                    }
+                });
+            } catch (CuratorException | RuntimeException e) {
+                Platform.runLater(() -> {
+                    if (waiting.getSelectionModel().getSelectedItem() == kourier) {
+                        message.picturesFailed();
+                        status.setText("The pictures could not be read: " + e.getMessage());
+                    }
+                });
+            }
+        });
     }
 
     private Region card(Desk.Waiting kourier, Desk.Suggestion suggestion) {

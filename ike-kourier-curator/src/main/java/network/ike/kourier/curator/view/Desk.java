@@ -6,6 +6,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.OptionalDouble;
 
 /**
@@ -52,14 +53,17 @@ public record Desk(String station, String curator, List<Disposition> disposition
      * @param subject     the message's subject line
      * @param sender      the message's sender
      * @param received    when the message was received
-     * @param text        the message's text, with its headers
+     * @param text        the message's text, with its headers, as the services read it
      * @param truncated   whether the text was cut short
+     * @param message     the message as the station read it for a person; empty from a station whose
+     *                    software is older than that
      * @param round       the round that surfaced it
      * @param commits     its number of commits
      * @param suggestions the recommendations that stand, most preferred first
      */
     public record Waiting(String kourier, String subject, String sender, Instant received, String text,
-                          boolean truncated, long round, int commits, List<Suggestion> suggestions) {
+                          boolean truncated, Optional<Message> message, long round, int commits,
+                          List<Suggestion> suggestions) {
     }
 
     /**
@@ -101,6 +105,8 @@ public record Desk(String station, String curator, List<Disposition> disposition
                 }
                 waiting.add(new Waiting(text(one, "kourier"), text(one, "subject"), text(one, "sender"),
                         Instant.parse(text(one, "received")), text(one, "text"), one.path("truncated").asBoolean(false),
+                        one.path("message").isObject() ? Optional.of(Message.parse(one.path("message")))
+                                : Optional.empty(),
                         one.path("round").asLong(0), one.path("commits").asInt(0), suggestions));
             }
             return new Desk(text(root, "station"), text(root, "curator"), dispositions, waiting);

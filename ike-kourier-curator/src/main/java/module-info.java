@@ -9,6 +9,8 @@ module network.ike.kourier.curator.view {
     requires transitive network.ike.kourier.plugin;
     requires tools.jackson.databind;
     requires network.ike.desktop;
+    // The rich text control: a message is read as selectable text with headings, lists and links.
+    requires jfx.incubator.richtext;
 
     provides network.ike.kourier.plugin.KourierPlugin
             with network.ike.kourier.curator.view.CuratorPlugin;

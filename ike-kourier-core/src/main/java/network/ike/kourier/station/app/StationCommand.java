@@ -7,6 +7,8 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
+import network.ike.kourier.mail.pictures.PictureFetcher;
+import java.io.UncheckedIOException;
 import java.io.InputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
@@ -100,6 +102,24 @@ public final class StationCommand {
      */
     static int run(String[] args, KourierRoot root, Function<StationHome, LaunchAgent> agents, String security,
                    InputStream in, PrintStream out, PrintStream err) {
+        return run(args, root, agents, security, null, in, out, err);
+    }
+
+    /**
+     * Runs the command, reading a mailbox's password and the address book with given executables.
+     *
+     * @param args      the command and its arguments
+     * @param root      the machine's kourier folder
+     * @param agents    gives the launchd agent of a station, or null for the person's own
+     * @param security  the {@code security} executable, or null for the system's
+     * @param osascript the {@code osascript} executable, or null for the system's
+     * @param in        where a fleet configuration, a reason or a list of senders is read from
+     * @param out       where an answer goes
+     * @param err       where a failure goes
+     * @return the exit code
+     */
+    static int run(String[] args, KourierRoot root, Function<StationHome, LaunchAgent> agents, String security,
+                   String osascript, InputStream in, PrintStream out, PrintStream err) {
         Function<StationHome, LaunchAgent> agentOf = agents != null ? agents
                 : home -> LaunchAgent.standard(home.name());
         List<String> words = new ArrayList<>(Arrays.asList(args));
@@ -176,6 +196,22 @@ public final class StationCommand {
                     out.println(StationCurator.decide(home, UUID.fromString(rest.getFirst()), decision, reason,
                             Instant.now()));
                 }
+                case "curator-pictures" -> {
+                    boolean load = rest.size() == 2 && rest.get(1).equals("load");
+                    if (rest.isEmpty() || rest.size() > 2 || (rest.size() == 2 && !load)) {
+                        err.println(usage());
+                        return 2;
+                    }
+                    out.println(StationPictures.answer(home, UUID.fromString(rest.getFirst()), load,
+                            PictureFetcher::ofTheInternet));
+                }
+                case "safe-senders" -> out.println(StationPictures.senders(home, rest, () -> {
+                    try {
+                        return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+                    } catch (IOException e) {
+                        throw new UncheckedIOException("The senders could not be read from standard input.", e);
+                    }
+                }, osascript));
                 case "start" -> {
                     agentOf.apply(home).start(root, home);
                     out.println("Station " + home.name() + " is started. Its output goes to " + home.log() + ".");
@@ -308,6 +344,9 @@ public final class StationCommand {
                        kourier --station <name> curator-decide <kourier> accept <recommendation> | choose <disposition>
                                                                          | dismiss | ask-again <recommendation>
                                                 (ask-again reads the reason from standard input)
+                       kourier --station <name> curator-pictures <kourier> [load]
+                       kourier --station <name> safe-senders [add | remove [<address> | @<domain>]...] | contacts
+                                                (add and remove read the senders from standard input when none is given)
                        kourier --station <name> start | stop | run | remove
                        kourier --station <name> launch-test failsafe | approval | information | junk | critical
                        kourier --station <name> mail-connect <account> <host> <user> [<folder>...]

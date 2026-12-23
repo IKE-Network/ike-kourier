@@ -99,6 +99,37 @@ public final class CuratorClient {
     }
 
     /**
+     * Asks a station for the pictures of a waiting message.
+     *
+     * @param station the station
+     * @param kourier the kourier's UUID
+     * @param load    whether the station is to ask the servers for the message's pictures now
+     * @return the station's answer, as JSON
+     * @throws CuratorException if the station cannot be asked or refuses
+     */
+    public String pictures(StationAddress station, String kourier, boolean load) throws CuratorException {
+        List<String> words = new ArrayList<>(List.of("curator-pictures", kourier));
+        if (load) {
+            words.add("load");
+        }
+        return answer(station, words, "");
+    }
+
+    /**
+     * Names a sender as safe at a station: the station then loads the pictures of that sender's
+     * messages when they arrive.
+     *
+     * @param station the station
+     * @param address the sender's mail address
+     * @return what the station said
+     * @throws CuratorException if the station cannot be asked or refuses
+     */
+    public String safeSender(StationAddress station, String address) throws CuratorException {
+        // The address goes by standard input: it is not a word the command line is given.
+        return answer(station, List.of("safe-senders", "add"), address + "\n").strip();
+    }
+
+    /**
      * The command line that runs one command of a station.
      *
      * @param station the station

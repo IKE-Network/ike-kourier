@@ -12,6 +12,7 @@ module network.ike.kourier {
     requires org.eclipse.angus.mail;
     requires java.net.http;
     requires tools.jackson.databind;
+    requires org.jsoup;
 
     exports network.ike.kourier;
     exports network.ike.kourier.api;
@@ -21,6 +22,7 @@ module network.ike.kourier {
     exports network.ike.kourier.kernel;
     exports network.ike.kourier.keys;
     exports network.ike.kourier.mail.imap;
+    exports network.ike.kourier.mail.reading;
     exports network.ike.kourier.station.app;
     exports network.ike.kourier.station.file;
     exports network.ike.kourier.policy;

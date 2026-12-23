@@ -21,6 +21,11 @@
         else of the kourier software than the dashboard's plugin interface.
     </description>
 
+    <properties>
+        <!-- The JavaFX build the plugin interface is on. -->
+        <javafx.version>27.0.1.1</javafx.version>
+    </properties>
+
     <dependencies>
         <!-- The standard menus, glyphs, Window menu and About box every IKE desktop application has. -->
         <dependency>
@@ -33,6 +38,13 @@
             <groupId>network.ike.kourier</groupId>
             <artifactId>ike-kourier-plugin</artifactId>
             <version>${project.version}</version>
+        </dependency>
+        <!-- The rich text control a message is drawn in: selectable text with headings, lists, quotes
+             and links. It is an incubator module of JavaFX, at the build the plugin interface brings. -->
+        <dependency>
+            <groupId>org.openjfx</groupId>
+            <artifactId>jfx-incubator-richtext</artifactId>
+            <version>${javafx.version}</version>
         </dependency>
         <!-- JSON, to read what a station's command answers. -->
         <dependency>

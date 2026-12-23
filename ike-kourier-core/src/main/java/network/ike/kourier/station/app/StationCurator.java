@@ -41,7 +41,9 @@ public final class StationCurator {
 
     /**
      * The kouriers that wait for the station's curator, as JSON: the station, its curator service,
-     * the dispositions a person may choose, and each waiting kourier with its message opened.
+     * the dispositions a person may choose, and each waiting kourier with its message opened. The
+     * message is given twice: as {@code text}, the headers and plain text the services read, and as
+     * {@code message}, the reading a view draws for a person.
      *
      * @param home the station's home
      * @return the JSON text
@@ -68,6 +70,7 @@ public final class StationCurator {
             one.put("received", waiting.received().toString());
             one.put("text", waiting.text());
             one.put("truncated", waiting.truncated());
+            ReadingJson.write(waiting.reading(), one.putObject("message"));
             one.put("round", waiting.round());
             one.put("commits", waiting.commits());
             ArrayNode suggestions = one.putArray("suggestions");
@@ -189,7 +192,7 @@ public final class StationCurator {
         return words.get(1);
     }
 
-    private static UUID curator(StationHome home) {
+    static UUID curator(StationHome home) {
         UUID curator = StationSettings.read(home.settings()).services().get(ServiceKind.CURATOR);
         if (curator == null) {
             throw new KourierException("Station " + home.name() + " has no curator service.");
@@ -197,7 +200,7 @@ public final class StationCurator {
         return curator;
     }
 
-    private static CuratorDesk desk(StationHome home) {
+    static CuratorDesk desk(StationHome home) {
         ServiceKey key = new FileKeyVault(home.keys()).serviceKey(curator(home));
         return new CuratorDesk(StationInspection.open(home), key, StationInspection.serviceNames(home));
     }

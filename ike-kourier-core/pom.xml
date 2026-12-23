@@ -53,6 +53,14 @@
             <version>3.1.4</version>
         </dependency>
 
+        <!-- An HTML parser, to read the designed form of a message into plain blocks for a person.
+             Mail's HTML is rarely well formed; this reads it as a browser would and runs nothing. -->
+        <dependency>
+            <groupId>org.jsoup</groupId>
+            <artifactId>jsoup</artifactId>
+            <version>1.24.1</version>
+        </dependency>
+
         <!-- An IMAP server that runs inside the tests, so no real mailbox is touched. -->
         <dependency>
             <groupId>com.icegreen</groupId>
