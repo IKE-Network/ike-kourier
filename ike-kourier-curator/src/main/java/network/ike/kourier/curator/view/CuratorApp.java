@@ -15,8 +15,6 @@ import network.ike.desktop.BuildInfo;
 import network.ike.desktop.DesktopApp;
 import network.ike.desktop.StandardGlyph;
 import network.ike.desktop.StandardMenus;
-import network.ike.kourier.plugin.KourierPluginContext;
-import network.ike.kourier.plugin.StationAddress;
 
 import java.net.URI;
 import java.nio.file.Path;
@@ -44,20 +42,7 @@ public final class CuratorApp extends Application {
 
     @Override
     public void start(Stage stage) {
-        Path home = Path.of(System.getProperty("user.home"));
-        Path kourier = home.resolve(".ike").resolve("kourier");
-        KourierPluginContext context = new KourierPluginContext() {
-            @Override
-            public List<StationAddress> stations() {
-                return FleetFile.stations(kourier.resolve("fleet-members.json"), kourier.resolve("stations"));
-            }
-
-            @Override
-            public Path home() {
-                return home;
-            }
-        };
-        region = plugin.create(context);
+        region = plugin.create(FleetFile.under(Path.of(System.getProperty("user.home"))));
         stage.setTitle(NAME);
         stage.getIcons().setAll(icons());
         BorderPane window = new BorderPane(region);

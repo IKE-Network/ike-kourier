@@ -1,5 +1,6 @@
 package network.ike.kourier.curator.view;
 
+import network.ike.kourier.plugin.KourierPluginContext;
 import network.ike.kourier.plugin.StationAddress;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -15,9 +16,9 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 /**
- * The stations the curator's view reads in a window of its own: this machine's own stations, and
- * those of the fleet the Kourier Dashboard keeps on this machine. The dashboard gives its plugins
- * its fleet's stations itself.
+ * The stations the curator's view reads in a window of its own, or in a host that keeps no fleet of
+ * its own: this machine's own stations, and those of the fleet the Kourier Dashboard keeps on this
+ * machine. The dashboard gives its plugins its fleet's stations itself.
  */
 public final class FleetFile {
 
@@ -30,6 +31,31 @@ public final class FleetFile {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private FleetFile() {
+    }
+
+    /**
+     * What a host that keeps no fleet of its own gives a view: the person's home folder, and the
+     * stations {@link #stations} reads under it. Kourier Curator gives this, and so does any other
+     * program that shows the view, such as a Komet plugin.
+     *
+     * @param home the person's home folder, under which {@code .ike/kourier} is
+     * @return the home folder and its stations, which are read again each time they are asked for
+     */
+    public static KourierPluginContext under(Path home) {
+        Path kourier = home.resolve(".ike").resolve("kourier");
+        Path members = kourier.resolve("fleet-members.json");
+        Path stations = kourier.resolve("stations");
+        return new KourierPluginContext() {
+            @Override
+            public List<StationAddress> stations() {
+                return FleetFile.stations(members, stations);
+            }
+
+            @Override
+            public Path home() {
+                return home;
+            }
+        };
     }
 
     /**

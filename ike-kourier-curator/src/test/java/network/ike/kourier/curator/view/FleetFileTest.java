@@ -1,5 +1,6 @@
 package network.ike.kourier.curator.view;
 
+import network.ike.kourier.plugin.KourierPluginContext;
 import network.ike.kourier.plugin.StationAddress;
 
 import org.junit.jupiter.api.Test;
@@ -17,6 +18,21 @@ class FleetFileTest {
 
     @TempDir
     Path folder;
+
+    @Test
+    void aHostWithNoFleetOfItsOwnGivesTheHomeFolderAndTheStationsUnderIt() throws IOException {
+        Path stations = folder.resolve(".ike").resolve("kourier").resolve("stations");
+        Files.createFile(Files.createDirectories(stations.resolve("desk-1")).resolve("station.properties"));
+
+        KourierPluginContext context = FleetFile.under(folder);
+        assertEquals(folder, context.home());
+        assertEquals(List.of(new StationAddress("localhost", "desk-1", true)), context.stations());
+
+        // A station created since is there the next time the stations are asked for.
+        Files.createFile(Files.createDirectories(stations.resolve("desk-2")).resolve("station.properties"));
+        assertEquals(List.of(new StationAddress("localhost", "desk-1", true),
+                new StationAddress("localhost", "desk-2", true)), context.stations());
+    }
 
     @Test
     void thisMachinesStationsComeFirstAndAMemberThatIsNotANameIsLeftOut() throws IOException {
